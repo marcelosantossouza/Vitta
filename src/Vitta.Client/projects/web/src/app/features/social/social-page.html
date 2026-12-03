@@ -1,0 +1,145 @@
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1>Redes sociais</h1>
+      <p class="subtitle">Posts do Instagram, Facebook e Google Meu Negócio. A IA escreve, você revisa e aprova.</p>
+    </div>
+    <div class="toolbar">
+      <button class="btn" type="button" (click)="newPost()"><vt-icon name="plus" [size]="16" /> Novo post</button>
+      <button class="btn btn--primary" type="button" (click)="generateOpen.set(true)"><vt-icon name="sparkles" [size]="16" /> Gerar posts</button>
+    </div>
+  </div>
+
+  @if (accounts(); as a) {
+    @if (connected() === 0) {
+      <div class="alert alert--info">
+        <vt-icon name="info" [size]="18" />
+        <span>Nenhuma rede conectada ainda. Você já pode gerar e revisar posts; para publicar,
+          @if (isAdmin()) { conecte as redes em <a routerLink="/configuracoes" fragment="redes-sociais">Configurações → Redes sociais</a>. }
+          @else { peça ao administrador para conectar as redes em Configurações. }
+        </span>
+      </div>
+    }
+    @if (needsReconnect()) {
+      <div class="alert alert--danger">
+        <vt-icon name="alert" [size]="18" />
+        <span>Uma rede perdeu a conexão e os posts dela não estão saindo.
+          @if (isAdmin()) { <a routerLink="/configuracoes" fragment="redes-sociais">Reconectar</a> } @else { Avise o administrador. }</span>
+      </div>
+    }
+    @if (a.server.dryRun) {
+      <div class="alert alert--warning"><vt-icon name="alert" [size]="18" /><span>Modo simulado: os posts "publicados" não vão para as redes de verdade.</span></div>
+    }
+  }
+
+  <div class="summary">
+    @if (drafts() > 0) { <span class="badge badge--warning">{{ drafts() }} aguardando aprovação</span> }
+    @if (failures() > 0) { <span class="badge badge--danger">{{ failures() }} com falha</span> }
+    <button type="button" class="help-toggle" (click)="helpOpen.set(!helpOpen())"><vt-icon name="help" [size]="15" /> Como funciona</button>
+  </div>
+  @if (helpOpen()) {
+    <div class="card help">
+      <ol>
+        <li><strong>Escolha os assuntos</strong> (seguradoras, tipos de seguro, assuntos gerais) e a frequência em Configurações → Redes sociais.</li>
+        <li><strong>Gerar posts</strong>: a IA escreve rascunhos para os próximos dias, nos dias e horário escolhidos. Você também pode criar à mão.</li>
+        <li><strong>Revise</strong> cada post: título e subtítulo da arte, legenda, hashtags e redes. Use <em>Refazer com IA</em> para outra versão.</li>
+        <li><strong>Aprove</strong>: só posts aprovados são publicados, no horário marcado. Rascunho cuja data passa sem aprovação expira.</li>
+        <li><strong>Acompanhe</strong>: se uma rede falhar, a Vitta tenta de novo sozinha; se continuar falhando, aparece aqui com o motivo e o botão <em>Tentar de novo</em>.</li>
+      </ol>
+      <p class="small muted">Cuidados (SUSEP): sem preços, sem prometer cobertura ou rentabilidade, sem comparar seguradoras. A Vitta coloca o
+        registro SUSEP na arte e no fim de toda legenda e avisa quando encontra termos de risco.</p>
+    </div>
+  }
+
+  <div class="nav">
+    <div class="nav__month">
+      <button class="btn btn--ghost btn--icon" type="button" (click)="moveMonth(-1)" aria-label="Mês anterior"><vt-icon name="chevron-left" /></button>
+      <strong>{{ month() | date: 'MMMM yyyy' }}</strong>
+      <button class="btn btn--ghost btn--icon" type="button" (click)="moveMonth(1)" aria-label="Próximo mês"><vt-icon name="chevron-right" /></button>
+      <button class="btn btn--sm" type="button" (click)="goToday()">Hoje</button>
+    </div>
+    <div class="nav__right">
+      <label class="small check"><input type="checkbox" [checked]="showDiscarded()" (change)="showDiscarded.set($any($event.target).checked)" /> Mostrar descartados/expirados</label>
+      <div class="tabs">
+        <button type="button" [class.active]="view() === 'calendar'" (click)="view.set('calendar')">Calendário</button>
+        <button type="button" [class.active]="view() === 'list'" (click)="view.set('list')">Lista</button>
+      </div>
+    </div>
+  </div>
+
+  @if (loading() && posts().length === 0) {
+    <div class="skeleton" style="height: 24rem"></div>
+  } @else if (view() === 'calendar') {
+    <div class="calendar card card--flush">
+      @for (w of weekLabels; track w) { <div class="calendar__head">{{ w }}</div> }
+      @for (d of days(); track d.key) {
+        <div class="day" [class.day--out]="!d.inMonth" [class.day--today]="d.isToday">
+          <div class="day__top">
+            <span class="day__num">{{ d.date.getDate() }}</span>
+            <button class="day__add" type="button" (click)="newPost(d)" aria-label="Novo post neste dia"><vt-icon name="plus" [size]="14" /></button>
+          </div>
+          @for (p of d.posts; track p.id) {
+            <button type="button" class="post" [attr.data-status]="p.status" (click)="open(p)" [title]="statusLabels[p.status] + ' · ' + p.headline">
+              <span class="post__time">{{ p.scheduledFor | date: 'HH:mm' }}</span>
+              <span class="post__title">{{ p.headline }}</span>
+            </button>
+          }
+        </div>
+      }
+    </div>
+    <div class="legend small muted">
+      @for (s of legend; track s) {
+        <span><i [attr.data-status]="s"></i>{{ statusLabels[s] }}</span>
+      }
+    </div>
+  } @else {
+    <div class="list">
+      @for (d of listDays(); track d.key) {
+        <h3 class="list__day" [class.today]="d.isToday">{{ d.date | date: "EEEE, dd 'de' MMMM" }}</h3>
+        @for (p of d.posts; track p.id) {
+          <button type="button" class="card row" [attr.data-status]="p.status" (click)="open(p)">
+            <div class="row__main">
+              <strong>{{ p.headline }}</strong>
+              <span class="small muted">{{ p.scheduledFor | date: 'HH:mm' }} · {{ p.topicLabel }} · {{ channelInitials(p) }}</span>
+              @if (p.complianceWarnings.length && p.status === 'Draft') {
+                <span class="small warn"><vt-icon name="alert" [size]="12" /> {{ p.complianceWarnings.length }} aviso(s) para conferir</span>
+              }
+            </div>
+            <span class="status" [attr.data-status]="p.status">{{ statusLabels[p.status] }}</span>
+          </button>
+        }
+      } @empty {
+        <div class="card empty">
+          <vt-icon name="megaphone" [size]="28" />
+          <p>Nenhum post neste mês.</p>
+          <button class="btn btn--primary" type="button" (click)="generateOpen.set(true)"><vt-icon name="sparkles" [size]="16" /> Gerar posts com IA</button>
+        </div>
+      }
+    </div>
+  }
+</div>
+
+@if (editing(); as e) {
+  <vt-post-editor [post]="e.post" [suggestedDate]="e.date" [defaultChannels]="defaultChannels()"
+    (closed)="editing.set(null)" (changed)="load()" />
+}
+
+@if (generateOpen()) {
+  <vt-sheet title="Gerar posts com IA" (closed)="generateOpen.set(false)">
+    <p class="muted small">A IA escreve rascunhos a partir de hoje, nos dias da semana, no horário e sobre os assuntos escolhidos em
+      Configurações → Redes sociais. Dias que já têm post são pulados. Nada é publicado sem aprovação.</p>
+    <div class="field">Período
+      <div class="chips">
+        @for (d of [7, 14, 30]; track d) {
+          <button type="button" class="chip" [class.on]="generateDays() === d" (click)="generateDays.set(d)">Próximos {{ d }} dias</button>
+        }
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn" type="button" (click)="generateOpen.set(false)">Cancelar</button>
+      <button class="btn btn--primary" type="button" [disabled]="generating()" (click)="generate()">
+        <vt-icon name="sparkles" [size]="16" /> {{ generating() ? 'Escrevendo… (pode levar até 1 min)' : 'Gerar' }}
+      </button>
+    </div>
+  </vt-sheet>
+}

@@ -1,0 +1,143 @@
+<vt-sheet [title]="title()" (closed)="closed.emit()">
+  <div class="editor">
+    <div class="art">
+      <div class="tabs" role="tablist" aria-label="Formato da arte">
+        <button type="button" [class.active]="variant() === 'Feed'" (click)="variant.set('Feed')">Instagram/Facebook</button>
+        <button type="button" [class.active]="variant() === 'Google'" (click)="variant.set('Google')">Google</button>
+      </div>
+      <div class="art__frame" [class.art__frame--google]="variant() === 'Google'">
+        @if (artUrl(); as src) { <img [src]="src" alt="Prévia da arte do post" /> } @else { <div class="skeleton"></div> }
+      </div>
+      <span class="hint">A arte usa o logo, a cor e o SUSEP do Site da corretora.</span>
+
+      @if (current(); as p) {
+        <div class="targets">
+          @for (t of p.targets; track t.channel) {
+            <div class="target" [attr.data-status]="t.status">
+              <strong>{{ channelLabels[t.channel] }}</strong>
+              <span class="small">
+                @switch (t.status) {
+                  @case ('Published') { Publicado {{ t.publishedAt | date: 'dd/MM HH:mm' }} }
+                  @case ('Failed') { Falhou }
+                  @case ('Publishing') { Publicando… }
+                  @default { @if (t.nextAttemptAt) { Nova tentativa {{ t.nextAttemptAt | date: 'HH:mm' }} } @else { Aguardando } }
+                }
+              </span>
+              @if (t.permalink) { <a class="small" [href]="t.permalink" target="_blank" rel="noopener">Ver post <vt-icon name="external" [size]="12" /></a> }
+              @if (t.lastError) { <span class="small error-text">{{ t.lastError }}</span> }
+            </div>
+          }
+        </div>
+      }
+    </div>
+
+    <div class="form">
+      @if (current()?.complianceWarnings?.length) {
+        <div class="alert alert--warning">
+          <vt-icon name="alert" [size]="18" />
+          <div>
+            <strong>Confira antes de aprovar</strong>
+            <ul>@for (w of current()!.complianceWarnings; track w) { <li>{{ w }}</li> }</ul>
+          </div>
+        </div>
+      }
+
+      <fieldset [disabled]="!editable()">
+        <div class="form-grid">
+          <label class="field">Data e hora
+            <input type="datetime-local" [value]="scheduledFor()" (input)="edit('scheduledFor', $event)" />
+          </label>
+          <label class="field">Assunto
+            <input [value]="topicLabel()" (input)="edit('topicLabel', $event)" maxlength="120" placeholder="Ex.: Seguro de vida" />
+          </label>
+        </div>
+        <div class="chips">
+          @for (k of topicKinds; track k) {
+            <button type="button" class="chip" [class.on]="topicKind() === k" (click)="setKind(k)">{{ topicLabels[k] }}</button>
+          }
+        </div>
+
+        <label class="field">Título da arte <span class="count">{{ headline().length }}/{{ limits.headline }}</span>
+          <input [value]="headline()" (input)="edit('headline', $event)" [attr.maxlength]="limits.headline" />
+        </label>
+        <label class="field">Subtítulo da arte (opcional) <span class="count">{{ subtitle().length }}/{{ limits.subtitle }}</span>
+          <input [value]="subtitle()" (input)="edit('subtitle', $event)" [attr.maxlength]="limits.subtitle" />
+        </label>
+        <label class="field">Legenda (Instagram/Facebook) <span class="count">{{ caption().length }}/{{ limits.caption }}</span>
+          <textarea rows="7" [value]="caption()" (input)="edit('caption', $event)" [attr.maxlength]="limits.caption"></textarea>
+          <span class="hint">As hashtags e a linha com o SUSEP entram no final automaticamente.</span>
+        </label>
+        <label class="field">Hashtags
+          <input [value]="hashtags()" (input)="edit('hashtags', $event)" placeholder="#segurodevida #familia" />
+        </label>
+        <label class="field">Texto do Google (opcional) <span class="count">{{ googleSummary().length }}/{{ limits.google }}</span>
+          <textarea rows="4" [value]="googleSummary()" (input)="edit('googleSummary', $event)" [attr.maxlength]="limits.google"
+            placeholder="Se ficar vazio, usa a legenda."></textarea>
+        </label>
+
+        <div class="field">Publicar em
+          <div class="chips">
+            @for (c of channels; track c) {
+              <button type="button" class="chip" [class.on]="selectedChannels().includes(c)" (click)="toggleChannel(c)">{{ channelLabels[c] }}</button>
+            }
+          </div>
+        </div>
+      </fieldset>
+
+      @if (current(); as p) {
+        <div class="previews">
+          <button type="button" class="link" (click)="preview.set(preview() === 'instagram' ? null : 'instagram')">
+            {{ preview() === 'instagram' ? 'Esconder' : 'Ver' }} legenda final</button>
+          <button type="button" class="link" (click)="preview.set(preview() === 'google' ? null : 'google')">
+            {{ preview() === 'google' ? 'Esconder' : 'Ver' }} texto final do Google</button>
+        </div>
+        @if (preview(); as which) {
+          <pre class="final">{{ which === 'instagram' ? p.finalCaption : p.finalGoogleText }}</pre>
+          @if (dirty()) { <span class="hint">Salve para atualizar a prévia.</span> }
+        }
+        @if (p.generatedBy) { <span class="hint"><vt-icon name="sparkles" [size]="12" /> Escrito pela IA ({{ p.generatedBy }}). Revise antes de aprovar.</span> }
+      }
+
+      @if (showRewrite()) {
+        <div class="rewrite">
+          <input [value]="instruction()" (input)="instruction.set($any($event.target).value)" maxlength="500"
+            placeholder="Opcional: ex. mais curto, foco em autônomos, tom mais leve" />
+          <button class="btn btn--sm btn--primary" type="button" [disabled]="busy() !== null" (click)="rewrite()">
+            {{ busy() === 'rewrite' ? 'Escrevendo…' : 'Refazer' }}</button>
+        </div>
+      }
+
+      @if (error(); as message) {
+        <div class="alert alert--danger"><vt-icon name="alert" [size]="18" /><span>{{ message }}</span></div>
+      }
+
+      <div class="form-actions">
+        @if (!isNew() && editable()) {
+          <button class="btn btn--ghost" type="button" [disabled]="busy() !== null" (click)="discard()"><vt-icon name="trash" [size]="16" /> Descartar</button>
+          <button class="btn" type="button" [disabled]="busy() !== null" (click)="showRewrite.set(!showRewrite())"><vt-icon name="sparkles" [size]="16" /> Refazer com IA</button>
+        }
+        @if (editable()) {
+          <button class="btn" type="button" [disabled]="busy() !== null || (!dirty() && !isNew())" (click)="save()">
+            {{ busy() === 'save' ? 'Salvando…' : 'Salvar' }}</button>
+        }
+        @if (canApprove()) {
+          @if (status() === 'Draft' || status() === 'Expired' || isNew()) {
+            <button class="btn btn--primary" type="button" [disabled]="busy() !== null" (click)="approve()">
+              <vt-icon name="check" [size]="16" /> {{ busy() === 'approve' ? 'Aprovando…' : 'Aprovar' }}</button>
+          }
+          @if (status() === 'Approved') {
+            <button class="btn" type="button" [disabled]="busy() !== null" (click)="unapprove()">Desaprovar</button>
+          }
+          @if (hasFailures() && (status() === 'Failed' || status() === 'PartiallyPublished')) {
+            <button class="btn btn--primary" type="button" [disabled]="busy() !== null" (click)="retry()"><vt-icon name="refresh" [size]="16" /> Tentar de novo</button>
+          }
+        } @else if (status() === 'Draft' && !isNew()) {
+          <span class="hint">Um corretor ou administrador precisa aprovar este post.</span>
+        }
+      </div>
+      @if (status() === 'Expired') {
+        <span class="hint">A data passou sem aprovação. Escolha uma nova data e aprove para publicar.</span>
+      }
+    </div>
+  </div>
+</vt-sheet>

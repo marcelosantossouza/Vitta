@@ -55,6 +55,7 @@ export class Shell {
       items: [
         { path: '/prospeccao', label: 'Prospecção', icon: 'target' },
         { path: '/indicacoes', label: 'Indicações', icon: 'link', adminOnly: true },
+        { path: '/redes', label: 'Redes sociais', icon: 'megaphone' },
       ],
     },
     {

@@ -1,0 +1,253 @@
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, OnInit, output, signal } from '@angular/core';
+import { debounceTime, map, Observable, Subject, switchMap } from 'rxjs';
+import {
+  AuthService, isEditablePost, PostArtVariant, problemMessage, SOCIAL_CHANNEL_LABELS, SOCIAL_CHANNELS, SOCIAL_LIMITS,
+  SOCIAL_STATUS_LABELS, SOCIAL_TOPIC_LABELS, SocialApi, SocialChannel, SocialPostDto, SocialPostInput, SocialTopicKind,
+} from '@vitta/core';
+import { Icon } from '../../shared/icon';
+import { Sheet } from '../../shared/sheet';
+import { ToastService } from '../../shared/toast.service';
+
+/** "2026-12-07T10:00" (horário local do navegador) a partir de um ISO. */
+export function toLocalInput(iso: string): string {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/**
+ * Editor do post: prévia da arte ao vivo, textos, data e redes. Aprovar, desaprovar, refazer com IA, descartar e
+ * tentar de novo conforme o status e o perfil (assistente prepara; corretor/admin aprovam).
+ */
+@Component({
+  selector: 'vt-post-editor',
+  imports: [Icon, Sheet, DatePipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './post-editor.html',
+  styleUrl: './post-editor.scss',
+})
+export class PostEditor implements OnInit {
+  private readonly api = inject(SocialApi);
+  private readonly auth = inject(AuthService);
+  private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** Post existente; nulo = novo post (com data sugerida). */
+  readonly post = input<SocialPostDto | null>(null);
+  readonly suggestedDate = input<string | null>(null);
+  readonly defaultChannels = input<SocialChannel[]>(['Instagram', 'Facebook', 'GoogleBusiness']);
+  readonly closed = output<void>();
+  /** Algo mudou no servidor: a lista recarrega. */
+  readonly changed = output<void>();
+
+  protected readonly limits = SOCIAL_LIMITS;
+  protected readonly channels = SOCIAL_CHANNELS;
+  protected readonly channelLabels = SOCIAL_CHANNEL_LABELS;
+  protected readonly statusLabels = SOCIAL_STATUS_LABELS;
+  protected readonly topicLabels = SOCIAL_TOPIC_LABELS;
+  protected readonly topicKinds: SocialTopicKind[] = ['InsuranceType', 'Insurer', 'General'];
+
+  protected readonly current = signal<SocialPostDto | null>(null);
+  protected readonly headline = signal('');
+  protected readonly subtitle = signal('');
+  protected readonly caption = signal('');
+  protected readonly googleSummary = signal('');
+  protected readonly hashtags = signal('');
+  protected readonly topicKind = signal<SocialTopicKind>('General');
+  protected readonly topicLabel = signal('');
+  protected readonly scheduledFor = signal('');
+  protected readonly selectedChannels = signal<SocialChannel[]>([]);
+  protected readonly dirty = signal(false);
+
+  protected readonly variant = signal<PostArtVariant>('Feed');
+  protected readonly artUrl = signal<string | null>(null);
+  protected readonly busy = signal<string | null>(null);
+  protected readonly error = signal<string | null>(null);
+  protected readonly instruction = signal('');
+  protected readonly showRewrite = signal(false);
+  protected readonly preview = signal<'instagram' | 'google' | null>(null);
+
+  protected readonly isNew = computed(() => this.current() === null);
+  protected readonly status = computed(() => this.current()?.status ?? 'Draft');
+  protected readonly editable = computed(() => this.isNew() || isEditablePost(this.status()));
+  protected readonly canApprove = computed(() => this.auth.role() === 'Admin' || this.auth.role() === 'Broker');
+  protected readonly hasFailures = computed(() => this.current()?.targets.some(t => t.status === 'Failed') ?? false);
+  protected readonly title = computed(() => (this.isNew() ? 'Novo post' : `Post · ${this.statusLabels[this.status()]}`));
+
+  private readonly artRequests = new Subject<void>();
+
+  constructor() {
+    // A prévia da arte acompanha título/subtítulo/assunto (com pausa para não pedir a cada tecla).
+    this.artRequests.pipe(
+      debounceTime(400),
+      switchMap(() => this.dirty() || this.isNew()
+        ? this.api.previewArt(this.headline() || 'Título do post', this.subtitle() || null, this.topicLabel() || null, this.variant())
+        : this.api.art(this.current()!.id, this.variant())),
+    ).subscribe({ next: blob => this.setArt(blob), error: () => this.artUrl.set(null) });
+    this.destroyRef.onDestroy(() => {
+      const url = this.artUrl();
+      if (url) {
+        URL.revokeObjectURL(url);
+      }
+    });
+    effect(() => {
+      this.variant();
+      this.artRequests.next();
+    });
+  }
+
+  ngOnInit(): void {
+    const p = this.post();
+    if (p) {
+      this.apply(p);
+    } else {
+      this.scheduledFor.set(this.suggestedDate() ?? toLocalInput(new Date(Date.now() + 86400000).toISOString()));
+      this.selectedChannels.set(this.defaultChannels());
+    }
+  }
+
+  private apply(p: SocialPostDto): void {
+    this.current.set(p);
+    this.headline.set(p.headline);
+    this.subtitle.set(p.subtitle ?? '');
+    this.caption.set(p.caption);
+    this.googleSummary.set(p.googleSummary ?? '');
+    this.hashtags.set(p.hashtags.join(' '));
+    this.topicKind.set(p.topicKind);
+    this.topicLabel.set(p.topicLabel);
+    this.scheduledFor.set(toLocalInput(p.scheduledFor));
+    this.selectedChannels.set(p.targets.map(t => t.channel));
+    this.dirty.set(false);
+    this.artRequests.next();
+  }
+
+  private setArt(blob: Blob): void {
+    const old = this.artUrl();
+    this.artUrl.set(URL.createObjectURL(blob));
+    if (old) {
+      URL.revokeObjectURL(old);
+    }
+  }
+
+  protected edit(field: 'headline' | 'subtitle' | 'caption' | 'googleSummary' | 'hashtags' | 'topicLabel' | 'scheduledFor', event: Event): void {
+    this[field].set((event.target as HTMLInputElement).value);
+    this.dirty.set(true);
+    if (field === 'headline' || field === 'subtitle' || field === 'topicLabel') {
+      this.artRequests.next();
+    }
+  }
+
+  protected setKind(kind: SocialTopicKind): void {
+    this.topicKind.set(kind);
+    this.dirty.set(true);
+  }
+
+  protected toggleChannel(channel: SocialChannel): void {
+    this.selectedChannels.update(list => (list.includes(channel) ? list.filter(c => c !== channel) : [...list, channel]));
+    this.dirty.set(true);
+  }
+
+  private input(): SocialPostInput {
+    return {
+      scheduledFor: new Date(this.scheduledFor()).toISOString(),
+      topicKind: this.topicKind(),
+      topicLabel: this.topicLabel().trim(),
+      insurerId: this.topicKind() === 'Insurer' ? this.current()?.insurerId ?? null : null,
+      headline: this.headline().trim(),
+      subtitle: this.subtitle().trim() || null,
+      caption: this.caption().trim(),
+      googleSummary: this.googleSummary().trim() || null,
+      hashtags: this.hashtags().split(/[\s,;]+/).filter(Boolean),
+      channels: this.selectedChannels(),
+    };
+  }
+
+  protected save(thenApprove = false): void {
+    if (this.status() === 'Approved' && !thenApprove
+      && !confirm('Salvar a alteração tira a aprovação: o post volta para rascunho e precisa ser aprovado de novo. Continuar?')) {
+      return;
+    }
+
+    this.run<string>('save', () => {
+      const current = this.current();
+      return current
+        ? this.api.updatePost(current.id, this.input()).pipe(map(() => current.id))
+        : this.api.createPost(this.input()).pipe(map(r => r.id));
+    }, id => {
+      this.reload(id, thenApprove ? () => this.approve() : undefined);
+      if (!thenApprove) {
+        this.toast.success('Post salvo.');
+      }
+    });
+  }
+
+  protected approve(): void {
+    if (this.dirty() || this.isNew()) {
+      this.save(true);
+      return;
+    }
+
+    this.run('approve', () => this.api.approve(this.current()!.id), () => {
+      this.toast.success('Aprovado. Será publicado no horário marcado.');
+      this.reload(this.current()!.id);
+    });
+  }
+
+  protected unapprove(): void {
+    this.run('unapprove', () => this.api.unapprove(this.current()!.id), () => this.reload(this.current()!.id));
+  }
+
+  protected retry(): void {
+    this.run('retry', () => this.api.retry(this.current()!.id), () => {
+      this.toast.success('Nova tentativa em até 1 minuto.');
+      this.reload(this.current()!.id);
+    });
+  }
+
+  protected discard(): void {
+    if (!confirm('Descartar este post? Ele não será publicado.')) {
+      return;
+    }
+
+    this.run('discard', () => this.api.discard(this.current()!.id), () => {
+      this.changed.emit();
+      this.closed.emit();
+    });
+  }
+
+  protected rewrite(): void {
+    this.run('rewrite', () => this.api.rewrite(this.current()!.id, this.instruction().trim() || null), () => {
+      this.showRewrite.set(false);
+      this.instruction.set('');
+      this.toast.success('Texto refeito pela IA. Revise antes de aprovar.');
+      this.reload(this.current()!.id);
+    });
+  }
+
+  private reload(id: string, then?: () => void): void {
+    this.api.getPost(id).subscribe({
+      next: p => {
+        this.apply(p);
+        this.changed.emit();
+        then?.();
+      },
+      error: err => this.toast.error(err),
+    });
+  }
+
+  private run<T>(name: string, call: () => Observable<T>, done: (result: T) => void): void {
+    this.busy.set(name);
+    this.error.set(null);
+    call().subscribe({
+      next: result => {
+        this.busy.set(null);
+        done(result);
+      },
+      error: err => {
+        this.busy.set(null);
+        this.error.set(problemMessage(err));
+      },
+    });
+  }
+}

@@ -1,0 +1,65 @@
+// Cores por status (calendario, lista e legenda).
+[data-status] { --st: var(--vt-muted); }
+[data-status='Draft'] { --st: #d97706; }
+[data-status='Approved'] { --st: #2563eb; }
+[data-status='Publishing'] { --st: #7c3aed; }
+[data-status='Published'] { --st: #15803d; }
+[data-status='PartiallyPublished'], [data-status='Failed'] { --st: #b91c1c; }
+[data-status='Discarded'], [data-status='Expired'] { --st: #9ca3af; }
+
+.summary { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
+.help-toggle { margin-left: auto; display: inline-flex; gap: 0.3rem; align-items: center; border: 0; background: none; color: var(--vt-primary);
+  font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer; }
+.help { margin-bottom: 1rem; font-size: 0.875rem; line-height: 1.5; ol { margin: 0 0 0.5rem; padding-left: 1.2rem; } }
+
+.nav { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
+.nav__month { display: flex; align-items: center; gap: 0.4rem; strong { min-width: 9.5rem; text-align: center; text-transform: capitalize; } }
+.nav__right { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.check { display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer; }
+
+.calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); overflow: hidden; }
+.calendar__head { padding: 0.5rem; font-size: 0.75rem; font-weight: 600; color: var(--vt-muted); text-align: center; border-bottom: 1px solid var(--vt-border); }
+.day {
+  min-height: 7.5rem; padding: 0.35rem; border-right: 1px solid var(--vt-border); border-bottom: 1px solid var(--vt-border);
+  display: flex; flex-direction: column; gap: 0.25rem; min-width: 0;
+  &:nth-child(7n) { border-right: 0; }
+  &.day--out { background: var(--vt-surface-2); .day__num { opacity: 0.5; } }
+  &.day--today .day__num { background: var(--vt-primary); color: #fff; }
+  &:hover .day__add { opacity: 1; }
+}
+.day__top { display: flex; align-items: center; justify-content: space-between; }
+.day__num { display: inline-grid; place-items: center; min-width: 1.6rem; height: 1.6rem; border-radius: 999px; font-size: 0.8125rem; font-weight: 600; }
+.day__add { opacity: 0; border: 0; background: none; color: var(--vt-muted); cursor: pointer; padding: 0.15rem; border-radius: 6px;
+  &:hover, &:focus-visible { opacity: 1; background: var(--vt-surface-2); } }
+@media (hover: none) { .day__add { opacity: 0.6; } }
+.post {
+  display: flex; gap: 0.3rem; align-items: baseline; width: 100%; text-align: left; border: 0; cursor: pointer; font: inherit;
+  font-size: 0.75rem; padding: 0.25rem 0.4rem; border-radius: 6px; color: var(--vt-text);
+  background: color-mix(in srgb, var(--st) 14%, transparent); border-left: 3px solid var(--st);
+  &:hover { background: color-mix(in srgb, var(--st) 24%, transparent); }
+}
+.post__time { font-weight: 600; flex: none; }
+.post__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+.legend { display: flex; gap: 1rem; margin-top: 0.6rem; flex-wrap: wrap;
+  span { display: inline-flex; align-items: center; gap: 0.35rem; }
+  i { width: 10px; height: 10px; border-radius: 3px; background: var(--st); } }
+
+.list { display: flex; flex-direction: column; gap: 0.5rem; }
+.list__day { margin: 0.75rem 0 0.1rem; font-size: 0.875rem; text-transform: capitalize; color: var(--vt-muted); &.today { color: var(--vt-primary); } }
+.row {
+  display: flex; align-items: center; gap: 0.75rem; width: 100%; text-align: left; cursor: pointer; font: inherit; color: inherit;
+  border-left: 4px solid var(--st);
+}
+.row__main { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; flex: 1;
+  strong { overflow: hidden; text-overflow: ellipsis; } }
+.warn { color: #b45309; display: inline-flex; gap: 0.25rem; align-items: center; }
+.status { flex: none; font-size: 0.75rem; font-weight: 600; color: var(--st); }
+.empty { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; padding: 2rem; color: var(--vt-muted); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.35rem; }
+.chip {
+  border: 1px solid var(--vt-border); background: var(--vt-surface); color: var(--vt-text); border-radius: 999px;
+  padding: 0.3rem 0.75rem; font: inherit; font-size: 0.8125rem; cursor: pointer;
+  &.on { background: var(--vt-primary); border-color: var(--vt-primary); color: #fff; }
+}

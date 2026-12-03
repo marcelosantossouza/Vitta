@@ -7,13 +7,14 @@ import { Icon } from '../../shared/icon';
 import { LeadPageSettings } from './lead-page-settings';
 import { SiteSettings } from './site-settings';
 import { NotificationSettings } from './notification-settings';
+import { SocialSettings } from './social-settings';
 import { ToastService } from '../../shared/toast.service';
 
 const CUSTOM = '__custom__';
 
 @Component({
   selector: 'vt-settings-page',
-  imports: [Icon, NotificationSettings, LeadPageSettings, SiteSettings],
+  imports: [Icon, NotificationSettings, LeadPageSettings, SiteSettings, SocialSettings],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './settings-page.html',
   styleUrl: './settings-page.scss',

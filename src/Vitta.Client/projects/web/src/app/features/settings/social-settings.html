@@ -1,0 +1,235 @@
+<section class="card block" id="redes-sociais">
+  <div class="card__header">
+    <h2><vt-icon name="megaphone" [size]="18" /> Redes sociais</h2>
+    @if (accounts(); as a) {
+      @if (a.server.dryRun) { <span class="badge badge--warning" title="Nada é publicado de verdade">Modo simulado</span> }
+      @if (connectedCount() > 0) { <span class="badge badge--success">{{ connectedCount() }} conectada(s)</span> } @else { <span class="badge">Nenhuma conectada</span> }
+    }
+  </div>
+  <p class="muted small intro">
+    A IA escreve os posts sobre os assuntos que você escolher, a Vitta monta a arte com a sua marca e tudo fica no
+    <a routerLink="/redes">calendário de Redes sociais</a> para você revisar. <strong>Nada é publicado sem a sua aprovação.</strong>
+  </p>
+
+  @if (!accounts()) {
+    @for (i of [1, 2, 3]; track i) { <div class="skeleton" style="height: 2.6rem"></div> }
+  } @else {
+    @let a = accounts()!;
+
+    @if (!serverReady()) {
+      <div class="alert alert--warning">
+        <vt-icon name="alert" [size]="18" />
+        <span>A conexão com as redes ainda não foi ativada no servidor da Vitta. Você já pode escolher os assuntos e gerar
+          posts; para publicar, fale com a equipe da Vitta.</span>
+      </div>
+    }
+
+    <!-- 1. Checklist -->
+    <div class="step">
+      <h3><span class="num">1</span> Antes de começar</h3>
+      <ul class="checklist">
+        <li [class.ok]="a.checklist.susep">
+          <vt-icon [name]="a.checklist.susep ? 'check' : 'alert'" [size]="16" />
+          <span><strong>Registro SUSEP</strong> em <em>Site da corretora</em>. É obrigatório na publicidade: vai no rodapé da arte e de toda legenda.
+            Sem ele, nenhum post é aprovado.</span>
+        </li>
+        <li [class.ok]="a.checklist.logo">
+          <vt-icon [name]="a.checklist.logo ? 'check' : 'info'" [size]="16" />
+          <span><strong>Logo</strong> em <em>Site da corretora</em> (recomendado). Sem logo, a arte mostra o nome da corretora.</span>
+        </li>
+        <li [class.ok]="a.checklist.brokerName">
+          <vt-icon [name]="a.checklist.brokerName ? 'check' : 'info'" [size]="16" />
+          <span><strong>Nome da corretora</strong> em <em>Página de captação</em> (aparece na arte). A <strong>cor principal</strong> do Site vira o fundo da arte.</span>
+        </li>
+        <li [class.ok]="a.checklist.preferences">
+          <vt-icon [name]="a.checklist.preferences ? 'check' : 'info'" [size]="16" />
+          <span><strong>Assuntos e frequência</strong> salvos no passo 3, logo abaixo.</span>
+        </li>
+      </ul>
+    </div>
+
+    <!-- 2. Contas -->
+    <div class="step">
+      <h3><span class="num">2</span> Conectar as redes</h3>
+      <p class="muted small">Você entra com o login da própria rede e autoriza a Vitta a publicar. A Vitta não vê nem guarda a sua senha;
+        guarda só uma autorização (cifrada) que você pode cancelar a qualquer momento.</p>
+
+      <div class="networks">
+        @for (network of networks; track network) {
+          @let list = accountsOf(network);
+          <div class="network">
+            <div class="network__head">
+              <strong>{{ network === 'Meta' ? 'Facebook + Instagram' : 'Google Meu Negócio' }}</strong>
+              @if (list.length && list[0].status === 'Active') { <span class="badge badge--success">Conectado</span> }
+              @else if (list.length) { <span class="badge badge--danger">Reconectar</span> }
+            </div>
+            @for (acc of list; track acc.channel) {
+              <div class="account" [class.account--bad]="acc.status !== 'Active'">
+                <span class="muted small">{{ channelLabels[acc.channel] }}</span>
+                <span>{{ acc.displayName }}</span>
+                @if (acc.status !== 'Active' && acc.lastError) { <span class="small error-text">{{ acc.lastError }}</span> }
+              </div>
+            } @empty {
+              <p class="muted small">{{ network === 'Meta'
+                ? 'Publica na sua Página do Facebook e no Instagram profissional ligado a ela.'
+                : 'Publica novidades na ficha da corretora no Google (Pesquisa e Maps).' }}</p>
+            }
+            <div class="network__actions">
+              <button class="btn btn--sm" [class.btn--primary]="!list.length || list[0].status !== 'Active'" type="button"
+                [disabled]="!networkConfigured(network) || connecting() !== null" (click)="connect(network)">
+                {{ connecting() === network ? 'Abrindo…' : list.length ? 'Reconectar' : 'Conectar' }}
+              </button>
+              @if (list.length) {
+                <button class="btn btn--ghost btn--sm" type="button" (click)="disconnect(network)">Desconectar</button>
+              }
+            </div>
+            @if (!networkConfigured(network) && serverReady()) {
+              <span class="hint">Ainda não ativado no servidor da Vitta.</span>
+            }
+          </div>
+        }
+      </div>
+
+      <button class="guide-toggle" type="button" (click)="guideOpen.set(!guideOpen())" [attr.aria-expanded]="guideOpen()">
+        <vt-icon name="help" [size]="16" /> Como preparar as contas (passo a passo)
+        <vt-icon name="chevron-down" [size]="16" [class.rot]="guideOpen()" />
+      </button>
+      @if (guideOpen()) {
+        <div class="guide">
+          <h4>Instagram + Facebook</h4>
+          <p class="small muted">A Meta só deixa sistemas publicarem em <strong>Instagram profissional</strong> ligado a uma
+            <strong>Página do Facebook</strong>. Faça uma vez:</p>
+          <ol>
+            <li><strong>Tenha uma Página do Facebook</strong> da corretora (não é o seu perfil pessoal). Se ainda não tem:
+              no Facebook, menu → <em>Páginas</em> → <em>Criar nova Página</em>. Você precisa ser <strong>administrador</strong> dela.</li>
+            <li><strong>Mude o Instagram para conta profissional</strong>: no app do Instagram, <em>Perfil → ☰ → Configurações e
+              privacidade → Tipo de conta e ferramentas → Mudar para conta profissional</em> → escolha <em>Empresa</em> (ou Criador).</li>
+            <li><strong>Ligue o Instagram à Página</strong>: no app do Instagram, <em>Editar perfil → Página</em> → escolha a Página
+              da corretora. (Ou no Facebook: <em>Configurações da Página → Contas vinculadas → Instagram</em>.)</li>
+            <li>Volte aqui e clique em <strong>Conectar</strong> em <em>Facebook + Instagram</em>. Entre com o seu Facebook
+              (o que administra a Página), clique em <em>Continuar</em>, marque a Página e o Instagram da corretora e
+              <strong>deixe todas as permissões ligadas</strong>.</li>
+            <li>Se você administra mais de uma Página, a Vitta pergunta qual usar.</li>
+          </ol>
+
+          <h4>Google Meu Negócio</h4>
+          <ol>
+            <li>A corretora precisa ter um <strong>Perfil da Empresa no Google</strong> já <strong>verificado</strong>
+              (pesquise o nome da corretora no Google: se aparece o quadro com "Você gerencia este Perfil da Empresa", está ok).
+              Para criar: <a href="https://business.google.com" target="_blank" rel="noopener">business.google.com <vt-icon name="external" [size]="12" /></a>.</li>
+            <li>A conta Google que você vai usar precisa ser <strong>proprietária ou administradora</strong> do perfil
+              (no perfil: <em>⋮ → Configurações do perfil → Pessoas e acesso</em>).</li>
+            <li>Clique em <strong>Conectar</strong> em <em>Google Meu Negócio</em>, escolha essa conta Google e clique em <em>Permitir</em>.</li>
+          </ol>
+
+          <h4>Dúvidas comuns</h4>
+          <ul>
+            <li><strong>"Nenhuma Página encontrada"</strong>: você não é administrador de nenhuma Página, ou desmarcou a Página ao autorizar.
+              Clique em Conectar de novo e marque a Página.</li>
+            <li><strong>Conectou o Facebook, mas não o Instagram</strong>: o Instagram não é profissional ou não está ligado à Página (passos 2 e 3).</li>
+            <li><strong>Aparece "Reconectar"</strong>: a autorização foi cancelada ou a senha mudou. Clique em Reconectar.</li>
+            <li><strong>Cancelar o acesso</strong>: clique em Desconectar aqui. Você também pode remover pelo Facebook
+              (<em>Configurações → Integrações comerciais</em>) ou pelo Google (<em>Conta Google → Segurança → Apps de terceiros</em>).</li>
+          </ul>
+        </div>
+      }
+    </div>
+
+    <!-- 3. Preferências -->
+    <div class="step">
+      <h3><span class="num">3</span> Assuntos e frequência</h3>
+      @if (!settings()) {
+        <div class="skeleton" style="height: 6rem"></div>
+      } @else {
+        @let s = settings()!;
+        <div class="field">Tipos de seguro
+          <div class="chips">
+            @for (t of s.insuranceTypeOptions; track t.code) {
+              <button type="button" class="chip" [class.on]="insuranceTypes().includes(t.code)" (click)="toggle(insuranceTypes, t.code)">{{ t.label }}</button>
+            }
+          </div>
+        </div>
+        <div class="field">Seguradoras com quem você trabalha
+          <div class="chips">
+            @for (i of insurers(); track i.id) {
+              <button type="button" class="chip" [class.on]="insurerIds().includes(i.id)" (click)="toggle(insurerIds, i.id)">{{ i.name }}</button>
+            } @empty { <span class="muted small">Nenhuma seguradora no catálogo.</span> }
+          </div>
+          <span class="hint">A IA cita só o nome e fatos gerais. Não usa o logo da seguradora (é marca de terceiros).</span>
+        </div>
+        <label class="field">Assuntos gerais (um por linha)
+          <textarea rows="3" [value]="generalTopics()" (input)="generalTopics.set(value($event))"
+            placeholder="Planejamento financeiro da família&#10;Seguro de vida para autônomos&#10;Mitos sobre seguro de vida"></textarea>
+        </label>
+
+        <div class="form-grid">
+          <label class="field">Posts por semana
+            <select [value]="postsPerWeek()" (change)="postsPerWeek.set(+value($event))">
+              @for (n of frequencies; track n) { <option [value]="n" [selected]="n === postsPerWeek()">{{ n }}</option> }
+            </select>
+          </label>
+          <label class="field">Horário (Brasília)
+            <input type="time" [value]="postTime()" (input)="postTime.set(value($event))" />
+          </label>
+        </div>
+        <div class="field">Dias da semana
+          <div class="chips">
+            @for (d of weekdays; track d.id) {
+              <button type="button" class="chip" [class.on]="selectedWeekdays().includes(d.id)" (click)="toggle(selectedWeekdays, d.id)">{{ d.short }}</button>
+            }
+          </div>
+        </div>
+        <div class="field">Tom
+          <div class="chips">
+            <button type="button" class="chip" [class.on]="tone() === 'Friendly'" (click)="tone.set('Friendly')">Próximo e acolhedor</button>
+            <button type="button" class="chip" [class.on]="tone() === 'Formal'" (click)="tone.set('Formal')">Profissional e sóbrio</button>
+          </div>
+        </div>
+        <div class="field">Redes padrão dos posts novos
+          <div class="chips">
+            @for (c of channels; track c) {
+              <button type="button" class="chip" [class.on]="defaultChannels().includes(c)" (click)="toggle(defaultChannels, c)">{{ channelLabels[c] }}</button>
+            }
+          </div>
+        </div>
+        <label class="field">Hashtags fixas (opcional)
+          <input [value]="hashtags()" (input)="hashtags.set(value($event))" placeholder="#suacorretora #segurodevida" />
+          <span class="hint">Entram em todo post do Instagram/Facebook, além das que a IA sugere.</span>
+        </label>
+        <label class="switch">
+          <input type="checkbox" [checked]="autoGenerate()" (change)="autoGenerate.set($any($event.target).checked)" />
+          <span>Gerar rascunhos automaticamente, mantendo
+            <select class="inline" [value]="autoGenerateDays()" (change)="autoGenerateDays.set(+value($event))" (click)="$event.stopPropagation()">
+              @for (d of [7, 14, 21, 30]; track d) { <option [value]="d" [selected]="d === autoGenerateDays()">{{ d }}</option> }
+            </select>
+            dias à frente</span>
+        </label>
+        <span class="hint">Mesmo no automático, os posts ficam como rascunho até você aprovar.</span>
+
+        @if (error(); as message) {
+          <div class="alert alert--danger"><vt-icon name="alert" [size]="18" /><span>{{ message }}</span></div>
+        }
+        <div class="form-actions">
+          <a class="btn" routerLink="/redes">Abrir calendário</a>
+          <button class="btn btn--primary" type="button" [disabled]="saving()" (click)="save()">
+            <vt-icon name="check" [size]="16" /> {{ saving() ? 'Salvando…' : 'Salvar preferências' }}
+          </button>
+        </div>
+      }
+    </div>
+  }
+</section>
+
+@if (request(); as r) {
+  <vt-sheet [title]="r.network === 'Meta' ? 'Qual Página usar?' : 'Qual ficha do Google usar?'" (closed)="request.set(null)">
+    <p class="muted small">Sua conta tem mais de uma opção. Escolha a da corretora.</p>
+    <div class="options">
+      @for (o of r.options; track o.id) {
+        <button type="button" class="option" [disabled]="choosing()" (click)="choose(o.id)">
+          <strong>{{ o.label }}</strong>
+          @if (o.detail) { <span class="muted small">{{ o.detail }}</span> }
+        </button>
+      }
+    </div>
+  </vt-sheet>
+}
