@@ -108,6 +108,25 @@ internal sealed class FakeAiService(Func<SpreadsheetAnalysisRequest, Spreadsheet
             ? throw new AiUnavailableException("offline")
             : Task.FromResult(new AiConnectionTest(true, choice.Provider, choice.Model, 120, "ok"));
     }
+
+    /// <summary>Resposta da IA para os posts; nulo = IA fora do ar.</summary>
+    public Func<SocialPostsRequest, SocialPostsResult>? Social { get; set; }
+    public SocialPostsRequest? LastSocialRequest { get; private set; }
+    public SocialRewriteRequest? LastRewrite { get; private set; }
+
+    public Task<SocialPostsResult> GenerateSocialPostsAsync(SocialPostsRequest request, CancellationToken cancellationToken = default)
+    {
+        LastSocialRequest = request;
+        return Social is null ? throw new AiUnavailableException("offline") : Task.FromResult(Social(request));
+    }
+
+    public Task<SocialRewriteResult> RewriteSocialPostAsync(SocialRewriteRequest request, CancellationToken cancellationToken = default)
+    {
+        LastRewrite = request;
+        return Social is null
+            ? throw new AiUnavailableException("offline")
+            : Task.FromResult(new SocialRewriteResult(new SocialAiPost("Título refeito", null, "Legenda refeita", null, [], []), "fake/model"));
+    }
 }
 
 internal sealed class FakeAiSettingsRepository(AiSettings? saved = null) : IAiSettingsRepository

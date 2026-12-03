@@ -24,7 +24,39 @@ public interface IAiService
 
     /// <summary>Chamada minima para conferir se provedor + modelo respondem. Lanca <see cref="AiUnavailableException"/> se o servico estiver fora.</summary>
     Task<AiConnectionTest> TestConnectionAsync(LlmChoice choice, CancellationToken cancellationToken = default);
+
+    /// <summary>Escreve os posts do calendario (um por espaco). Lanca <see cref="AiUnavailableException"/> se a IA nao responder.</summary>
+    Task<SocialPostsResult> GenerateSocialPostsAsync(SocialPostsRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Refaz o texto de um post. Lanca <see cref="AiUnavailableException"/>.</summary>
+    Task<SocialRewriteResult> RewriteSocialPostAsync(SocialRewriteRequest request, CancellationToken cancellationToken = default);
 }
+
+// ---------- Redes sociais ----------
+
+public sealed record SocialAiBrand(string Name, string? Susep, string? SiteUrl, string? City);
+
+/// <param name="TopicKind">"Insurer", "InsuranceType" ou "General".</param>
+public sealed record SocialAiSlot(string Date, string TopicKind, string TopicLabel);
+
+/// <param name="Tone">"Friendly" ou "Formal".</param>
+/// <param name="Avoid">Titulos recentes, para nao repetir.</param>
+public sealed record SocialPostsRequest(
+    SocialAiBrand Brand, string Tone, IReadOnlyList<string> Hashtags, IReadOnlyList<SocialAiSlot> Slots, IReadOnlyList<string> Avoid,
+    LlmChoice? Llm = null);
+
+public sealed record SocialAiPost(
+    string Headline, string? Subtitle, string Caption, string? GoogleSummary, IReadOnlyList<string> Hashtags, IReadOnlyList<string> ComplianceNotes);
+
+/// <param name="Model">"anthropic/claude-haiku-5-5".</param>
+public sealed record SocialPostsResult(IReadOnlyList<SocialAiPost> Posts, string Model);
+
+public sealed record SocialAiCurrentPost(string TopicKind, string TopicLabel, string Headline, string? Subtitle, string Caption, string? GoogleSummary);
+
+public sealed record SocialRewriteRequest(
+    SocialAiBrand Brand, string Tone, IReadOnlyList<string> Hashtags, SocialAiCurrentPost Post, string? Instruction, LlmChoice? Llm = null);
+
+public sealed record SocialRewriteResult(SocialAiPost Post, string Model);
 
 /// <summary>Qual IA usar num pedido. Nulo = padroes do .env do servico de IA.</summary>
 /// <param name="Provider">"anthropic" ou "groq".</param>

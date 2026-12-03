@@ -15,6 +15,10 @@ public static class DependencyInjection
         ValidatorOptions.Global.LanguageManager.Culture = new CultureInfo("pt-BR");
         services.AddValidatorsFromAssembly(AssemblyReference.Assembly, includeInternalTypes: true);
         services.AddScoped<Features.Tenancy.TenantResolver>();
+        services.AddScoped<Features.Social.SocialBrandService>();
+        services.AddScoped<Features.Social.SocialGenerator>();
+        services.AddScoped<Features.Social.SocialArtService>();
+        services.AddScoped<Features.Social.SocialConnector>();
         return services;
     }
 }

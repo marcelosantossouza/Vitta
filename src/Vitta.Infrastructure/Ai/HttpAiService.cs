@@ -98,6 +98,47 @@ internal sealed class HttpAiService(HttpClient http) : IAiService
         }
     }
 
+    public Task<SocialPostsResult> GenerateSocialPostsAsync(SocialPostsRequest request, CancellationToken cancellationToken = default) =>
+        PostAsync<SocialPostsRequest, SocialPostsResult>("v1/social/posts", request, cancellationToken);
+
+    public Task<SocialRewriteResult> RewriteSocialPostAsync(SocialRewriteRequest request, CancellationToken cancellationToken = default) =>
+        PostAsync<SocialRewriteRequest, SocialRewriteResult>("v1/social/rewrite", request, cancellationToken);
+
+    /// <summary>POST com JSON; qualquer falha (fora do ar, 503 sem chave, resposta estranha) vira <see cref="AiUnavailableException"/>.</summary>
+    private async Task<TResponse> PostAsync<TRequest, TResponse>(string path, TRequest body, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var response = await http.PostAsJsonAsync(path, body, Json, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                var detail = await ReadDetailAsync(response, cancellationToken);
+                throw new AiUnavailableException($"Serviço de IA respondeu {(int)response.StatusCode}{(detail is null ? "" : $": {detail}")}.");
+            }
+
+            return await response.Content.ReadFromJsonAsync<TResponse>(Json, cancellationToken)
+                ?? throw new AiUnavailableException("Resposta vazia do serviço de IA.");
+        }
+        catch (Exception ex) when (IsTransport(ex, cancellationToken))
+        {
+            throw new AiUnavailableException("Serviço de IA indisponível.", ex);
+        }
+    }
+
+    /// <summary>FastAPI devolve {"detail": "..."} nos erros.</summary>
+    private static async Task<string?> ReadDetailAsync(HttpResponseMessage response, CancellationToken ct)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            return doc.RootElement.TryGetProperty("detail", out var d) && d.ValueKind == JsonValueKind.String ? d.GetString()?[..Math.Min(d.GetString()!.Length, 300)] : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     private static bool IsTransport(Exception ex, CancellationToken ct) =>
         ex is HttpRequestException or JsonException or NotSupportedException
         || (ex is TaskCanceledException && !ct.IsCancellationRequested);

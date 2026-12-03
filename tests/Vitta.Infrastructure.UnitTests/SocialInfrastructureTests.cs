@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using Microsoft.Extensions.Options;
 using SkiaSharp;
 using Vitta.Application.Abstractions.Social;
 using Vitta.Domain.Social;
@@ -12,7 +11,7 @@ public class SecretProtectorTests
     private static string NewKey() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
     private static AesGcmSecretProtector Protector(string? key) =>
-        new(Options.Create(new SocialOptions { TokenKey = key }));
+        new(new SocialOptions { TokenKey = key });
 
     [Fact]
     public void RoundTrip_AndDifferentCiphertextEachTime()
@@ -144,5 +143,111 @@ public class PostArtRendererTests
         {
             File.WriteAllBytes(Path.Combine(dir, name + ".png"), png);
         }
+    }
+}
+
+public class SocialHttpClientTests
+{
+    private sealed class FakeHandler(Func<HttpRequestMessage, (System.Net.HttpStatusCode Status, string Body)> respond) : HttpMessageHandler
+    {
+        public List<(HttpRequestMessage Request, string? Body)> Calls { get; } = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Calls.Add((request, request.Content is null ? null : await request.Content.ReadAsStringAsync(ct)));
+            var (status, body) = respond(request);
+            return new HttpResponseMessage(status) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") };
+        }
+    }
+
+    private static readonly SocialOptions Options = new()
+    {
+        Meta = new SocialOptions.MetaOptions { AppId = "123", AppSecret = "segredo" },
+        Google = new SocialOptions.GoogleOptions { ClientId = "cid", ClientSecret = "csecret" },
+    };
+
+    [Fact]
+    public async Task Meta_InstagramTwoSteps_SendsAppSecretProof()
+    {
+        var handler = new FakeHandler(r => r.RequestUri!.AbsolutePath.EndsWith("/media")
+            ? (System.Net.HttpStatusCode.OK, """{"id":"c1"}""")
+            : r.RequestUri.AbsolutePath.EndsWith("/media_publish") ? (System.Net.HttpStatusCode.OK, """{"id":"m1"}""")
+            : (System.Net.HttpStatusCode.OK, """{"permalink":"https://instagram.com/p/x"}"""));
+        var client = new MetaGraphClient(new HttpClient(handler), Options);
+
+        var container = await client.CreateInstagramContainerAsync("ig1", "tok", "https://img/x.png", "legenda", default);
+        var post = await client.PublishInstagramContainerAsync("ig1", "tok", container, default);
+
+        Assert.Equal("c1", container);
+        Assert.Equal("m1", post.ExternalId);
+        Assert.Equal("https://instagram.com/p/x", post.Permalink);
+        Assert.Contains("image_url=https%3A%2F%2Fimg%2Fx.png", handler.Calls[0].Body);
+        Assert.Contains("appsecret_proof=", handler.Calls[0].Body);
+        Assert.Contains("creation_id=c1", handler.Calls[1].Body);
+    }
+
+    [Theory]
+    [InlineData(400, """{"error":{"message":"Invalid OAuth access token","code":190}}""", false, true)]
+    [InlineData(400, """{"error":{"message":"Limite","code":4}}""", true, false)]
+    [InlineData(400, """{"error":{"message":"Media not ready","code":9007}}""", true, false)]
+    [InlineData(400, """{"error":{"message":"Imagem inválida","code":100}}""", false, false)]
+    [InlineData(500, """{"error":{"message":"Erro interno","code":2}}""", true, false)]
+    public async Task Meta_Errors_AreClassified(int status, string body, bool retryable, bool authExpired)
+    {
+        var client = new MetaGraphClient(new HttpClient(new FakeHandler(_ => ((System.Net.HttpStatusCode)status, body))), Options);
+
+        var ex = await Assert.ThrowsAsync<SocialApiException>(() => client.PublishFacebookPhotoAsync("p1", "tok", "u", "m", default));
+
+        Assert.Equal(retryable, ex.Retryable);
+        Assert.Equal(authExpired, ex.AuthExpired);
+    }
+
+    [Fact]
+    public void Meta_AuthorizeUrl_HasScopesAndState()
+    {
+        var url = new MetaGraphClient(new HttpClient(), Options).AuthorizeUrl("st@te", "https://vitta.test/cb");
+
+        Assert.Contains("client_id=123", url);
+        Assert.Contains("state=st%40te", url);
+        Assert.Contains("instagram_content_publish", url);
+        Assert.Contains("redirect_uri=https%3A%2F%2Fvitta.test%2Fcb", url);
+    }
+
+    [Fact]
+    public async Task Google_LocalPost_UsesAccountAndLocation()
+    {
+        var handler = new FakeHandler(_ => (System.Net.HttpStatusCode.OK, """{"name":"accounts/1/locations/2/localPosts/9","searchUrl":"https://g.co/x"}"""));
+        var client = new GoogleBusinessClient(new HttpClient(handler), Options);
+
+        var post = await client.CreateLocalPostAsync("tok", "accounts/1", "locations/2", "Resumo", "https://img/g.png", "https://site/simular", default);
+
+        Assert.Equal("https://mybusiness.googleapis.com/v4/accounts/1/locations/2/localPosts", handler.Calls[0].Request.RequestUri!.ToString());
+        Assert.Equal("Bearer", handler.Calls[0].Request.Headers.Authorization!.Scheme);
+        Assert.Contains("\"sourceUrl\":\"https://img/g.png\"", handler.Calls[0].Body);
+        Assert.Contains("LEARN_MORE", handler.Calls[0].Body);
+        Assert.Equal("https://g.co/x", post.Permalink);
+    }
+
+    [Fact]
+    public async Task Google_InvalidGrant_MeansReconnect()
+    {
+        var client = new GoogleBusinessClient(new HttpClient(new FakeHandler(_ =>
+            (System.Net.HttpStatusCode.BadRequest, """{"error":"invalid_grant","error_description":"Token has been expired or revoked."}"""))), Options);
+
+        var ex = await Assert.ThrowsAsync<SocialApiException>(() => client.RefreshAsync("r", default));
+
+        Assert.True(ex.AuthExpired);
+    }
+
+    [Fact]
+    public async Task Google_ListsLocationsOfAllAccounts()
+    {
+        var handler = new FakeHandler(r => r.RequestUri!.Host.StartsWith("mybusinessaccountmanagement")
+            ? (System.Net.HttpStatusCode.OK, """{"accounts":[{"name":"accounts/1"}]}""")
+            : (System.Net.HttpStatusCode.OK, """{"locations":[{"name":"locations/2","title":"ARG","storefrontAddress":{"addressLines":["Rua A, 1"],"locality":"Rio"}}]}"""));
+        var list = await new GoogleBusinessClient(new HttpClient(handler), Options).ListLocationsAsync("tok", default);
+
+        var l = Assert.Single(list);
+        Assert.Equal(("accounts/1", "locations/2", "ARG", "Rua A, 1 · Rio"), (l.AccountName, l.LocationName, l.Title, l.Address));
     }
 }

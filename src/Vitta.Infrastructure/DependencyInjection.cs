@@ -39,9 +39,20 @@ public static class DependencyInjection
         services.AddSingleton<IEmailSender, SmtpEmailSender>();
 
         // Postador de redes sociais: cifra dos tokens (chave no .env) e arte com a marca.
-        services.Configure<SocialOptions>(configuration.GetSection(SocialOptions.SectionName));
+        var social = configuration.GetSection(SocialOptions.SectionName).Get<SocialOptions>() ?? new SocialOptions();
+        services.AddSingleton(social);
         services.AddSingleton<ISecretProtector, AesGcmSecretProtector>();
         services.AddSingleton<IPostArtRenderer, PostArtRenderer>();
+        if (social.DryRun)
+        {
+            services.AddSingleton<IMetaClient, DryRunMetaClient>();
+            services.AddSingleton<IGoogleBusinessClient, DryRunGoogleClient>();
+        }
+        else
+        {
+            services.AddHttpClient<IMetaClient, MetaGraphClient>(http => http.Timeout = TimeSpan.FromSeconds(60));
+            services.AddHttpClient<IGoogleBusinessClient, GoogleBusinessClient>(http => http.Timeout = TimeSpan.FromSeconds(60));
+        }
         return services;
     }
 }

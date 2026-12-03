@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using System.Text;
-using Microsoft.Extensions.Options;
 using Vitta.Application.Abstractions.Social;
 
 namespace Vitta.Infrastructure.Social;
@@ -19,9 +18,9 @@ internal sealed class AesGcmSecretProtector : ISecretProtector
     private readonly byte[]? _encKey;
     private readonly byte[]? _macKey;
 
-    public AesGcmSecretProtector(IOptions<SocialOptions> options)
+    public AesGcmSecretProtector(SocialOptions options)
     {
-        var master = Decode(options.Value.TokenKey);
+        var master = Decode(options.TokenKey);
         if (master is null)
         {
             return;

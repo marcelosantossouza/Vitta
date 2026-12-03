@@ -1,0 +1,410 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Web;
+using Mediator;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Vitta.Application.Abstractions.Ai;
+using Vitta.Application.Abstractions.Tenancy;
+using Vitta.Application.Features.Social;
+using Vitta.Domain.Social;
+
+namespace Vitta.IntegrationTests;
+
+/// <summary>
+/// Postador de ponta a ponta (SQLite temporario, redes simuladas, IA falsa): preferencias, gerar, aprovar, conectar
+/// pelo OAuth, publicar, arte publica assinada e isolamento entre corretoras.
+/// </summary>
+public sealed class ApiSocialTests : IClassFixture<ApiSocialTests.Api>
+{
+    private const string Password = "Senha@forte1";
+
+    public sealed class Api : WebApplicationFactory<Program>
+    {
+        private readonly TestDatabase _db = new();
+        public FakeSocialAi Ai { get; } = new();
+
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.UseEnvironment("Testing");
+            builder.UseSetting("Database:Provider", "Sqlite");
+            builder.UseSetting("Database:MigrateOnStartup", "true");
+            builder.UseSetting("ConnectionStrings:Vitta", _db.ConnectionString);
+            builder.UseSetting("Auth:Jwt:Key", "chave-de-teste-com-pelo-menos-32-caracteres!!");
+            builder.UseSetting("Auth:SeedAdmin:Email", "admin@argleidson.test");
+            builder.UseSetting("Auth:SeedAdmin:Password", Password);
+            builder.UseSetting("Auth:SuperAdmin:Email", "equipe@vitta.test");
+            builder.UseSetting("Auth:SuperAdmin:Password", Password);
+            builder.UseSetting("Tenancy:BaseDomain", "vitta.test");
+            builder.UseSetting("Tenancy:DefaultSlug", "argleidson");
+            builder.UseSetting("Social:DryRun", "true");
+            builder.UseSetting("Social:TokenKey", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
+            builder.UseSetting("Social:PublicBaseUrl", "https://vitta.test");
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddSingleton<IAiService>(Ai);
+                // Os agendadores nao rodam nos testes: o teste chama a rodada de publicacao quando quer.
+                foreach (var hosted in services.Where(d => d.ServiceType == typeof(IHostedService)).ToList())
+                {
+                    services.Remove(hosted);
+                }
+            });
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            _db.Dispose();
+        }
+    }
+
+    private readonly Api _api;
+
+    public ApiSocialTests(Api api) => _api = api;
+
+    private HttpClient Client(string? token = null)
+    {
+        var http = _api.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://vitta.test"), AllowAutoRedirect = false });
+        if (token is not null)
+        {
+            http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+
+        return http;
+    }
+
+    private async Task<string> LoginAsync(string email)
+    {
+        var res = await Client().PostAsJsonAsync("/api/auth/login", new { email, password = Password });
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        return (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString()!;
+    }
+
+    private async Task<(Guid Id, HttpClient Http)> NewTenantAsync()
+    {
+        var slug = "corretora-" + Guid.NewGuid().ToString("N")[..8];
+        var super = Client(await LoginAsync("equipe@vitta.test"));
+        var res = await super.PostAsJsonAsync("/api/platform/tenants",
+            new { name = "Corretora " + slug, slug, adminName = "Admin", adminEmail = $"admin@{slug}.test", adminPassword = Password });
+        Assert.Equal(HttpStatusCode.Created, res.StatusCode);
+        var id = (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        return (id, Client(await LoginAsync($"admin@{slug}.test")));
+    }
+
+    private static object Settings(string[]? channels = null) => new
+    {
+        insurerIds = Array.Empty<Guid>(),
+        insuranceTypes = new[] { "vida", "acidentes" },
+        generalTopics = new[] { "Planejamento financeiro da família" },
+        postsPerWeek = 7,
+        weekdays = new[] { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" },
+        postTime = "10:00",
+        tone = "Friendly",
+        hashtags = new[] { "#corretora" },
+        defaultChannels = channels ?? ["Facebook", "Instagram", "GoogleBusiness"],
+        autoGenerate = false,
+        autoGenerateDays = 14,
+    };
+
+    private static object Site(string? susep) => new
+    {
+        enabled = false, susep, accentColor = "#1d4ed8", instagram = "@corretora.teste",
+    };
+
+    private static object ManualPost(DateTimeOffset at, string[] channels) => new
+    {
+        scheduledFor = at,
+        topicKind = "General",
+        topicLabel = "Dicas",
+        headline = "Proteja quem você ama",
+        subtitle = "Converse com a gente",
+        caption = "Seguro de vida é planejamento.",
+        googleSummary = "Seguro de vida é planejamento.",
+        hashtags = new[] { "#vida" },
+        channels,
+    };
+
+    /// <summary>Conecta Meta e Google pelo fluxo simulado (o "login" volta direto para o callback).</summary>
+    private static async Task ConnectAsync(HttpClient http, string network)
+    {
+        var start = await http.PostAsJsonAsync($"/api/social/accounts/{network}/connect", new { returnUrl = "http://localhost:4300/configuracoes" });
+        Assert.Equal(HttpStatusCode.OK, start.StatusCode);
+        var url = (await start.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("authorizeUrl").GetString()!;
+        Assert.StartsWith($"https://vitta.test/api/social/oauth/{network.ToLowerInvariant()}/callback?code=dryrun", url);
+
+        var callback = await http.GetAsync(url);
+        Assert.Equal(HttpStatusCode.Redirect, callback.StatusCode);
+        Assert.Equal("http://localhost:4300/configuracoes?redes=conectado", callback.Headers.Location!.ToString());
+    }
+
+    private async Task<SocialPublishSummary> PublishNowAsync(Guid tenantId)
+    {
+        await using var scope = _api.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ITenantContext>().Use(tenantId);
+        return await scope.ServiceProvider.GetRequiredService<ISender>().Send(new PublishDueSocialPostsCommand());
+    }
+
+    [Fact]
+    public async Task FullFlow_Generate_Approve_Connect_Publish()
+    {
+        var (tenantId, http) = await NewTenantAsync();
+
+        // Sem preferencias, gerar avisa.
+        var noSettings = await http.PostAsJsonAsync("/api/social/posts/generate", new { days = 7 });
+        Assert.Equal(HttpStatusCode.BadRequest, noSettings.StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PutAsJsonAsync("/api/social/settings", Settings())).StatusCode);
+        var generated = await http.PostAsJsonAsync("/api/social/posts/generate", new { days = 3 });
+        Assert.Equal(HttpStatusCode.OK, generated.StatusCode);
+        var ids = (await generated.Content.ReadFromJsonAsync<Guid[]>())!;
+        Assert.InRange(ids.Length, 2, 3);
+        Assert.Equal(["#corretora"], _api.Ai.LastRequest!.Hashtags);
+
+        var post = await http.GetFromJsonAsync<JsonElement>($"/api/social/posts/{ids[0]}");
+        Assert.Equal("Draft", post.GetProperty("status").GetString());
+        Assert.Equal(3, post.GetProperty("targets").GetArrayLength());
+
+        // Aprovar exige SUSEP no Site e as redes conectadas.
+        var noSusep = await http.PostAsync($"/api/social/posts/{ids[0]}/approve", null);
+        Assert.Equal(HttpStatusCode.BadRequest, noSusep.StatusCode);
+        Assert.Contains("SUSEP", await noSusep.Content.ReadAsStringAsync());
+
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PutAsJsonAsync("/api/settings/site", Site("202012345"))).StatusCode);
+        var notConnected = await http.PostAsync($"/api/social/posts/{ids[0]}/approve", null);
+        Assert.Contains("Conecte", await notConnected.Content.ReadAsStringAsync());
+
+        await ConnectAsync(http, "Meta");
+        await ConnectAsync(http, "Google");
+        var accounts = await http.GetFromJsonAsync<JsonElement>("/api/social/accounts");
+        Assert.Equal(3, accounts.GetProperty("accounts").GetArrayLength());
+        Assert.True(accounts.GetProperty("checklist").GetProperty("susep").GetBoolean());
+        Assert.DoesNotContain("dryrun-page", accounts.GetRawText()); // tokens nunca saem da API
+
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsync($"/api/social/posts/{ids[0]}/approve", null)).StatusCode);
+
+        // Post para agora: aprovar e publicar.
+        var created = await http.PostAsJsonAsync("/api/social/posts", ManualPost(DateTimeOffset.UtcNow, ["Facebook", "Instagram", "GoogleBusiness"]));
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var nowId = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsync($"/api/social/posts/{nowId}/approve", null)).StatusCode);
+
+        var summary = await PublishNowAsync(tenantId);
+        Assert.Equal(3, summary.Published);
+
+        var published = await http.GetFromJsonAsync<JsonElement>($"/api/social/posts/{nowId}");
+        Assert.Equal("Published", published.GetProperty("status").GetString());
+        Assert.All(published.GetProperty("targets").EnumerateArray(), t =>
+        {
+            Assert.Equal("Published", t.GetProperty("status").GetString());
+            Assert.Equal(JsonValueKind.String, t.GetProperty("publishedAt").ValueKind);
+        });
+        Assert.EndsWith("SUSEP nº 202012345", published.GetProperty("finalCaption").GetString());
+
+        // O post de amanha nao saiu.
+        Assert.Equal("Approved", (await http.GetFromJsonAsync<JsonElement>($"/api/social/posts/{ids[0]}")).GetProperty("status").GetString());
+
+        // Publicado nao pode ser editado.
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await http.PutAsJsonAsync($"/api/social/posts/{nowId}", ManualPost(DateTimeOffset.UtcNow.AddDays(1), ["Facebook"]))).StatusCode);
+    }
+
+    [Fact]
+    public async Task Art_PreviewAndPublicUrl_RequireValidSignature()
+    {
+        var (tenantId, http) = await NewTenantAsync();
+        await http.PutAsJsonAsync("/api/settings/site", Site("202012345"));
+        await ConnectAsync(http, "Meta");
+        var created = await http.PostAsJsonAsync("/api/social/posts", ManualPost(DateTimeOffset.UtcNow.AddHours(2), ["Instagram"]));
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        var art = await http.GetAsync($"/api/social/posts/{id}/art/Feed");
+        Assert.Equal("image/png", art.Content.Headers.ContentType!.MediaType);
+
+        var preview = await http.PostAsJsonAsync("/api/social/art/preview", new { headline = "Teste", variant = "Google" });
+        Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+
+        string publicUrl;
+        await using (var scope = _api.Services.CreateAsyncScope())
+        {
+            publicUrl = scope.ServiceProvider.GetRequiredService<SocialArtService>().PublicUrl(id, PostArtVariant.Feed, 1);
+        }
+
+        var path = new Uri(publicUrl).PathAndQuery;
+        // Rascunho: a arte publica ainda nao existe.
+        Assert.Equal(HttpStatusCode.NotFound, (await Client().GetAsync(path)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsync($"/api/social/posts/{id}/approve", null)).StatusCode);
+        var ok = await Client().GetAsync(path);
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        Assert.Equal("image/png", ok.Content.Headers.ContentType!.MediaType);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await Client().GetAsync(path[..^2] + "xx")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Client().GetAsync(path.Replace("v=1", "v=2"))).StatusCode);
+        _ = tenantId;
+    }
+
+    [Fact]
+    public async Task Connect_WithSeveralPages_AsksToChoose()
+    {
+        var (_, http) = await NewTenantAsync();
+        var start = await http.PostAsJsonAsync("/api/social/accounts/Meta/connect", new { returnUrl = "http://localhost:4300/configuracoes" });
+        var url = (await start.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("authorizeUrl").GetString()!;
+
+        var callback = await http.GetAsync(url.Replace("code=dryrun", "code=dryrun-multi"));
+        var location = callback.Headers.Location!;
+        var query = HttpUtility.ParseQueryString(location.Query);
+        Assert.Equal("escolher", query["redes"]);
+        var requestId = query["pedido"]!;
+
+        var request = await http.GetFromJsonAsync<JsonElement>($"/api/social/accounts/requests/{requestId}");
+        Assert.Equal(2, request.GetProperty("options").GetArrayLength());
+        Assert.DoesNotContain("dryrun-page", request.GetRawText());
+
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsJsonAsync($"/api/social/accounts/requests/{requestId}", new { optionId = "1002" })).StatusCode);
+        var accounts = await http.GetFromJsonAsync<JsonElement>("/api/social/accounts");
+        var list = accounts.GetProperty("accounts").EnumerateArray().ToList();
+        Assert.Single(list); // a Pagina 1002 nao tem Instagram
+        Assert.Equal("Outra Página", list[0].GetProperty("displayName").GetString());
+
+        // O pedido e usado uma vez so.
+        Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync($"/api/social/accounts/requests/{requestId}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Callback_WithTamperedOrForeignState_DoesNotConnect()
+    {
+        var (_, http) = await NewTenantAsync();
+        var start = await http.PostAsJsonAsync("/api/social/accounts/Google/connect", new { returnUrl = "http://localhost:4300/configuracoes" });
+        var url = (await start.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("authorizeUrl").GetString()!;
+
+        var tampered = await Client().GetAsync(url[..^4] + "AAAA");
+        Assert.Contains("redes=erro", tampered.Headers.Location!.ToString());
+
+        // State do Google usado no callback da Meta.
+        var wrongNetwork = await Client().GetAsync(url.Replace("/oauth/google/", "/oauth/meta/"));
+        Assert.Contains("redes=erro", wrongNetwork.Headers.Location!.ToString());
+
+        var accounts = await http.GetFromJsonAsync<JsonElement>("/api/social/accounts");
+        Assert.Equal(0, accounts.GetProperty("accounts").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Connect_RejectsReturnUrlOfAnotherSite()
+    {
+        var (_, http) = await NewTenantAsync();
+        var res = await http.PostAsJsonAsync("/api/social/accounts/Meta/connect", new { returnUrl = "https://site-malicioso.example/roubar" });
+        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+    }
+
+    [Fact]
+    public async Task PostsAndAccounts_ArePerTenant()
+    {
+        var (_, a) = await NewTenantAsync();
+        var (_, b) = await NewTenantAsync();
+        await ConnectAsync(a, "Meta");
+        var created = await a.PostAsJsonAsync("/api/social/posts", ManualPost(DateTimeOffset.UtcNow.AddDays(1), ["Facebook"]));
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        Assert.Equal(HttpStatusCode.NotFound, (await b.GetAsync($"/api/social/posts/{id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await b.PostAsync($"/api/social/posts/{id}/discard", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await b.GetAsync($"/api/social/posts/{id}/art/Feed")).StatusCode);
+        var from = Uri.EscapeDataString(DateTimeOffset.UtcNow.AddDays(-1).ToString("O"));
+        var to = Uri.EscapeDataString(DateTimeOffset.UtcNow.AddDays(5).ToString("O"));
+        Assert.Equal(0, (await b.GetFromJsonAsync<JsonElement>($"/api/social/posts?from={from}&to={to}")).GetArrayLength());
+        Assert.Equal(1, (await a.GetFromJsonAsync<JsonElement>($"/api/social/posts?from={from}&to={to}")).GetArrayLength());
+        Assert.Equal(0, (await b.GetFromJsonAsync<JsonElement>("/api/social/accounts")).GetProperty("accounts").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task DisconnectedAccount_FailsThePost_WithoutRetrying()
+    {
+        var (tenantId, http) = await NewTenantAsync();
+        await http.PutAsJsonAsync("/api/settings/site", Site("202012345"));
+        await ConnectAsync(http, "Meta");
+        var created = await http.PostAsJsonAsync("/api/social/posts", ManualPost(DateTimeOffset.UtcNow, ["Facebook"]));
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        await http.PostAsync($"/api/social/posts/{id}/approve", null);
+        Assert.Equal(HttpStatusCode.NoContent, (await http.DeleteAsync("/api/social/accounts/Meta")).StatusCode);
+
+        var summary = await PublishNowAsync(tenantId);
+
+        Assert.Equal(1, summary.Failed);
+        var post = await http.GetFromJsonAsync<JsonElement>($"/api/social/posts/{id}");
+        Assert.Equal("Failed", post.GetProperty("status").GetString());
+        Assert.Contains("não está conectado", post.GetProperty("targets")[0].GetProperty("lastError").GetString());
+
+        // Reconectou: "tentar de novo" publica.
+        await ConnectAsync(http, "Meta");
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsync($"/api/social/posts/{id}/retry", null)).StatusCode);
+        Assert.Equal(1, (await PublishNowAsync(tenantId)).Published);
+    }
+
+    [Fact]
+    public async Task Rewrite_And_AiOffline()
+    {
+        var (_, http) = await NewTenantAsync();
+        var created = await http.PostAsJsonAsync("/api/social/posts", ManualPost(DateTimeOffset.UtcNow.AddDays(1), ["Facebook"]));
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsJsonAsync($"/api/social/posts/{id}/rewrite", new { instruction = "mais curto" })).StatusCode);
+        var post = await http.GetFromJsonAsync<JsonElement>($"/api/social/posts/{id}");
+        Assert.Equal("Título refeito", post.GetProperty("headline").GetString());
+        Assert.Equal("mais curto", _api.Ai.LastRewrite!.Instruction);
+
+        _api.Ai.Offline = true;
+        try
+        {
+            var offline = await http.PostAsJsonAsync($"/api/social/posts/{id}/rewrite", new { instruction = "x" });
+            Assert.Equal(HttpStatusCode.BadRequest, offline.StatusCode);
+            Assert.Contains("IA", await offline.Content.ReadAsStringAsync());
+        }
+        finally
+        {
+            _api.Ai.Offline = false;
+        }
+    }
+
+    /// <summary>IA falsa: um post por espaco do calendario.</summary>
+    public sealed class FakeSocialAi : IAiService
+    {
+        public bool Offline { get; set; }
+        public SocialPostsRequest? LastRequest { get; private set; }
+        public SocialRewriteRequest? LastRewrite { get; private set; }
+
+        public Task<SocialPostsResult> GenerateSocialPostsAsync(SocialPostsRequest request, CancellationToken cancellationToken = default)
+        {
+            LastRequest = request;
+            if (Offline)
+            {
+                throw new AiUnavailableException("offline");
+            }
+
+            var posts = request.Slots.Select(s => new SocialAiPost($"Post sobre {s.TopicLabel}", "Subtítulo", $"Legenda sobre {s.TopicLabel}.",
+                "Resumo Google", ["#vida"], [])).ToList();
+            return Task.FromResult(new SocialPostsResult(posts, "fake/model"));
+        }
+
+        public Task<SocialRewriteResult> RewriteSocialPostAsync(SocialRewriteRequest request, CancellationToken cancellationToken = default)
+        {
+            LastRewrite = request;
+            return Offline
+                ? throw new AiUnavailableException("offline")
+                : Task.FromResult(new SocialRewriteResult(new SocialAiPost("Título refeito", null, "Legenda refeita", null, [], []), "fake/model"));
+        }
+
+        public Task<bool> IsHealthyAsync(CancellationToken cancellationToken = default) => Task.FromResult(!Offline);
+        public Task<string> SummarizePortfolioChangesAsync(string insurerName, DateOnly referenceMonth, IReadOnlyList<string> changes, CancellationToken cancellationToken = default) =>
+            Task.FromResult(string.Empty);
+        public Task<SpreadsheetSuggestion> AnalyzeSpreadsheetAsync(SpreadsheetAnalysisRequest request, CancellationToken cancellationToken = default) =>
+            throw new AiUnavailableException("offline");
+        public Task<AiProvidersInfo> GetProvidersAsync(CancellationToken cancellationToken = default) => throw new AiUnavailableException("offline");
+        public Task<AiConnectionTest> TestConnectionAsync(LlmChoice choice, CancellationToken cancellationToken = default) =>
+            throw new AiUnavailableException("offline");
+    }
+}

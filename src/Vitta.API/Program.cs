@@ -77,6 +77,7 @@ builder.Services.AddSingleton(sp =>
     sp.GetRequiredService<IConfiguration>().GetSection(TenancyOptions.SectionName).Get<TenancyOptions>() ?? new TenancyOptions());
 builder.Services.AddScoped<AdminUserSeeder>();
 builder.Services.AddHostedService<Vitta.API.Infrastructure.DailyDigestScheduler>();
+builder.Services.AddHostedService<Vitta.API.Infrastructure.SocialPublishScheduler>();
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
@@ -118,6 +119,7 @@ app.MapHealthChecks("/health");
 var api = app.MapGroup("/api");
 api.MapAuthEndpoints(); // login e publico; o restante exige token
 api.MapPublicEndpoints(); // pagina de captacao (sem login, com limite por IP)
+api.MapPublicSocialEndpoints(); // arte dos posts para a Meta/Google (URL assinada)
 
 api.MapGroup("").RequireAuthorization().MapInsurerEndpoints(); // catalogo global: corretoras leem, superadmin cadastra
 api.MapPlatformEndpoints(); // superadmin
@@ -134,6 +136,7 @@ secured.MapSettingsEndpoints();
 secured.MapUserEndpoints();
 secured.MapReferralEndpoints();
 secured.MapContactEndpoints();
+secured.MapSocialEndpoints();
 
 app.Run();
 

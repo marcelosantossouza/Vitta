@@ -25,13 +25,17 @@ internal static class AuthPolicies
     /// <summary>Excluir registros (assistentes nao excluem).</summary>
     public const string CanDelete = "CanDelete";
 
+    /// <summary>Aprovar posts das redes sociais (assistentes preparam, corretor/admin aprovam).</summary>
+    public const string CanApprove = "CanApprove";
+
     public static IServiceCollection AddVittaAuthorization(this IServiceCollection services)
     {
         services.AddAuthorizationBuilder()
             .AddPolicy(TenantMember, p => p.RequireRole(nameof(UserRole.Admin), nameof(UserRole.Broker), nameof(UserRole.Assistant)))
             .AddPolicy(SuperAdmin, p => p.RequireRole(nameof(UserRole.SuperAdmin)))
             .AddPolicy(Admin, p => p.RequireRole(nameof(UserRole.Admin)))
-            .AddPolicy(CanDelete, p => p.RequireRole(nameof(UserRole.Admin), nameof(UserRole.Broker)));
+            .AddPolicy(CanDelete, p => p.RequireRole(nameof(UserRole.Admin), nameof(UserRole.Broker)))
+            .AddPolicy(CanApprove, p => p.RequireRole(nameof(UserRole.Admin), nameof(UserRole.Broker)));
         return services;
     }
 
