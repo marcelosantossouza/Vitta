@@ -96,6 +96,7 @@ Para testar a importação de carteira há planilhas fictícias em [docs/exemplo
 | Prospecção | Funil (Novo → Contatado → Reunião → Proposta → Ganho/Perdido), próximo follow-up, converter em cliente |
 | Carteira | Upload mensal (.xlsx/.csv ou texto colado do site) por seguradora, comparação com o mês anterior: entrou / saiu / mudou |
 | Seguradoras | Lista e cadastro |
+| Redes sociais | IA escreve posts para Instagram, Facebook e Google Meu Negócio num calendário; arte com a marca e o SUSEP da corretora; aprovação antes de publicar; publicação agendada com novas tentativas ([guia](docs/redes-sociais.md)) |
 
 O contrato completo da API está em [docs/api.md](docs/api.md).
 
@@ -124,6 +125,8 @@ npm run smoke        # teste ponta a ponta contra a API rodando (grava dados de 
 | `Auth__SuperAdmin__Email` / `__Password` / `__Name` | equipe da Vitta: cadastra corretoras e seguradoras (opcional) |
 | `Tenancy__BaseDomain` | domínio base: cada corretora ganha `slug.dominio` (ex.: `usevitta.duckdns.org`) |
 | `Tenancy__DefaultSlug` | corretora das páginas públicas no domínio principal (`argleidson`) |
+| `Social__TokenKey` | chave dos tokens das redes (`openssl rand -base64 32`), opcional. Guarde no backup! Ver [docs/redes-sociais.md](docs/redes-sociais.md) |
+| `Social__Meta__AppId` / `__AppSecret`, `Social__Google__ClientId` / `__ClientSecret` | apps da Meta e do Google (opcionais; sem eles a rede fica desativada) |
 
 O banco é escolhido por `Database:Provider` (`Sqlite` ou `Postgres`) e a conexão por
 `ConnectionStrings:Vitta`. Em produção, passe por variáveis de ambiente:

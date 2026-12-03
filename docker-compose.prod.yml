@@ -63,6 +63,15 @@ services:
       Email__Password: ${SMTP_PASSWORD:-}
       Email__From: ${SMTP_FROM:-}
       Email__AppUrl: https://${VITTA_DOMAIN}
+      # Redes sociais (docs/redes-sociais.md). Opcional: sem as chaves, a rede fica desativada.
+      # SOCIAL_TOKEN_KEY cifra os tokens: guarde no backup do .env (perdeu = todas reconectam).
+      Social__TokenKey: ${SOCIAL_TOKEN_KEY:-}
+      Social__PublicBaseUrl: https://${VITTA_DOMAIN}
+      Social__DryRun: ${SOCIAL_DRY_RUN:-false}
+      Social__Meta__AppId: ${META_APP_ID:-}
+      Social__Meta__AppSecret: ${META_APP_SECRET:-}
+      Social__Google__ClientId: ${GOOGLE_CLIENT_ID:-}
+      Social__Google__ClientSecret: ${GOOGLE_CLIENT_SECRET:-}
 
   backup:
     image: vitta-backup:latest
