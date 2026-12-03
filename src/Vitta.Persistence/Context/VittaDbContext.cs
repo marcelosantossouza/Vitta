@@ -12,6 +12,7 @@ using Vitta.Domain.Policies;
 using Vitta.Domain.Portfolio;
 using Vitta.Domain.Prospects;
 using Vitta.Domain.Settings;
+using Vitta.Domain.Social;
 using Vitta.Domain.Tenants;
 using Vitta.Domain.Users;
 
@@ -47,6 +48,11 @@ public abstract class VittaDbContext(DbContextOptions options, ITenantContext te
     public DbSet<AiSettings> AiSettings => Set<AiSettings>();
     public DbSet<NotificationSettings> NotificationSettings => Set<NotificationSettings>();
     public DbSet<LeadCaptureSettings> LeadCaptureSettings => Set<LeadCaptureSettings>();
+    public DbSet<SocialSettings> SocialSettings => Set<SocialSettings>();
+    public DbSet<SocialAccount> SocialAccounts => Set<SocialAccount>();
+    public DbSet<SocialConnectRequest> SocialConnectRequests => Set<SocialConnectRequest>();
+    public DbSet<SocialPost> SocialPosts => Set<SocialPost>();
+    public DbSet<SocialPostImage> SocialPostImages => Set<SocialPostImage>();
 
     /// <summary>Lido pelo filtro global a cada consulta (o EF parametriza a propriedade do contexto).</summary>
     public Guid? CurrentTenantId => tenant.TenantId;

@@ -10,6 +10,7 @@ using Vitta.Domain.Policies;
 using Vitta.Domain.Portfolio;
 using Vitta.Domain.Prospects;
 using Vitta.Domain.Settings;
+using Vitta.Domain.Social;
 using Vitta.Domain.Tenants;
 using Vitta.Domain.Users;
 using Vitta.Persistence.Context;
@@ -224,4 +225,69 @@ internal sealed class TenantRepository(VittaDbContext db) : ITenantRepository
             .ToListAsync(ct);
 
     public void Add(Tenant tenant) => db.Tenants.Add(tenant);
+}
+
+internal sealed class SocialSettingsRepository(VittaDbContext db) : ISocialSettingsRepository
+{
+    public Task<SocialSettings?> GetAsync(CancellationToken ct = default) => db.SocialSettings.FirstOrDefaultAsync(ct);
+    public void Add(SocialSettings settings) => db.SocialSettings.Add(settings);
+}
+
+internal sealed class SocialAccountRepository(VittaDbContext db) : ISocialAccountRepository
+{
+    public async Task<IReadOnlyList<SocialAccount>> ListAsync(CancellationToken ct = default) =>
+        await db.SocialAccounts.OrderBy(a => a.Channel).ToListAsync(ct);
+    public Task<SocialAccount?> GetAsync(SocialChannel channel, CancellationToken ct = default) =>
+        db.SocialAccounts.FirstOrDefaultAsync(a => a.Channel == channel, ct);
+    public void Add(SocialAccount account) => db.SocialAccounts.Add(account);
+    public void Remove(SocialAccount account) => db.SocialAccounts.Remove(account);
+    public Task<SocialConnectRequest?> GetRequestAsync(Guid id, CancellationToken ct = default) =>
+        db.SocialConnectRequests.FirstOrDefaultAsync(r => r.Id == id, ct);
+    public void AddRequest(SocialConnectRequest request) => db.SocialConnectRequests.Add(request);
+    public void RemoveRequest(SocialConnectRequest request) => db.SocialConnectRequests.Remove(request);
+}
+
+internal sealed class SocialPostRepository(VittaDbContext db) : ISocialPostRepository
+{
+    private static readonly SocialPostStatus[] Due = [SocialPostStatus.Approved, SocialPostStatus.Publishing];
+
+    public Task<SocialPost?> GetByIdAsync(Guid id, CancellationToken ct = default) => db.SocialPosts.FirstOrDefaultAsync(p => p.Id == id, ct);
+
+    public async Task<IReadOnlyList<SocialPost>> ListAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default) =>
+        await db.SocialPosts.AsNoTracking().Where(p => p.ScheduledFor >= from && p.ScheduledFor < to).OrderBy(p => p.ScheduledFor).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<SocialPost>> ListDueAsync(DateTimeOffset now, CancellationToken ct = default) =>
+        await db.SocialPosts.Where(p => Due.Contains(p.Status) && p.ScheduledFor <= now).OrderBy(p => p.ScheduledFor).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<SocialPost>> ListOverdueAsync(DateTimeOffset now, CancellationToken ct = default)
+    {
+        var limit = now.AddMinutes(-10);
+        return await db.SocialPosts
+            .Where(p => (p.Status == SocialPostStatus.Draft && p.ScheduledFor < limit) || p.Status == SocialPostStatus.Publishing)
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<DateTimeOffset>> ScheduledDatesAsync(DateTimeOffset from, CancellationToken ct = default) =>
+        await db.SocialPosts.AsNoTracking()
+            .Where(p => p.ScheduledFor >= from && p.Status != SocialPostStatus.Discarded && p.Status != SocialPostStatus.Expired)
+            .Select(p => p.ScheduledFor).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<string>> RecentTopicsAsync(int take, CancellationToken ct = default) =>
+        await db.SocialPosts.AsNoTracking().Where(p => p.Status != SocialPostStatus.Discarded)
+            .OrderByDescending(p => p.ScheduledFor).Select(p => p.TopicLabel).Take(take).ToListAsync(ct);
+
+    public void Add(SocialPost post) => db.SocialPosts.Add(post);
+
+    public Task<SocialPostImage?> GetImageAsync(Guid postId, PostArtVariant variant, CancellationToken ct = default) =>
+        db.SocialPostImages.FirstOrDefaultAsync(i => i.PostId == postId && i.Variant == variant, ct);
+
+    public Task<SocialPostImage?> GetPublicImageAsync(Guid postId, PostArtVariant variant, CancellationToken ct = default) =>
+        (from i in db.SocialPostImages.IgnoreQueryFilters().AsNoTracking()
+         join p in db.SocialPosts.IgnoreQueryFilters() on i.PostId equals p.Id
+         where i.PostId == postId && i.Variant == variant && i.TenantId == p.TenantId
+               && (p.Status == SocialPostStatus.Approved || p.Status == SocialPostStatus.Publishing
+                   || p.Status == SocialPostStatus.Published || p.Status == SocialPostStatus.PartiallyPublished)
+         select i).FirstOrDefaultAsync(ct);
+
+    public void AddImage(SocialPostImage image) => db.SocialPostImages.Add(image);
 }

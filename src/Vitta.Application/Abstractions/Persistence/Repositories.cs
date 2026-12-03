@@ -8,6 +8,7 @@ using Vitta.Domain.Portfolio;
 using Vitta.Domain.Prospects;
 using Vitta.Domain.Referrals;
 using Vitta.Domain.Settings;
+using Vitta.Domain.Social;
 using Vitta.Domain.Tenants;
 using Vitta.Domain.Users;
 
@@ -171,3 +172,41 @@ public interface ITenantRepository
 }
 
 public sealed record TenantSummary(Guid Id, string Name, string Slug, bool IsActive, DateTimeOffset CreatedAt, int UserCount);
+
+public interface ISocialSettingsRepository
+{
+    Task<SocialSettings?> GetAsync(CancellationToken ct = default);
+    void Add(SocialSettings settings);
+}
+
+public interface ISocialAccountRepository
+{
+    Task<IReadOnlyList<SocialAccount>> ListAsync(CancellationToken ct = default);
+    Task<SocialAccount?> GetAsync(SocialChannel channel, CancellationToken ct = default);
+    void Add(SocialAccount account);
+    void Remove(SocialAccount account);
+    Task<SocialConnectRequest?> GetRequestAsync(Guid id, CancellationToken ct = default);
+    void AddRequest(SocialConnectRequest request);
+    void RemoveRequest(SocialConnectRequest request);
+}
+
+public interface ISocialPostRepository
+{
+    Task<SocialPost?> GetByIdAsync(Guid id, CancellationToken ct = default);
+    /// <summary>Posts do periodo (UTC), com as redes, sem tracking.</summary>
+    Task<IReadOnlyList<SocialPost>> ListAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default);
+    /// <summary>Aprovados/publicando com horario ate agora (com tracking), para o agendador.</summary>
+    Task<IReadOnlyList<SocialPost>> ListDueAsync(DateTimeOffset now, CancellationToken ct = default);
+    /// <summary>Rascunhos vencidos e publicacoes presas (com tracking).</summary>
+    Task<IReadOnlyList<SocialPost>> ListOverdueAsync(DateTimeOffset now, CancellationToken ct = default);
+    /// <summary>Datas (UTC) dos posts nao descartados a partir de <paramref name="from"/>.</summary>
+    Task<IReadOnlyList<DateTimeOffset>> ScheduledDatesAsync(DateTimeOffset from, CancellationToken ct = default);
+    /// <summary>Assuntos dos ultimos posts, do mais recente ao mais antigo.</summary>
+    Task<IReadOnlyList<string>> RecentTopicsAsync(int take, CancellationToken ct = default);
+    void Add(SocialPost post);
+
+    Task<SocialPostImage?> GetImageAsync(Guid postId, PostArtVariant variant, CancellationToken ct = default);
+    /// <summary>Arte para a URL publica (Meta/Google buscam a imagem): procura em todas as corretoras, so de posts aprovados/publicando.</summary>
+    Task<SocialPostImage?> GetPublicImageAsync(Guid postId, PostArtVariant variant, CancellationToken ct = default);
+    void AddImage(SocialPostImage image);
+}
