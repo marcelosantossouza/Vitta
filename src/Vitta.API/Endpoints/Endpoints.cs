@@ -9,6 +9,7 @@ using Vitta.Application.Features.Imports;
 using Vitta.Application.Features.Insurers;
 using Vitta.Application.Features.LeadCapture;
 using Vitta.Application.Features.Notifications;
+using Vitta.Application.Features.Platform;
 using Vitta.Application.Features.Policies;
 using Vitta.Application.Features.Portfolio;
 using Vitta.Application.Features.Prospects;
@@ -223,7 +224,9 @@ internal static class InsurerEndpoints
     {
         var g = app.MapGroup("/insurers").WithTags("Seguradoras");
         g.MapGet("/", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetInsurersQuery(), ct)));
-        g.MapPost("/", async (CreateInsurerCommand cmd, ISender s, CancellationToken ct) => (await s.Send(cmd, ct)).ToCreated("/api/insurers"));
+        // Catalogo unico para todas as corretoras: so a equipe da Vitta cadastra.
+        g.MapPost("/", async (CreateInsurerCommand cmd, ISender s, CancellationToken ct) => (await s.Send(cmd, ct)).ToCreated("/api/insurers"))
+            .RequireAuthorization(AuthPolicies.SuperAdmin);
     }
 }
 
@@ -386,15 +389,18 @@ internal static class PublicEndpoints
 
     public static void MapPublicEndpoints(this IEndpointRouteBuilder app)
     {
-        var g = app.MapGroup("/public").WithTags("Publico").AllowAnonymous();
+        // Caddy pergunta pelo endereco antes do certificado: procura em todas as corretoras, sem filtro de endereco.
+        app.MapGet("/public/site/domain-check", async (string? domain, ISender s, CancellationToken ct) =>
+            await s.Send(new IsSiteDomainQuery(domain), ct) ? Results.Ok() : Results.NotFound()).WithTags("Publico").AllowAnonymous();
+
+        var g = app.MapGroup("/public").WithTags("Publico").AllowAnonymous().AddEndpointFilter<PublicTenantFilter>();
         g.MapGet("/lead-page", async (ISender s, CancellationToken ct) =>
         {
             var page = await s.Send(new GetLeadPageQuery(), ct);
             return page.Enabled ? Results.Ok(page) : Results.NotFound();
         });
-        g.MapGet("/site", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetSiteQuery(), ct)));
-        g.MapGet("/site/domain-check", async (string? domain, ISender s, CancellationToken ct) =>
-            await s.Send(new IsSiteDomainQuery(domain), ct) ? Results.Ok() : Results.NotFound());
+        g.MapGet("/site", async (HttpContext http, ISender s, CancellationToken ct) =>
+            Results.Ok(await s.Send(new GetSiteQuery(), ct) with { MatchedByHost = PublicTenantFilter.MatchedByHost(http) }));
         g.MapGet("/site/images/{kind}", async (string kind, HttpContext http, ISender s, CancellationToken ct) =>
         {
             if (await s.Send(new GetSiteImageQuery(kind), ct) is not { } image)
@@ -410,5 +416,26 @@ internal static class PublicEndpoints
             (await s.Send(new SubmitLeadCommand(i.Name, i.Phone, i.Email, i.City, i.State, i.BirthDate, i.Interest, i.Origin, i.Consent, i.Website), ct))
                 .ToNoContent())
             .RequireRateLimiting(RateLimitPolicy);
+    }
+}
+
+/// <summary>Equipe da Vitta: corretoras.</summary>
+internal static class PlatformEndpoints
+{
+    public sealed record TenantInput(string Name, string Slug, string AdminName, string AdminEmail, string AdminPassword);
+    public sealed record RenameInput(string Name);
+
+    public static void MapPlatformEndpoints(this IEndpointRouteBuilder app)
+    {
+        var g = app.MapGroup("/platform/tenants").WithTags("Plataforma").RequireAuthorization(AuthPolicies.SuperAdmin);
+        g.MapGet("/", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetTenantsQuery(), ct)));
+        g.MapPost("/", async (TenantInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new CreateTenantCommand(i.Name, i.Slug, i.AdminName, i.AdminEmail, i.AdminPassword), ct)).ToCreated("/api/platform/tenants"));
+        g.MapPut("/{id:guid}", async (Guid id, RenameInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new RenameTenantCommand(id, i.Name), ct)).ToNoContent());
+        g.MapPost("/{id:guid}/activate", async (Guid id, ISender s, CancellationToken ct) =>
+            (await s.Send(new SetTenantActiveCommand(id, true), ct)).ToNoContent());
+        g.MapPost("/{id:guid}/deactivate", async (Guid id, ISender s, CancellationToken ct) =>
+            (await s.Send(new SetTenantActiveCommand(id, false), ct)).ToNoContent());
     }
 }

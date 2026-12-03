@@ -47,6 +47,13 @@ services:
       Auth__SeedAdmin__Name: ${ADMIN_NAME:-Administrador}
       Auth__SeedAdmin__Email: ${ADMIN_EMAIL:?defina ADMIN_EMAIL no .env}
       Auth__SeedAdmin__Password: ${ADMIN_PASSWORD:?defina ADMIN_PASSWORD no .env}
+      # Equipe da Vitta (cadastra corretoras). Opcional: sem estas variaveis nenhum superadmin e criado.
+      Auth__SuperAdmin__Name: ${SUPERADMIN_NAME:-Equipe Vitta}
+      Auth__SuperAdmin__Email: ${SUPERADMIN_EMAIL:-}
+      Auth__SuperAdmin__Password: ${SUPERADMIN_PASSWORD:-}
+      # Cada corretora ganha {slug}.<dominio base>; o dominio principal mostra a corretora padrao.
+      Tenancy__BaseDomain: ${TENANCY_BASE_DOMAIN:-${VITTA_DOMAIN}}
+      Tenancy__DefaultSlug: ${TENANCY_DEFAULT_SLUG:-argleidson}
       Cors__Origins__0: https://${VITTA_DOMAIN}
       TZ: America/Sao_Paulo
       # E-mail diario (Configuracoes > E-mail diario). Hostinger: smtp.hostinger.com, porta 587.

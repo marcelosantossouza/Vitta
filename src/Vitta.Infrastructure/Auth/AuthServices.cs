@@ -37,6 +37,7 @@ internal sealed class JwtTokenService(IOptions<JwtOptions> options, TimeProvider
                 new Claim(JwtRegisteredClaimNames.Email, user.Email),
                 new Claim(JwtRegisteredClaimNames.Name, user.Name),
                 new Claim("role", user.Role.ToString()),
+                .. user.TenantId is { } tenantId ? [new Claim("tid", tenantId.ToString())] : Array.Empty<Claim>(),
             ]),
             SigningCredentials = new SigningCredentials(o.SigningKey(), SecurityAlgorithms.HmacSha256),
         };

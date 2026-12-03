@@ -8,6 +8,7 @@ using Vitta.API.Endpoints;
 using Vitta.API.Infrastructure;
 using Vitta.Application;
 using Vitta.Application.Abstractions.Auth;
+using Vitta.Application.Abstractions.Tenancy;
 using Vitta.Application.Behaviors;
 using Vitta.Application.Features.Auth;
 using Vitta.Infrastructure;
@@ -70,6 +71,10 @@ builder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>
     o.KnownProxies.Clear();
 });
 builder.Services.Configure<SeedAdminOptions>(builder.Configuration.GetSection(SeedAdminOptions.SectionName));
+builder.Services.Configure<SuperAdminOptions>(builder.Configuration.GetSection(SuperAdminOptions.SectionName));
+// Enderecos das corretoras ({slug}.BaseDomain) e corretora padrao do dominio principal.
+builder.Services.AddSingleton(sp =>
+    sp.GetRequiredService<IConfiguration>().GetSection(TenancyOptions.SectionName).Get<TenancyOptions>() ?? new TenancyOptions());
 builder.Services.AddScoped<AdminUserSeeder>();
 builder.Services.AddHostedService<Vitta.API.Infrastructure.DailyDigestScheduler>();
 
@@ -103,8 +108,9 @@ app.UseRateLimiter();
 await app.Services.MigrateIfConfiguredAsync();
 await using (var scope = app.Services.CreateAsyncScope())
 {
-    var seedOptions = scope.ServiceProvider.GetRequiredService<IOptions<SeedAdminOptions>>().Value;
-    await scope.ServiceProvider.GetRequiredService<AdminUserSeeder>().SeedAsync(seedOptions);
+    var seeder = scope.ServiceProvider.GetRequiredService<AdminUserSeeder>();
+    await seeder.SeedAsync(scope.ServiceProvider.GetRequiredService<IOptions<SeedAdminOptions>>().Value);
+    await seeder.SeedSuperAdminAsync(scope.ServiceProvider.GetRequiredService<IOptions<SuperAdminOptions>>().Value);
 }
 
 app.MapHealthChecks("/health");
@@ -113,13 +119,16 @@ var api = app.MapGroup("/api");
 api.MapAuthEndpoints(); // login e publico; o restante exige token
 api.MapPublicEndpoints(); // pagina de captacao (sem login, com limite por IP)
 
-var secured = api.MapGroup("").RequireAuthorization();
+api.MapGroup("").RequireAuthorization().MapInsurerEndpoints(); // catalogo global: corretoras leem, superadmin cadastra
+api.MapPlatformEndpoints(); // superadmin
+
+// Dia a dia: so usuarios de corretora (o banco ja filtra pela corretora do token).
+var secured = api.MapGroup("").RequireAuthorization(AuthPolicies.TenantMember);
 secured.MapDashboardEndpoints();
 secured.MapClientEndpoints();
 secured.MapPolicyEndpoints();
 secured.MapProspectEndpoints();
 secured.MapPortfolioEndpoints();
-secured.MapInsurerEndpoints();
 secured.MapImportTemplateEndpoints();
 secured.MapSettingsEndpoints();
 secured.MapUserEndpoints();

@@ -3,14 +3,16 @@ using Mediator;
 using Vitta.Application.Abstractions.Auth;
 using Vitta.Application.Abstractions.Persistence;
 using Vitta.Domain.Common;
+using Vitta.Domain.Tenants;
 using Vitta.Domain.Users;
 
 namespace Vitta.Application.Features.Auth;
 
 /// <param name="MustChangePassword">Senha provisoria: o front leva para a troca antes de liberar o sistema.</param>
-public sealed record UserDto(Guid Id, string Name, string Email, UserRole Role, bool MustChangePassword)
+/// <param name="TenantName">Corretora do usuario (nulo para o superadmin).</param>
+public sealed record UserDto(Guid Id, string Name, string Email, UserRole Role, bool MustChangePassword, string? TenantName)
 {
-    public static UserDto From(User u) => new(u.Id, u.Name, u.Email, u.Role, u.MustChangePassword);
+    public static UserDto From(User u, Tenant? tenant) => new(u.Id, u.Name, u.Email, u.Role, u.MustChangePassword, tenant?.Name);
 }
 
 public sealed record LoginResponse(string AccessToken, DateTimeOffset ExpiresAt, UserDto User);
@@ -19,6 +21,7 @@ public static class AuthErrors
 {
     public static readonly Error InvalidCredentials = new("Auth.InvalidCredentials", "E-mail ou senha inválidos.", ErrorType.Unauthorized);
     public static readonly Error NotAuthenticated = new("Auth.NotAuthenticated", "Usuário não autenticado.", ErrorType.Unauthorized);
+    public static readonly Error TenantInactive = new("Auth.TenantInactive", "O acesso desta corretora está suspenso. Fale com a equipe da Vitta.", ErrorType.Unauthorized);
     public static Error LockedOut(DateTimeOffset until) => new("Auth.LockedOut",
         $"Muitas tentativas com senha errada. Tente de novo em alguns minutos (liberado às {until.ToOffset(TimeSpan.FromHours(-3)):HH:mm}, horário de Brasília).",
         ErrorType.Unauthorized);
@@ -36,7 +39,7 @@ internal sealed class LoginValidator : AbstractValidator<LoginCommand>
     }
 }
 
-public sealed class LoginHandler(IUserRepository users, IPasswordHasher hasher, ITokenService tokens, IUnitOfWork uow, TimeProvider time)
+public sealed class LoginHandler(IUserRepository users, ITenantRepository tenants, IPasswordHasher hasher, ITokenService tokens, IUnitOfWork uow, TimeProvider time)
     : ICommandHandler<LoginCommand, Result<LoginResponse>>
 {
     public async ValueTask<Result<LoginResponse>> Handle(LoginCommand command, CancellationToken ct)
@@ -61,22 +64,36 @@ public sealed class LoginHandler(IUserRepository users, IPasswordHasher hasher, 
             return user.IsLockedOut(now) ? AuthErrors.LockedOut(user.LockedUntil!.Value) : AuthErrors.InvalidCredentials;
         }
 
+        // So depois da senha certa, para nao revelar quais e-mails existem.
+        var tenant = user.TenantId is { } tenantId ? await tenants.GetByIdAsync(tenantId, ct) : null;
+        if (!user.IsSuperAdmin && tenant is not { IsActive: true })
+        {
+            return AuthErrors.TenantInactive;
+        }
+
         user.RegisterLogin(now);
         await uow.SaveChangesAsync(ct);
         var token = tokens.Create(user);
-        return new LoginResponse(token.Token, token.ExpiresAt, UserDto.From(user));
+        return new LoginResponse(token.Token, token.ExpiresAt, UserDto.From(user, tenant));
     }
 }
 
 // ---- Me ----
 public sealed record GetCurrentUserQuery : IQuery<Result<UserDto>>;
 
-public sealed class GetCurrentUserHandler(ICurrentUser current, IUserRepository users) : IQueryHandler<GetCurrentUserQuery, Result<UserDto>>
+public sealed class GetCurrentUserHandler(ICurrentUser current, IUserRepository users, ITenantRepository tenants)
+    : IQueryHandler<GetCurrentUserQuery, Result<UserDto>>
 {
     public async ValueTask<Result<UserDto>> Handle(GetCurrentUserQuery query, CancellationToken ct)
     {
-        var user = current.UserId is { } id ? await users.GetByIdAsync(id, ct) : null;
-        return user is null ? AuthErrors.NotAuthenticated : UserDto.From(user);
+        var user = current.UserId is { } id ? await users.FindForAuthAsync(id, ct) : null;
+        if (user is null)
+        {
+            return AuthErrors.NotAuthenticated;
+        }
+
+        var tenant = user.TenantId is { } tenantId ? await tenants.GetByIdAsync(tenantId, ct) : null;
+        return UserDto.From(user, tenant);
     }
 }
 
@@ -88,7 +105,7 @@ public sealed class ChangePasswordHandler(ICurrentUser current, IUserRepository 
 {
     public async ValueTask<Result> Handle(ChangePasswordCommand c, CancellationToken ct)
     {
-        var user = current.UserId is { } id ? await users.GetByIdAsync(id, ct) : null;
+        var user = current.UserId is { } id ? await users.FindForAuthAsync(id, ct) : null;
         if (user is null)
         {
             return AuthErrors.NotAuthenticated;

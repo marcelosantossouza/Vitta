@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Vitta.Application.Abstractions.Persistence;
+using Vitta.Application.Abstractions.Tenancy;
 using Vitta.Domain.Users;
 
 namespace Vitta.API.Infrastructure;
@@ -10,6 +11,13 @@ namespace Vitta.API.Infrastructure;
 internal static class AuthPolicies
 {
     public const string RoleClaim = "role";
+    public const string TenantClaim = "tid";
+
+    /// <summary>Rotas do dia a dia: usuario de uma corretora (o superadmin nao tem corretora).</summary>
+    public const string TenantMember = "TenantMember";
+
+    /// <summary>Equipe da Vitta: corretoras e seguradoras.</summary>
+    public const string SuperAdmin = "SuperAdmin";
 
     /// <summary>Usuarios e Configuracoes.</summary>
     public const string Admin = "Admin";
@@ -20,14 +28,17 @@ internal static class AuthPolicies
     public static IServiceCollection AddVittaAuthorization(this IServiceCollection services)
     {
         services.AddAuthorizationBuilder()
+            .AddPolicy(TenantMember, p => p.RequireRole(nameof(UserRole.Admin), nameof(UserRole.Broker), nameof(UserRole.Assistant)))
+            .AddPolicy(SuperAdmin, p => p.RequireRole(nameof(UserRole.SuperAdmin)))
             .AddPolicy(Admin, p => p.RequireRole(nameof(UserRole.Admin)))
             .AddPolicy(CanDelete, p => p.RequireRole(nameof(UserRole.Admin), nameof(UserRole.Broker)));
         return services;
     }
 
     /// <summary>
-    /// Depois de validar a assinatura do token, confere o usuario no banco: desativado perde o acesso na hora, e o
-    /// perfil vale o atual (nao o de quando o token foi emitido). Uma consulta curta por requisicao.
+    /// Depois de validar a assinatura do token, confere o usuario no banco: desativado (ou de corretora desativada)
+    /// perde o acesso na hora, e perfil e corretora valem os atuais (nao os de quando o token foi emitido).
+    /// Daqui em diante o banco so enxerga os dados da corretora do usuario.
     /// </summary>
     public static async Task OnTokenValidated(TokenValidatedContext context)
     {
@@ -37,22 +48,36 @@ internal static class AuthPolicies
             return;
         }
 
-        var users = context.HttpContext.RequestServices.GetRequiredService<IUserRepository>();
-        var user = await users.GetByIdAsync(userId, context.HttpContext.RequestAborted);
+        var services = context.HttpContext.RequestServices;
+        var ct = context.HttpContext.RequestAborted;
+        var user = await services.GetRequiredService<IUserRepository>().FindForAuthAsync(userId, ct);
         if (user is null || !user.IsActive)
         {
             context.Fail("Usuario inexistente ou desativado.");
             return;
         }
 
+        if (!user.IsSuperAdmin
+            && (user.TenantId is not { } tenantId || await services.GetRequiredService<ITenantRepository>().GetByIdAsync(tenantId, ct) is not { IsActive: true }))
+        {
+            context.Fail("Corretora desativada.");
+            return;
+        }
+
+        services.GetRequiredService<ITenantContext>().Use(user.TenantId);
+
         if (context.Principal!.Identity is ClaimsIdentity identity)
         {
-            foreach (var claim in identity.FindAll(RoleClaim).ToList())
+            foreach (var claim in identity.FindAll(RoleClaim).Concat(identity.FindAll(TenantClaim)).ToList())
             {
                 identity.RemoveClaim(claim);
             }
 
             identity.AddClaim(new Claim(RoleClaim, user.Role.ToString()));
+            if (user.TenantId is { } tid)
+            {
+                identity.AddClaim(new Claim(TenantClaim, tid.ToString()));
+            }
         }
     }
 }
