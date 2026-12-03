@@ -8,6 +8,12 @@
     <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" />
     <PackageReference Include="Microsoft.Extensions.Http" />
     <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
+    <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Fontes da arte dos posts (Poppins, SIL Open Font License: Social/Fonts/OFL.txt). -->
+    <EmbeddedResource Include="Social\Fonts\*.ttf" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Vitta.Infrastructure.UnitTests" />

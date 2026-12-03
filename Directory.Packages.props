@@ -20,6 +20,9 @@
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.15" />
     <!-- Infra -->
     <PackageVersion Include="ClosedXML" Version="0.105.1" />
+    <!-- Arte dos posts (MIT). NoDependencies: roda na imagem aspnet (Debian) sem instalar libs nativas. -->
+    <PackageVersion Include="SkiaSharp" Version="4.159.0" />
+    <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
     <!-- Auth -->
     <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="10.0.15" />
     <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.23.0" />
