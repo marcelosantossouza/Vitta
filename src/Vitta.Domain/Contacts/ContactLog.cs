@@ -18,8 +18,11 @@ public enum ContactChannel
 /// Um contato feito com o prospect ou cliente (quem, quando, por onde, o que foi tratado).
 /// Na conversao o historico passa do prospect para o cliente.
 /// </summary>
-public sealed class ContactLog : AggregateRoot
+public sealed class ContactLog : AggregateRoot, ITenantOwned
 {
+    /// <summary>Corretora dona do registro (preenchida pelo banco ao salvar).</summary>
+    public Guid TenantId { get; private set; }
+
     public const int MaxSummary = 2000;
 
     private ContactLog() { } // EF

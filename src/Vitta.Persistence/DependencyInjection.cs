@@ -5,6 +5,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure;
 using Vitta.Application.Abstractions.Persistence;
+using Vitta.Application.Abstractions.Tenancy;
 using Vitta.Persistence.Context;
 using Vitta.Application.Abstractions.Queries;
 using Vitta.Persistence.Queries;
@@ -41,6 +42,9 @@ public static class DependencyInjection
         }
 
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<VittaDbContext>());
+        services.AddScoped<TenantContext>();
+        services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<TenantContext>());
+        services.AddScoped<ITenantRepository, TenantRepository>();
 
         // Escrita
         services.AddScoped<IClientRepository, ClientRepository>();

@@ -3,8 +3,11 @@ using Vitta.Domain.Common;
 namespace Vitta.Domain.Clients;
 
 /// <summary>Cliente (segurado) da carteira da corretora.</summary>
-public sealed class Client : AggregateRoot
+public sealed class Client : AggregateRoot, ITenantOwned
 {
+    /// <summary>Corretora dona do registro (preenchida pelo banco ao salvar).</summary>
+    public Guid TenantId { get; private set; }
+
     private Client() { } // EF
 
     private Client(string fullName, Cpf cpf, DateOnly? birthDate, string? email, string? phone)

@@ -6,8 +6,11 @@ namespace Vitta.Domain.Referrals;
 /// Grupo de indicacao: segurados que vieram por uma pessoa, empresa, sindicato ou codigo. O dono da corretora
 /// "carimba" os clientes com o grupo e acompanha o resultado mensal (com um percentual de nome livre, ex.: "Repasse").
 /// </summary>
-public sealed class ReferralGroup : AggregateRoot
+public sealed class ReferralGroup : AggregateRoot, ITenantOwned
 {
+    /// <summary>Corretora dona do registro (preenchida pelo banco ao salvar).</summary>
+    public Guid TenantId { get; private set; }
+
     public const string DefaultShareLabel = "Repasse";
 
     private ReferralGroup() { } // EF

@@ -10,6 +10,7 @@ internal sealed class LeadCaptureSettingsConfiguration : IEntityTypeConfiguratio
     {
         b.ToTable("lead_capture_settings");
         b.HasKey(x => x.Id);
+        b.HasIndex(x => x.TenantId).IsUnique();
         b.Property(x => x.BrokerName).HasMaxLength(120).IsRequired();
         b.Property(x => x.Headline).HasMaxLength(150).IsRequired();
         b.Property(x => x.WhatsApp).HasMaxLength(13);

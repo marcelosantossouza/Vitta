@@ -9,8 +9,11 @@ public sealed record ColumnMapping(string Field, string Column);
 /// Modelo de planilha: guarda o "entendimento" do layout de uma planilha recorrente (aba, linha do cabecalho e
 /// qual coluna alimenta cada campo). Normalmente nasce de uma sugestao da camada de IA, conferida pelo usuario.
 /// </summary>
-public sealed class ImportTemplate : AggregateRoot
+public sealed class ImportTemplate : AggregateRoot, ITenantOwned
 {
+    /// <summary>Corretora dona do registro (preenchida pelo banco ao salvar).</summary>
+    public Guid TenantId { get; private set; }
+
     private readonly List<ColumnMapping> _columns = [];
 
     private ImportTemplate() { } // EF

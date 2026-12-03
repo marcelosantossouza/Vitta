@@ -11,6 +11,8 @@ internal sealed class BrokerSiteConfiguration : IEntityTypeConfiguration<BrokerS
         b.ToTable("broker_site");
         b.HasKey(x => x.Id);
         b.Property(x => x.Host).HasMaxLength(120);
+        b.HasIndex(x => x.Host).IsUnique(); // um dominio proprio so pode ser de uma corretora
+        b.HasIndex(x => x.TenantId).IsUnique();
         b.Property(x => x.About).HasMaxLength(2000);
         b.Property(x => x.Address).HasMaxLength(250);
         b.Property(x => x.Phone).HasMaxLength(30);
@@ -35,7 +37,7 @@ internal sealed class SiteImageConfiguration : IEntityTypeConfiguration<SiteImag
         b.ToTable("site_images");
         b.HasKey(x => x.Id);
         b.Property(x => x.Kind).HasMaxLength(10).IsRequired();
-        b.HasIndex(x => x.Kind).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.Kind }).IsUnique();
         b.Property(x => x.ContentType).HasMaxLength(30).IsRequired();
         b.Property(x => x.Data).IsRequired();
     }

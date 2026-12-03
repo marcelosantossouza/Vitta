@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using Vitta.Application.Abstractions.Tenancy;
 
 namespace Vitta.Persistence.Context;
 
@@ -9,7 +10,7 @@ namespace Vitta.Persistence.Context;
 internal sealed class SqliteDesignTimeFactory : IDesignTimeDbContextFactory<SqliteVittaDbContext>
 {
     public SqliteVittaDbContext CreateDbContext(string[] args) =>
-        new(new DbContextOptionsBuilder<SqliteVittaDbContext>().UseSqlite("Data Source=design.db").Options);
+        new(new DbContextOptionsBuilder<SqliteVittaDbContext>().UseSqlite("Data Source=design.db").Options, new TenantContext());
 }
 
 internal sealed class PostgresDesignTimeFactory : IDesignTimeDbContextFactory<PostgresVittaDbContext>
@@ -17,5 +18,5 @@ internal sealed class PostgresDesignTimeFactory : IDesignTimeDbContextFactory<Po
     public PostgresVittaDbContext CreateDbContext(string[] args) =>
         new(new DbContextOptionsBuilder<PostgresVittaDbContext>()
             .UseNpgsql("Host=localhost;Database=vitta_design", DependencyInjection.ConfigureNpgsql)
-            .Options);
+            .Options, new TenantContext());
 }

@@ -10,6 +10,7 @@ using Vitta.Domain.Policies;
 using Vitta.Domain.Portfolio;
 using Vitta.Domain.Prospects;
 using Vitta.Domain.Settings;
+using Vitta.Domain.Tenants;
 using Vitta.Domain.Users;
 using Vitta.Persistence.Context;
 
@@ -113,9 +114,13 @@ internal sealed class PortfolioImportRepository(VittaDbContext db) : IPortfolioI
 
 internal sealed class UserRepository(VittaDbContext db) : IUserRepository
 {
-    public Task<User?> GetByEmailAsync(string email, CancellationToken ct = default) => db.Users.FirstOrDefaultAsync(u => u.Email == email, ct);
+    public Task<User?> GetByEmailAsync(string email, CancellationToken ct = default) =>
+        db.Users.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Email == email, ct);
+    public Task<User?> FindForAuthAsync(Guid id, CancellationToken ct = default) => db.Users.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Id == id, ct);
     public Task<User?> GetByIdAsync(Guid id, CancellationToken ct = default) => db.Users.FirstOrDefaultAsync(u => u.Id == id, ct);
-    public Task<bool> AnyAsync(CancellationToken ct = default) => db.Users.AnyAsync(ct);
+    public Task<bool> AnyAsync(CancellationToken ct = default) => db.Users.IgnoreQueryFilters().AnyAsync(ct);
+    public Task<bool> AnySuperAdminAsync(CancellationToken ct = default) =>
+        db.Users.IgnoreQueryFilters().AnyAsync(u => u.Role == UserRole.SuperAdmin, ct);
     public async Task<IReadOnlyList<User>> ListAsync(CancellationToken ct = default) =>
         await db.Users.AsNoTracking().OrderBy(u => u.Name).ToListAsync(ct);
     public Task<int> CountActiveAdminsAsync(CancellationToken ct = default) =>
@@ -143,14 +148,14 @@ internal sealed class ImportTemplateRepository(VittaDbContext db) : IImportTempl
 
 internal sealed class AiSettingsRepository(VittaDbContext db) : IAiSettingsRepository
 {
-    public Task<AiSettings?> GetAsync(CancellationToken ct = default) => db.AiSettings.FirstOrDefaultAsync(x => x.Id == AiSettings.SingletonId, ct);
+    public Task<AiSettings?> GetAsync(CancellationToken ct = default) => db.AiSettings.FirstOrDefaultAsync(ct);
     public void Add(AiSettings settings) => db.AiSettings.Add(settings);
 }
 
 internal sealed class NotificationSettingsRepository(VittaDbContext db) : INotificationSettingsRepository
 {
     public Task<NotificationSettings?> GetAsync(CancellationToken ct = default) =>
-        db.NotificationSettings.FirstOrDefaultAsync(x => x.Id == NotificationSettings.SingletonId, ct);
+        db.NotificationSettings.FirstOrDefaultAsync(ct);
     public void Add(NotificationSettings settings) => db.NotificationSettings.Add(settings);
 }
 
@@ -164,13 +169,22 @@ internal sealed class ProspectImportRepository(VittaDbContext db) : IProspectImp
 internal sealed class LeadCaptureSettingsRepository(VittaDbContext db) : ILeadCaptureSettingsRepository
 {
     public Task<LeadCaptureSettings?> GetAsync(CancellationToken ct = default) =>
-        db.LeadCaptureSettings.FirstOrDefaultAsync(x => x.Id == LeadCaptureSettings.SingletonId, ct);
+        db.LeadCaptureSettings.FirstOrDefaultAsync(ct);
     public void Add(LeadCaptureSettings settings) => db.LeadCaptureSettings.Add(settings);
 }
 
 internal sealed class BrokerSiteRepository(VittaDbContext db) : IBrokerSiteRepository
 {
-    public Task<BrokerSite?> GetAsync(CancellationToken ct = default) => db.BrokerSites.FirstOrDefaultAsync(x => x.Id == BrokerSite.SingletonId, ct);
+    public Task<BrokerSite?> GetAsync(CancellationToken ct = default) => db.BrokerSites.FirstOrDefaultAsync(ct);
+
+    public async Task<Guid?> FindTenantIdByHostAsync(string host, CancellationToken ct = default) =>
+        await (from s in db.BrokerSites.IgnoreQueryFilters()
+               join t in db.Tenants on s.TenantId equals t.Id
+               where s.Host == host && t.IsActive
+               select (Guid?)t.Id).FirstOrDefaultAsync(ct);
+
+    public Task<bool> HostUsedByAnotherTenantAsync(string host, CancellationToken ct = default) =>
+        db.BrokerSites.IgnoreQueryFilters().AnyAsync(s => s.Host == host && s.TenantId != db.CurrentTenantId, ct);
     public void Add(BrokerSite site) => db.BrokerSites.Add(site);
 }
 
@@ -195,4 +209,19 @@ internal sealed class ContactLogRepository(VittaDbContext db) : IContactLogRepos
 
     public void Add(ContactLog log) => db.ContactLogs.Add(log);
     public void Remove(ContactLog log) => db.ContactLogs.Remove(log);
+}
+
+internal sealed class TenantRepository(VittaDbContext db) : ITenantRepository
+{
+    public Task<Tenant?> GetByIdAsync(Guid id, CancellationToken ct = default) => db.Tenants.FirstOrDefaultAsync(t => t.Id == id, ct);
+    public Task<Tenant?> GetBySlugAsync(string slug, CancellationToken ct = default) => db.Tenants.FirstOrDefaultAsync(t => t.Slug == slug, ct);
+
+    public async Task<IReadOnlyList<TenantSummary>> ListAsync(CancellationToken ct = default) =>
+        await db.Tenants.AsNoTracking()
+            .OrderBy(t => t.Name)
+            .Select(t => new TenantSummary(t.Id, t.Name, t.Slug, t.IsActive, t.CreatedAt,
+                db.Users.IgnoreQueryFilters().Count(u => u.TenantId == t.Id)))
+            .ToListAsync(ct);
+
+    public void Add(Tenant tenant) => db.Tenants.Add(tenant);
 }

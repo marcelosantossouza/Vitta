@@ -13,8 +13,11 @@ public enum PortfolioImportStatus
 /// Importacao mensal da planilha de carteira enviada pela seguradora (ex.: relatorio da MAG).
 /// Guarda um "retrato" (snapshot) das linhas para ser comparado com a importacao do mes seguinte.
 /// </summary>
-public sealed class PortfolioImport : AggregateRoot
+public sealed class PortfolioImport : AggregateRoot, ITenantOwned
 {
+    /// <summary>Corretora dona do registro (preenchida pelo banco ao salvar).</summary>
+    public Guid TenantId { get; private set; }
+
     private readonly List<PortfolioChange> _changes = [];
     private readonly List<PortfolioSnapshotRow> _rows = [];
 

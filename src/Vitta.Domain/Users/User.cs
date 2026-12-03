@@ -13,6 +13,9 @@ public enum UserRole
 
     /// <summary>Ve e cadastra; nao exclui nem mexe em configuracoes.</summary>
     Assistant = 3,
+
+    /// <summary>Equipe da Vitta: cadastra corretoras e seguradoras. Nao pertence a nenhuma corretora e nao ve os dados delas.</summary>
+    SuperAdmin = 4,
 }
 
 /// <summary>Usuario do sistema (o corretor, assistentes...).</summary>
@@ -24,13 +27,22 @@ public sealed class User : AggregateRoot
 
     private User() { } // EF
 
-    private User(string name, string email, UserRole role)
+    private User(string name, string email, UserRole role, Guid? tenantId)
     {
         Name = name;
         Email = email;
         Role = role;
+        TenantId = tenantId;
         IsActive = true;
     }
+
+    /// <summary>
+    /// Corretora do usuario. Nulo so para o superadmin. Quando nao informado na criacao, o banco preenche com a
+    /// corretora da requisicao ao salvar.
+    /// </summary>
+    public Guid? TenantId { get; private set; }
+
+    public bool IsSuperAdmin => Role == UserRole.SuperAdmin;
 
     public string Name { get; private set; } = null!;
 
@@ -48,20 +60,36 @@ public sealed class User : AggregateRoot
     public int FailedLoginCount { get; private set; }
     public DateTimeOffset? LockedUntil { get; private set; }
 
-    public static Result<User> Create(string name, string email, UserRole role = UserRole.Admin)
+    /// <summary>Usuario de uma corretora (nunca superadmin).</summary>
+    /// <param name="tenantId">Corretora; nulo = a da requisicao (preenchida ao salvar).</param>
+    public static Result<User> Create(string name, string email, UserRole role = UserRole.Admin, Guid? tenantId = null)
     {
         if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(email))
         {
             return Error.Validation("User.Invalid", "Nome e e-mail são obrigatórios.");
         }
 
-        if (!Enum.IsDefined(role))
+        if (!IsTenantRole(role))
         {
             return UserErrors.InvalidRole;
         }
 
-        return new User(name.Trim(), NormalizeEmail(email), role);
+        return new User(name.Trim(), NormalizeEmail(email), role, tenantId);
     }
+
+    /// <summary>Usuario da equipe da Vitta (sem corretora).</summary>
+    public static Result<User> CreateSuperAdmin(string name, string email)
+    {
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(email))
+        {
+            return Error.Validation("User.Invalid", "Nome e e-mail são obrigatórios.");
+        }
+
+        return new User(name.Trim(), NormalizeEmail(email), UserRole.SuperAdmin, null);
+    }
+
+    /// <summary>Perfis que uma corretora pode dar aos seus usuarios.</summary>
+    public static bool IsTenantRole(UserRole role) => role is UserRole.Admin or UserRole.Broker or UserRole.Assistant;
 
     public static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
 
@@ -85,7 +113,7 @@ public sealed class User : AggregateRoot
             return Error.Validation("User.Invalid", "Nome é obrigatório.");
         }
 
-        if (!Enum.IsDefined(role))
+        if (IsSuperAdmin ? role != UserRole.SuperAdmin : !IsTenantRole(role))
         {
             return UserErrors.InvalidRole;
         }

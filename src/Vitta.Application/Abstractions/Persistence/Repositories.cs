@@ -8,6 +8,7 @@ using Vitta.Domain.Portfolio;
 using Vitta.Domain.Prospects;
 using Vitta.Domain.Referrals;
 using Vitta.Domain.Settings;
+using Vitta.Domain.Tenants;
 using Vitta.Domain.Users;
 
 namespace Vitta.Application.Abstractions.Persistence;
@@ -70,6 +71,10 @@ public interface IContactLogRepository
 public interface IBrokerSiteRepository
 {
     Task<BrokerSite?> GetAsync(CancellationToken ct = default);
+    /// <summary>Corretora ATIVA cujo site usa este dominio proprio (procura em todas as corretoras).</summary>
+    Task<Guid?> FindTenantIdByHostAsync(string host, CancellationToken ct = default);
+    /// <summary>Dominio ja cadastrado no site de outra corretora.</summary>
+    Task<bool> HostUsedByAnotherTenantAsync(string host, CancellationToken ct = default);
     void Add(BrokerSite site);
 }
 
@@ -104,9 +109,16 @@ public interface IPortfolioImportRepository
 
 public interface IUserRepository
 {
+    /// <summary>Procura em TODAS as corretoras (o e-mail e unico na Vitta): login e checagem de e-mail repetido.</summary>
     Task<User?> GetByEmailAsync(string email, CancellationToken ct = default);
+    /// <summary>Procura em TODAS as corretoras: so para o proprio usuario logado (validar token, trocar a propria senha).</summary>
+    Task<User?> FindForAuthAsync(Guid id, CancellationToken ct = default);
+    /// <summary>Usuario da corretora atual.</summary>
     Task<User?> GetByIdAsync(Guid id, CancellationToken ct = default);
+    /// <summary>Existe algum usuario em qualquer corretora (banco novo ou nao).</summary>
     Task<bool> AnyAsync(CancellationToken ct = default);
+    Task<bool> AnySuperAdminAsync(CancellationToken ct = default);
+    /// <summary>Usuarios da corretora atual.</summary>
     Task<IReadOnlyList<User>> ListAsync(CancellationToken ct = default);
     /// <summary>Administradores ativos (para nao deixar o sistema sem nenhum).</summary>
     Task<int> CountActiveAdminsAsync(CancellationToken ct = default);
@@ -148,3 +160,14 @@ public interface ILeadCaptureSettingsRepository
     Task<LeadCaptureSettings?> GetAsync(CancellationToken ct = default);
     void Add(LeadCaptureSettings settings);
 }
+
+/// <summary>Corretoras (nao filtradas: so o superadmin, o login e as paginas publicas usam).</summary>
+public interface ITenantRepository
+{
+    Task<Tenant?> GetByIdAsync(Guid id, CancellationToken ct = default);
+    Task<Tenant?> GetBySlugAsync(string slug, CancellationToken ct = default);
+    Task<IReadOnlyList<TenantSummary>> ListAsync(CancellationToken ct = default);
+    void Add(Tenant tenant);
+}
+
+public sealed record TenantSummary(Guid Id, string Name, string Slug, bool IsActive, DateTimeOffset CreatedAt, int UserCount);

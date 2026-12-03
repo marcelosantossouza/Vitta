@@ -12,7 +12,9 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         b.HasKey(x => x.Id);
         b.Property(x => x.Name).HasMaxLength(150).IsRequired();
         b.Property(x => x.Email).HasMaxLength(200).IsRequired();
-        b.HasIndex(x => x.Email).IsUnique();
+        b.HasIndex(x => x.Email).IsUnique(); // login so com e-mail e senha: e-mail unico em toda a Vitta
+        b.HasIndex(x => x.TenantId);
+        b.HasOne<Vitta.Domain.Tenants.Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
         b.Property(x => x.PasswordHash).HasMaxLength(500).IsRequired();
         // Na migration UserRoles, os usuarios que ja existiam (o administrador inicial) entram como Admin e ativos.
         b.Property(x => x.Role).HasConversion<string>().HasMaxLength(20);

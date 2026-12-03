@@ -8,10 +8,12 @@ public sealed record BrokerSiteData(
     bool Enabled, string? Host, string? About, string? Address, string? Phone, string? Email, string? Hours,
     string? Instagram, string? Facebook, string? LinkedIn, string? Susep, string? Cnpj, IReadOnlyList<string>? Products, string? AccentColor);
 
-/// <summary>Home page da corretora (registro unico enquanto a Vitta nao e multi-corretora).</summary>
-public sealed partial class BrokerSite : AggregateRoot
+/// <summary>Home page da corretora (uma por corretora).</summary>
+public sealed partial class BrokerSite : AggregateRoot, ITenantOwned
 {
-    public static readonly Guid SingletonId = Guid.Parse("0199a000-0000-7000-8000-0000000000a4");
+    /// <summary>Corretora dona do registro (preenchida pelo banco ao salvar).</summary>
+    public Guid TenantId { get; private set; }
+
     public const string DefaultAccent = "#0f6e5c";
 
     private BrokerSite() { } // EF
@@ -40,7 +42,7 @@ public sealed partial class BrokerSite : AggregateRoot
     public IReadOnlyList<string> Products =>
         (ProductsText ?? string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-    public static BrokerSite CreateDefault() => new() { Id = SingletonId };
+    public static BrokerSite CreateDefault() => new();
 
     public Result Update(BrokerSiteData d)
     {
@@ -107,8 +109,11 @@ public sealed partial class BrokerSite : AggregateRoot
 }
 
 /// <summary>Imagem da home (logo ou capa), guardada no banco: entra no backup sem configurar nada.</summary>
-public sealed class SiteImage : Entity
+public sealed class SiteImage : Entity, ITenantOwned
 {
+    /// <summary>Corretora dona do registro (preenchida pelo banco ao salvar).</summary>
+    public Guid TenantId { get; private set; }
+
     public const int MaxBytes = 1_500_000;
     public static readonly string[] Kinds = ["logo", "cover"];
 

@@ -4,11 +4,13 @@ namespace Vitta.Domain.Settings;
 
 /// <summary>
 /// Pagina publica de captacao (/simular): a pessoa pede contato e aceita ser procurada; vira prospect na hora.
-/// Registro unico enquanto a Vitta nao e multi-corretora.
+/// Um registro por corretora.
 /// </summary>
-public sealed class LeadCaptureSettings : AggregateRoot
+public sealed class LeadCaptureSettings : AggregateRoot, ITenantOwned
 {
-    public static readonly Guid SingletonId = Guid.Parse("0199a000-0000-7000-8000-0000000000a3");
+    /// <summary>Corretora dona do registro (preenchida pelo banco ao salvar).</summary>
+    public Guid TenantId { get; private set; }
+
 
     private LeadCaptureSettings() { } // EF
 
@@ -24,7 +26,7 @@ public sealed class LeadCaptureSettings : AggregateRoot
 
     public const string DefaultHeadline = "Proteja quem você ama com um seguro de vida";
 
-    public static LeadCaptureSettings CreateDefault() => new() { Id = SingletonId };
+    public static LeadCaptureSettings CreateDefault() => new();
 
     public Result Update(bool enabled, string? brokerName, string? headline, string? whatsApp)
     {

@@ -18,7 +18,7 @@ internal sealed class ImportTemplateConfiguration : IEntityTypeConfiguration<Imp
         b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(30);
         b.Property(x => x.SheetName).HasMaxLength(120);
         b.Property(x => x.AiNotes).HasMaxLength(2000);
-        b.HasIndex(x => new { x.Kind, x.Name }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.Kind, x.Name }).IsUnique();
         b.HasOne<Domain.Insurers.Insurer>().WithMany().HasForeignKey(x => x.InsurerId).OnDelete(DeleteBehavior.SetNull);
 
         // Mapeamento de colunas guardado como JSON em texto: funciona igual no SQLite e no Postgres.

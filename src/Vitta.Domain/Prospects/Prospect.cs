@@ -29,8 +29,11 @@ public sealed record ProspectProfile(
 }
 
 /// <summary>Possivel cliente no funil de prospeccao.</summary>
-public sealed class Prospect : AggregateRoot
+public sealed class Prospect : AggregateRoot, ITenantOwned
 {
+    /// <summary>Corretora dona do registro (preenchida pelo banco ao salvar).</summary>
+    public Guid TenantId { get; private set; }
+
     private Prospect() { } // EF
 
     public string Name { get; private set; } = null!;

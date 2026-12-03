@@ -13,7 +13,7 @@ internal sealed class PolicyConfiguration : IEntityTypeConfiguration<Policy>
         b.ToTable("policies");
         b.HasKey(x => x.Id);
         b.Property(x => x.PolicyNumber).HasMaxLength(50).IsRequired();
-        b.HasIndex(x => new { x.InsurerId, x.PolicyNumber }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.InsurerId, x.PolicyNumber }).IsUnique();
         b.Property(x => x.ProductName).HasMaxLength(150);
         b.Property(x => x.MonthlyPremium).HasPrecision(12, 2);
         b.Property(x => x.CommissionRate).HasPrecision(7, 4);

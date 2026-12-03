@@ -3,8 +3,11 @@ using Vitta.Domain.Common;
 namespace Vitta.Domain.Prospects;
 
 /// <summary>Uma importacao de planilha de prospeccao (o "lote"): permite ver o historico e desfazer.</summary>
-public sealed class ProspectImport : AggregateRoot
+public sealed class ProspectImport : AggregateRoot, ITenantOwned
 {
+    /// <summary>Corretora dona do registro (preenchida pelo banco ao salvar).</summary>
+    public Guid TenantId { get; private set; }
+
     private ProspectImport() { } // EF
 
     public string FileName { get; private set; } = null!;

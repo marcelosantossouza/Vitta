@@ -14,8 +14,11 @@ public enum PolicyStatus
 }
 
 /// <summary>Apolice / proposta de seguro de vida de um cliente em uma seguradora.</summary>
-public sealed class Policy : AggregateRoot
+public sealed class Policy : AggregateRoot, ITenantOwned
 {
+    /// <summary>Corretora dona do registro (preenchida pelo banco ao salvar).</summary>
+    public Guid TenantId { get; private set; }
+
     private Policy() { } // EF
 
     private Policy(Guid clientId, Guid insurerId, string policyNumber, string productName, decimal monthlyPremium, DateOnly issuedOn)

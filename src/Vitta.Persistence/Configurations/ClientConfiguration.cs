@@ -18,7 +18,7 @@ internal sealed class ClientConfiguration : IEntityTypeConfiguration<Client>
             .HasConversion(cpf => cpf.Value, value => Cpf.Create(value).Value)
             .HasMaxLength(11)
             .IsRequired();
-        b.HasIndex(x => x.Cpf).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.Cpf }).IsUnique();
         b.Property(x => x.Email).HasMaxLength(200);
         b.Property(x => x.Phone).HasMaxLength(30);
         b.HasIndex(x => x.ReferralGroupId);

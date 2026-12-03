@@ -13,7 +13,7 @@ internal sealed class PortfolioImportConfiguration : IEntityTypeConfiguration<Po
         b.HasKey(x => x.Id);
         b.Property(x => x.FileName).HasMaxLength(260).IsRequired();
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
-        b.HasIndex(x => new { x.InsurerId, x.ReferenceMonth }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.InsurerId, x.ReferenceMonth }).IsUnique();
         b.HasOne<Insurer>().WithMany().HasForeignKey(x => x.InsurerId).OnDelete(DeleteBehavior.Restrict);
         b.Ignore(x => x.DomainEvents);
 

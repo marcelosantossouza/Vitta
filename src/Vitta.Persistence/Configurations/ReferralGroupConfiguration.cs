@@ -12,7 +12,7 @@ internal sealed class ReferralGroupConfiguration : IEntityTypeConfiguration<Refe
         b.HasKey(x => x.Id);
         b.Property(x => x.Name).HasMaxLength(120).IsRequired();
         b.Property(x => x.Code).HasMaxLength(30);
-        b.HasIndex(x => x.Code).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
         b.Property(x => x.Notes).HasMaxLength(1000);
         b.Property(x => x.SharePercent).HasPrecision(5, 2);
         b.Property(x => x.ShareLabel).HasMaxLength(40).IsRequired();

@@ -4,13 +4,15 @@ using Vitta.Domain.Common;
 namespace Vitta.Domain.Settings;
 
 /// <summary>
-/// E-mail diario com o resumo da corretora (follow-ups do dia, saidas da carteira, comissao). Registro unico
-/// enquanto a Vitta nao e multi-corretora; quando for, passa a existir um por corretora. Os dados do servidor de
+/// E-mail diario com o resumo da corretora (follow-ups do dia, saidas da carteira, comissao). Um registro por
+/// corretora. Os dados do servidor de
 /// e-mail (SMTP) NAO ficam aqui: vivem no ambiente (.env), como as chaves de IA.
 /// </summary>
-public sealed class NotificationSettings : AggregateRoot
+public sealed class NotificationSettings : AggregateRoot, ITenantOwned
 {
-    public static readonly Guid SingletonId = Guid.Parse("0199a000-0000-7000-8000-0000000000a2");
+    /// <summary>Corretora dona do registro (preenchida pelo banco ao salvar).</summary>
+    public Guid TenantId { get; private set; }
+
     public const int MaxRecipients = 20;
     public static readonly TimeOnly DefaultSendAt = new(7, 0);
 
@@ -30,7 +32,7 @@ public sealed class NotificationSettings : AggregateRoot
     public IReadOnlyList<string> Recipients =>
         RecipientList.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-    public static NotificationSettings CreateDefault() => new() { Id = SingletonId };
+    public static NotificationSettings CreateDefault() => new();
 
     public Result Update(bool dailyEmailEnabled, IEnumerable<string> recipients, TimeOnly sendAt)
     {

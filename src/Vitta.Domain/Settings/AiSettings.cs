@@ -10,13 +10,15 @@ public enum AiProvider
 }
 
 /// <summary>
-/// Qual IA a Vitta usa (provedor, modelo e esforco). Registro unico; enquanto ninguem salva a tela de
+/// Qual IA a Vitta usa (provedor, modelo e esforco). Um registro por corretora; enquanto ninguem salva a tela de
 /// configuracao ele nao existe e o servico de IA usa os padroes do proprio .env. As chaves de API NUNCA ficam
 /// aqui: vivem so no .env do servico de IA.
 /// </summary>
-public sealed partial class AiSettings : AggregateRoot
+public sealed partial class AiSettings : AggregateRoot, ITenantOwned
 {
-    public static readonly Guid SingletonId = Guid.Parse("0199a000-0000-7000-8000-0000000000a1");
+    /// <summary>Corretora dona do registro (preenchida pelo banco ao salvar).</summary>
+    public Guid TenantId { get; private set; }
+
     public static readonly IReadOnlyList<string> Efforts = ["low", "medium", "high"];
 
     private AiSettings() { } // EF
@@ -27,7 +29,7 @@ public sealed partial class AiSettings : AggregateRoot
 
     public static Result<AiSettings> Create(AiProvider provider, string model, string effort)
     {
-        var settings = new AiSettings { Id = SingletonId };
+        var settings = new AiSettings();
         var result = settings.Update(provider, model, effort);
         return result.IsFailure ? result.Error : settings;
     }
