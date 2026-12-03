@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, OnInit, output, signal } from '@angular/core';
-import { debounceTime, map, Observable, Subject, switchMap } from 'rxjs';
+import { catchError, debounceTime, map, Observable, of, Subject, switchMap } from 'rxjs';
 import {
   AuthService, isEditablePost, PostArtVariant, problemMessage, SOCIAL_CHANNEL_LABELS, SOCIAL_CHANNELS, SOCIAL_LIMITS,
   SOCIAL_STATUS_LABELS, SOCIAL_TOPIC_LABELS, SocialApi, SocialChannel, SocialPostDto, SocialPostInput, SocialTopicKind,
@@ -81,10 +81,11 @@ export class PostEditor implements OnInit {
     // A prévia da arte acompanha título/subtítulo/assunto (com pausa para não pedir a cada tecla).
     this.artRequests.pipe(
       debounceTime(400),
-      switchMap(() => this.dirty() || this.isNew()
+      switchMap(() => (this.dirty() || this.isNew()
         ? this.api.previewArt(this.headline() || 'Título do post', this.subtitle() || null, this.topicLabel() || null, this.variant())
-        : this.api.art(this.current()!.id, this.variant())),
-    ).subscribe({ next: blob => this.setArt(blob), error: () => this.artUrl.set(null) });
+        : this.api.art(this.current()!.id, this.variant())
+      ).pipe(catchError(() => of(null)))), // uma falha não pode encerrar a prévia
+    ).subscribe(blob => (blob ? this.setArt(blob) : this.artUrl.set(null)));
     this.destroyRef.onDestroy(() => {
       const url = this.artUrl();
       if (url) {

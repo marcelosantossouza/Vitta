@@ -57,20 +57,20 @@
           }
         </div>
 
-        <label class="field">Título da arte <span class="count">{{ headline().length }}/{{ limits.headline }}</span>
+        <label class="field"><span class="label-row">Título da arte <span class="count">{{ headline().length }}/{{ limits.headline }}</span></span>
           <input [value]="headline()" (input)="edit('headline', $event)" [attr.maxlength]="limits.headline" />
         </label>
-        <label class="field">Subtítulo da arte (opcional) <span class="count">{{ subtitle().length }}/{{ limits.subtitle }}</span>
+        <label class="field"><span class="label-row">Subtítulo da arte (opcional) <span class="count">{{ subtitle().length }}/{{ limits.subtitle }}</span></span>
           <input [value]="subtitle()" (input)="edit('subtitle', $event)" [attr.maxlength]="limits.subtitle" />
         </label>
-        <label class="field">Legenda (Instagram/Facebook) <span class="count">{{ caption().length }}/{{ limits.caption }}</span>
+        <label class="field"><span class="label-row">Legenda (Instagram/Facebook) <span class="count">{{ caption().length }}/{{ limits.caption }}</span></span>
           <textarea rows="7" [value]="caption()" (input)="edit('caption', $event)" [attr.maxlength]="limits.caption"></textarea>
           <span class="hint">As hashtags e a linha com o SUSEP entram no final automaticamente.</span>
         </label>
         <label class="field">Hashtags
           <input [value]="hashtags()" (input)="edit('hashtags', $event)" placeholder="#segurodevida #familia" />
         </label>
-        <label class="field">Texto do Google (opcional) <span class="count">{{ googleSummary().length }}/{{ limits.google }}</span>
+        <label class="field"><span class="label-row">Texto do Google (opcional) <span class="count">{{ googleSummary().length }}/{{ limits.google }}</span></span>
           <textarea rows="4" [value]="googleSummary()" (input)="edit('googleSummary', $event)" [attr.maxlength]="limits.google"
             placeholder="Se ficar vazio, usa a legenda."></textarea>
         </label>

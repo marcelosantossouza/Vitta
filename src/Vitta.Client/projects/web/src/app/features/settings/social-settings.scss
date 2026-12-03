@@ -58,3 +58,5 @@ select.inline { width: auto; display: inline-block; padding: 0.15rem 0.4rem; mar
   border: 1px solid var(--vt-border); border-radius: 10px; background: var(--vt-surface); font: inherit; cursor: pointer;
   &:hover { border-color: var(--vt-primary); }
 }
+
+.hint { font-size: 0.8rem; color: var(--vt-muted); }

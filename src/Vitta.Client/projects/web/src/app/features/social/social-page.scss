@@ -15,7 +15,8 @@
 .nav { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
 .nav__month { display: flex; align-items: center; gap: 0.4rem; strong { min-width: 9.5rem; text-align: center; text-transform: capitalize; } }
 .nav__right { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
-.check { display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer; }
+.check { display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer;
+  input { width: auto; min-height: 0; padding: 0; margin: 0; accent-color: var(--vt-primary); } }
 
 .calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); overflow: hidden; }
 .calendar__head { padding: 0.5rem; font-size: 0.75rem; font-weight: 600; color: var(--vt-muted); text-align: center; border-bottom: 1px solid var(--vt-border); }
@@ -46,7 +47,7 @@
   i { width: 10px; height: 10px; border-radius: 3px; background: var(--st); } }
 
 .list { display: flex; flex-direction: column; gap: 0.5rem; }
-.list__day { margin: 0.75rem 0 0.1rem; font-size: 0.875rem; text-transform: capitalize; color: var(--vt-muted); &.today { color: var(--vt-primary); } }
+.list__day { margin: 0.75rem 0 0.1rem; font-size: 0.875rem; &::first-letter { text-transform: uppercase; } color: var(--vt-muted); &.today { color: var(--vt-primary); } }
 .row {
   display: flex; align-items: center; gap: 0.75rem; width: 100%; text-align: left; cursor: pointer; font: inherit; color: inherit;
   border-left: 4px solid var(--st);
