@@ -2,6 +2,7 @@ using Vitta.Application.Abstractions.Auth;
 using Vitta.Application.Abstractions.Persistence;
 using Vitta.Application.Features.Auth;
 using Vitta.Application.Features.Users;
+using Vitta.Domain.Tenants;
 using Vitta.Domain.Users;
 
 namespace Vitta.Application.UnitTests;
@@ -10,15 +11,62 @@ public class UsersAndAuthTests
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 26, 15, 0, 0, TimeSpan.Zero);
 
+    private static readonly Tenant Broker = Tenant.Create("Corretora A", "corretora-a").Value;
+
     private static User NewUser(string email, UserRole role, string password = "senha-forte", bool temporary = false)
     {
-        var u = User.Create(email.Split('@')[0], email, role).Value;
+        var u = User.Create(email.Split('@')[0], email, role, Broker.Id).Value;
         u.SetPasswordHash(FakeHasher.HashOf(password), temporary);
         return u;
     }
 
-    private static LoginHandler Login(FakeUserRepository repo) =>
-        new(repo, new FakeHasher(), new FakeTokens(), new FakeUnitOfWork(), new FixedClock(Now));
+    private static LoginHandler Login(FakeUserRepository repo, params Tenant[] tenants) =>
+        new(repo, new FakeTenantRepository(tenants.Length > 0 ? tenants : [Broker]), new FakeHasher(), new FakeTokens(), new FakeUnitOfWork(), new FixedClock(Now));
+
+    // ---------------- Corretoras ----------------
+
+    [Fact]
+    public async Task Login_TenantDeactivated_Blocked()
+    {
+        var tenant = Tenant.Create("Corretora B", "corretora-b").Value;
+        tenant.Deactivate();
+        var user = User.Create("Bia", "bia@x.com", UserRole.Admin, tenant.Id).Value;
+        user.SetPasswordHash(FakeHasher.HashOf("senha-forte"));
+
+        var result = await Login(new FakeUserRepository(user), tenant).Handle(new LoginCommand("bia@x.com", "senha-forte"), default);
+
+        Assert.Equal(AuthErrors.TenantInactive, result.Error);
+    }
+
+    [Fact]
+    public async Task Login_SuperAdmin_WithoutTenant()
+    {
+        var super = User.CreateSuperAdmin("Equipe", "equipe@vitta.com").Value;
+        super.SetPasswordHash(FakeHasher.HashOf("senha-forte"));
+
+        var result = await Login(new FakeUserRepository(super)).Handle(new LoginCommand("equipe@vitta.com", "senha-forte"), default);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal((UserRole.SuperAdmin, (string?)null), (result.Value.User.Role, result.Value.User.TenantName));
+    }
+
+    [Fact]
+    public async Task Login_ReturnsTenantName()
+    {
+        var result = await Login(new FakeUserRepository(NewUser("ana@x.com", UserRole.Broker))).Handle(new LoginCommand("ana@x.com", "senha-forte"), default);
+
+        Assert.Equal("Corretora A", result.Value.User.TenantName);
+    }
+
+    [Fact]
+    public void TenantUsers_CannotBeSuperAdmin()
+    {
+        Assert.Equal(UserErrors.InvalidRole, User.Create("x", "x@x.com", UserRole.SuperAdmin).Error);
+        var admin = NewUser("ana@x.com", UserRole.Admin);
+        Assert.Equal(UserErrors.InvalidRole, admin.Update("Ana", UserRole.SuperAdmin).Error);
+        var super = User.CreateSuperAdmin("Equipe", "e@vitta.com").Value;
+        Assert.Equal(UserErrors.InvalidRole, super.Update("Equipe", UserRole.Admin).Error);
+    }
 
     // ---------------- Login ----------------
 
@@ -160,12 +208,22 @@ public class UsersAndAuthTests
         public override DateTimeOffset GetUtcNow() => now;
     }
 
+    private sealed class FakeTenantRepository(Tenant[] tenants) : ITenantRepository
+    {
+        public Task<Tenant?> GetByIdAsync(Guid id, CancellationToken ct = default) => Task.FromResult(tenants.FirstOrDefault(t => t.Id == id));
+        public Task<Tenant?> GetBySlugAsync(string slug, CancellationToken ct = default) => Task.FromResult(tenants.FirstOrDefault(t => t.Slug == slug));
+        public Task<IReadOnlyList<TenantSummary>> ListAsync(CancellationToken ct = default) => throw new NotSupportedException();
+        public void Add(Tenant tenant) => throw new NotSupportedException();
+    }
+
     private sealed class FakeUserRepository(params User[] users) : IUserRepository
     {
         public List<User> Users { get; } = [.. users];
         public Task<User?> GetByEmailAsync(string email, CancellationToken ct = default) => Task.FromResult(Users.FirstOrDefault(u => u.Email == email));
         public Task<User?> GetByIdAsync(Guid id, CancellationToken ct = default) => Task.FromResult(Users.FirstOrDefault(u => u.Id == id));
+        public Task<User?> FindForAuthAsync(Guid id, CancellationToken ct = default) => GetByIdAsync(id, ct);
         public Task<bool> AnyAsync(CancellationToken ct = default) => Task.FromResult(Users.Count > 0);
+        public Task<bool> AnySuperAdminAsync(CancellationToken ct = default) => Task.FromResult(Users.Any(u => u.IsSuperAdmin));
         public Task<IReadOnlyList<User>> ListAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<User>>(Users);
         public Task<int> CountActiveAdminsAsync(CancellationToken ct = default) =>
             Task.FromResult(Users.Count(u => u.IsActive && u.Role == UserRole.Admin));

@@ -11,5 +11,6 @@
     <Project Path="tests/Vitta.ArchitectureTests/Vitta.ArchitectureTests.csproj" />
     <Project Path="tests/Vitta.Domain.UnitTests/Vitta.Domain.UnitTests.csproj" />
     <Project Path="tests/Vitta.Infrastructure.UnitTests/Vitta.Infrastructure.UnitTests.csproj" />
+    <Project Path="tests/Vitta.IntegrationTests/Vitta.IntegrationTests.csproj" />
   </Folder>
 </Solution>

@@ -69,7 +69,9 @@ public class ContactTests
     {
         public Task<User?> GetByEmailAsync(string email, CancellationToken ct = default) => Task.FromResult(users.FirstOrDefault(u => u.Email == email));
         public Task<User?> GetByIdAsync(Guid id, CancellationToken ct = default) => Task.FromResult(users.FirstOrDefault(u => u.Id == id));
+        public Task<User?> FindForAuthAsync(Guid id, CancellationToken ct = default) => GetByIdAsync(id, ct);
         public Task<bool> AnyAsync(CancellationToken ct = default) => Task.FromResult(users.Length > 0);
+        public Task<bool> AnySuperAdminAsync(CancellationToken ct = default) => Task.FromResult(users.Any(u => u.IsSuperAdmin));
         public Task<IReadOnlyList<User>> ListAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<User>>(users);
         public Task<int> CountActiveAdminsAsync(CancellationToken ct = default) => Task.FromResult(0);
         public void Add(User user) { }
