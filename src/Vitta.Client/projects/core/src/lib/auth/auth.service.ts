@@ -7,6 +7,9 @@ import { ChangePasswordRequest, LoginRequest, LoginResponse, UserDto, UserRole }
 
 export const AUTH_STORAGE_KEY = 'vitta.auth';
 
+/** Página inicial da equipe da Vitta (superadmin). */
+export const SUPER_ADMIN_HOME = '/plataforma';
+
 interface StoredSession {
   accessToken: string;
   expiresAt: string;
@@ -49,6 +52,10 @@ export class AuthService {
   /** Perfil do usuario logado. Quem decide de verdade e a API; aqui so serve para esconder o que nao se aplica. */
   readonly role = computed<UserRole | null>(() => this.currentUser()?.role ?? null);
   readonly isAdmin = computed(() => this.role() === 'Admin');
+  /** Equipe da Vitta: só cadastra corretoras e seguradoras (não tem corretora, não vê dados de ninguém). */
+  readonly isSuperAdmin = computed(() => this.role() === 'SuperAdmin');
+  /** Pagina inicial depois de entrar: a equipe da Vitta vai para as corretoras. */
+  readonly homeUrl = computed(() => (this.isSuperAdmin() ? SUPER_ADMIN_HOME : this.routes.home));
   /** Assistentes nao excluem registros. */
   readonly canDelete = computed(() => this.role() === 'Admin' || this.role() === 'Broker');
   readonly mustChangePassword = computed(() => !!this.currentUser()?.mustChangePassword);

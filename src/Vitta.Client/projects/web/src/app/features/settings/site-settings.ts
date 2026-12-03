@@ -83,11 +83,16 @@ function resize(file: File, maxSide: number): Promise<Blob> {
             <label class="field">LinkedIn<input formControlName="linkedIn" placeholder="seu-perfil ou link" /></label>
             <label class="field">Registro SUSEP<input formControlName="susep" placeholder="Ex.: 202012345" /></label>
             <label class="field">CNPJ (opcional)<input formControlName="cnpj" /></label>
-            <label class="field span-all">Endereço do site (domínio)
-              <input formControlName="host" placeholder="ex.: argleidson.usevitta.duckdns.org" />
-              <span class="hint">Quem abrir esse endereço vê a home da corretora. Ele precisa apontar para o IP do servidor
-                (subdomínios de <code>usevitta.duckdns.org</code> já apontam). O HTTPS é criado sozinho no primeiro acesso.
-                Sem domínio, a home fica em <code>/corretora</code>.</span>
+            @if (site()?.defaultHost; as defaultHost) {
+              <div class="field span-all">Endereço da corretora
+                <span><a [href]="'https://' + defaultHost" target="_blank" rel="noopener"><code>{{ defaultHost }}</code></a></span>
+                <span class="hint">Toda corretora já tem este endereço, sem configurar nada. O HTTPS é criado sozinho no primeiro acesso.</span>
+              </div>
+            }
+            <label class="field span-all">Domínio próprio (opcional)
+              <input formControlName="host" placeholder="ex.: www.suacorretora.com.br" />
+              <span class="hint">Para usar um domínio seu (ex.: www.suacorretora.com.br): aponte o DNS dele para o IP do servidor e
+                informe aqui. O HTTPS é criado sozinho no primeiro acesso. Sem nenhum dos dois, a home fica em <code>/corretora</code>.</span>
             </label>
           </div>
           <p class="muted small">A SUSEP pede o número de registro do corretor na publicidade. Ele aparece no rodapé do site.</p>

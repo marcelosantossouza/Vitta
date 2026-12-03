@@ -28,6 +28,10 @@ export interface SiteDto extends Omit<SiteInput, 'accentColor'> {
   /** O formulário de contato só aparece com a página de captação ligada. */
   leadFormEnabled: boolean;
   consentText: string;
+  /** Endereço que toda corretora ganha (slug.dominio-da-vitta); o campo host é para domínio próprio. */
+  defaultHost?: string | null;
+  /** Página pública: o endereço acessado é o desta corretora (a raiz mostra a home). */
+  matchedByHost?: boolean;
 }
 
 export type SiteImageKind = 'logo' | 'cover';

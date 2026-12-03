@@ -39,6 +39,18 @@ describe('AuthService', () => {
     expect(JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY)!).accessToken).toBe('abc');
   });
 
+  it('pagina inicial: painel para a corretora, corretoras para a equipe da Vitta', () => {
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ accessToken: 'a', expiresAt: inFuture(), user: { ...user, role: 'Admin' } }));
+    expect(setup().service.homeUrl()).toBe('/painel');
+
+    TestBed.resetTestingModule();
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ accessToken: 'a', expiresAt: inFuture(), user: { ...user, role: 'SuperAdmin' } }));
+    const { service } = setup();
+    expect(service.isSuperAdmin()).toBe(true);
+    expect(service.isAdmin()).toBe(false);
+    expect(service.homeUrl()).toBe('/plataforma');
+  });
+
   it('restaura sessao valida do localStorage', () => {
     localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ accessToken: 'saved', expiresAt: inFuture(), user }));
     const { service } = setup();

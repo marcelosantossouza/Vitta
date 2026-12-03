@@ -70,10 +70,24 @@ export class Shell {
     { path: '/usuarios', label: 'Usuários', icon: 'shield' },
     { path: '/configuracoes', label: 'Configurações', icon: 'settings' },
   ];
+  /** Equipe da Vitta: nao tem corretora, so cuida das corretoras e do catalogo de seguradoras. */
+  private readonly platformGroups: NavGroup[] = [
+    {
+      title: 'Equipe Vitta',
+      items: [
+        { path: '/plataforma', label: 'Corretoras', icon: 'building' },
+        { path: '/seguradoras', label: 'Seguradoras', icon: 'shield' },
+      ],
+    },
+  ];
   protected readonly isAdmin = this.auth.isAdmin;
   protected readonly groups = computed(() =>
-    this.allGroups.map(g => ({ ...g, items: g.items.filter(i => !i.adminOnly || this.isAdmin()) })),
+    this.auth.isSuperAdmin()
+      ? this.platformGroups
+      : this.allGroups.map(g => ({ ...g, items: g.items.filter(i => !i.adminOnly || this.isAdmin()) })),
   );
+  /** Corretora do usuario, no topo do menu (nula para a equipe da Vitta). */
+  protected readonly tenantName = computed(() => this.user()?.tenantName ?? null);
   protected readonly roleLabel = computed(() => {
     const role = this.auth.role();
     return role ? USER_ROLE_LABELS[role] : '';

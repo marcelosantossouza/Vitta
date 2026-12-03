@@ -100,7 +100,7 @@ export class ChangePassword {
     this.auth.changePassword({ currentPassword: this.current(), newPassword: this.next() }).subscribe({
       next: () => {
         this.toast.success('Senha alterada.');
-        void this.router.navigate(['/painel']);
+        void this.router.navigateByUrl(this.auth.homeUrl());
       },
       error: err => {
         this.saving.set(false);

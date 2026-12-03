@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { adminGuard, authGuard, guestGuard } from '@vitta/core';
+import { adminGuard, authGuard, guestGuard, superAdminGuard, tenantMemberGuard } from '@vitta/core';
 import { siteHostMatch } from './features/broker-home/site-host';
 import { Shell } from './layout/shell';
 
@@ -47,7 +47,10 @@ export const routes: Routes = [
     path: '',
     component: Shell,
     canActivate: [authGuard],
+    // A equipe da Vitta (sem corretora) so usa Corretoras e Seguradoras.
+    canActivateChild: [tenantMemberGuard],
     children: [
+      { path: 'plataforma', title: 'Corretoras — Vitta', canActivate: [superAdminGuard], loadComponent: () => import('./features/platform/platform-page').then(m => m.PlatformPage) },
       { path: 'painel', title: 'Painel — Vitta', loadComponent: () => import('./features/dashboard/dashboard').then(m => m.Dashboard) },
       { path: 'clientes', title: 'Clientes — Vitta', loadComponent: () => import('./features/clients/client-list').then(m => m.ClientList) },
       { path: 'clientes/novo', title: 'Novo cliente — Vitta', loadComponent: () => import('./features/clients/client-form').then(m => m.ClientForm) },

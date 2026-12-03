@@ -1,16 +1,22 @@
-/** Perfis de acesso (iguais aos da API). */
-export type UserRole = 'Admin' | 'Broker' | 'Assistant';
+/** Perfis de acesso (iguais aos da API). SuperAdmin = equipe da Vitta, sem corretora. */
+export type UserRole = 'Admin' | 'Broker' | 'Assistant' | 'SuperAdmin';
+
+/** Perfis que uma corretora pode dar aos seus usuários. */
+export type TenantRole = Exclude<UserRole, 'SuperAdmin'>;
+export const TENANT_ROLES: TenantRole[] = ['Admin', 'Broker', 'Assistant'];
 
 export const USER_ROLE_LABELS: Record<UserRole, string> = {
   Admin: 'Administrador',
   Broker: 'Corretor',
   Assistant: 'Assistente',
+  SuperAdmin: 'Equipe Vitta',
 };
 
 export const USER_ROLE_HINTS: Record<UserRole, string> = {
   Admin: 'Tudo, inclusive usuários e Configurações.',
   Broker: 'Dia a dia completo: clientes, apólices, importações e prospecção (inclusive excluir).',
   Assistant: 'Vê e cadastra; não exclui nem acessa Configurações.',
+  SuperAdmin: 'Cadastra corretoras e seguradoras; não vê os dados das corretoras.',
 };
 
 export interface UserDto {
@@ -20,6 +26,8 @@ export interface UserDto {
   role: UserRole;
   /** Senha provisória: precisa trocar antes de usar o sistema. */
   mustChangePassword: boolean;
+  /** Corretora do usuário (nula para a equipe da Vitta). */
+  tenantName?: string | null;
 }
 
 export interface LoginRequest {

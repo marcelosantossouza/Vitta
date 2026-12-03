@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import {
-  formatDate, MIN_PASSWORD_LENGTH, problemMessage, USER_ROLE_HINTS, USER_ROLE_LABELS, UserListItemDto, UserRole, UsersApi,
+  formatDate, MIN_PASSWORD_LENGTH, problemMessage, TENANT_ROLES, USER_ROLE_HINTS, USER_ROLE_LABELS, UserListItemDto, UserRole, UsersApi,
 } from '@vitta/core';
 import { Icon } from '../../shared/icon';
 import { ToastService } from '../../shared/toast.service';
@@ -25,7 +25,7 @@ export class UsersPage {
   private readonly api = inject(UsersApi);
   private readonly toast = inject(ToastService);
 
-  protected readonly roles: UserRole[] = ['Admin', 'Broker', 'Assistant'];
+  protected readonly roles: UserRole[] = TENANT_ROLES;
   protected readonly roleLabels = USER_ROLE_LABELS;
   protected readonly roleHints = USER_ROLE_HINTS;
   protected readonly min = MIN_PASSWORD_LENGTH;

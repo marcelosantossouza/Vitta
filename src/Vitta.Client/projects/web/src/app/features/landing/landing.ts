@@ -50,7 +50,7 @@ export class Landing {
     this.auth.login(this.form.getRawValue()).subscribe({
       next: () => {
         const back = this.route.snapshot.queryParamMap.get('voltar');
-        void this.router.navigateByUrl(back && back.startsWith('/') ? back : '/painel');
+        void this.router.navigateByUrl(back && back.startsWith('/') ? back : this.auth.homeUrl());
       },
       error: err => {
         this.loading.set(false);

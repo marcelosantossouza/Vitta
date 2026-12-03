@@ -14,6 +14,10 @@
     </button>
   </div>
 
+  @if (tenantName(); as tenant) {
+    <div class="tenant" [title]="tenant"><vt-icon name="building" [size]="15" /><span>{{ tenant }}</span></div>
+  }
+
   <nav aria-label="Menu principal">
     @for (group of groups(); track group.title) {
       <div class="group">

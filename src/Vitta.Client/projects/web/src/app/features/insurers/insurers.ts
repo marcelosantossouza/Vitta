@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { InsurerDto, InsurersApi, problemMessage } from '@vitta/core';
+import { AuthService, InsurerDto, InsurersApi, problemMessage } from '@vitta/core';
 import { EmptyState } from '../../shared/empty-state';
 import { Icon } from '../../shared/icon';
 import { ToastService } from '../../shared/toast.service';
@@ -14,16 +14,19 @@ import { ToastService } from '../../shared/toast.service';
       <div class="page-header">
         <div>
           <h1>Seguradoras</h1>
-          <p class="subtitle">Companhias com as quais você trabalha.</p>
+          <p class="subtitle">
+            @if (canAdd()) { Catálogo de seguradoras disponível para todas as corretoras. }
+            @else { Companhias disponíveis na Vitta. Falta alguma? Peça para a equipe da Vitta cadastrar. }
+          </p>
         </div>
       </div>
 
-      <div class="layout">
+      <div class="layout" [class.layout--single]="!canAdd()">
         <section>
           @if (loading()) {
             <div class="grid">@for (i of [1, 2, 3]; track i) { <div class="card"><div class="skeleton" style="height: 3rem"></div></div> }</div>
           } @else if (insurers().length === 0) {
-            <div class="card"><vt-empty-state icon="building" title="Nenhuma seguradora" text="Cadastre ao lado as seguradoras com que você trabalha." /></div>
+            <div class="card"><vt-empty-state icon="building" title="Nenhuma seguradora" [text]="canAdd() ? 'Cadastre ao lado as seguradoras.' : 'A equipe da Vitta ainda não cadastrou seguradoras.'" /></div>
           } @else {
             <div class="grid">
               @for (insurer of insurers(); track insurer.id) {
@@ -39,6 +42,7 @@ import { ToastService } from '../../shared/toast.service';
           }
         </section>
 
+        @if (canAdd()) {
         <form class="card add" [formGroup]="form" (ngSubmit)="submit()" novalidate>
           <h2>Adicionar seguradora</h2>
           <label class="field">
@@ -55,11 +59,13 @@ import { ToastService } from '../../shared/toast.service';
           }
           <button class="btn btn--primary" type="submit" [disabled]="saving()"><vt-icon name="plus" [size]="18" /> Adicionar</button>
         </form>
+        }
       </div>
     </div>
   `,
   styles: `
     .layout { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr) 320px; align-items: start; }
+    .layout--single { grid-template-columns: 1fr; }
     .add { display: flex; flex-direction: column; gap: 1rem; position: sticky; top: 1rem; }
     .insurer { display: flex; align-items: center; gap: 0.9rem;
       div { display: flex; flex-direction: column; min-width: 0; } }
@@ -73,6 +79,8 @@ import { ToastService } from '../../shared/toast.service';
 export class Insurers {
   private readonly api = inject(InsurersApi);
   private readonly toast = inject(ToastService);
+  /** Catalogo unico para todas as corretoras: so a equipe da Vitta cadastra (a API tambem exige). */
+  protected readonly canAdd = inject(AuthService).isSuperAdmin;
 
   protected readonly insurers = signal<InsurerDto[]>([]);
   protected readonly loading = signal(true);

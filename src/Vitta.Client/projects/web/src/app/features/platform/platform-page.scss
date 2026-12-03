@@ -1,0 +1,13 @@
+tr.inactive td { opacity: 0.6; }
+.actions { display: flex; gap: 0.35rem; justify-content: flex-end; flex-wrap: wrap; }
+.footnote { padding: 0.6rem 1rem; margin: 0; border-top: 1px solid var(--vt-border); }
+.slug { display: flex; align-items: center; gap: 0.35rem; input { flex: 1; min-width: 0; } span { white-space: nowrap; } }
+.pwd { display: flex; gap: 0.4rem; input { flex: 1; } }
+.section { margin: 0.5rem 0 0; font-size: 0.95rem; }
+.issued {
+  display: grid; gap: 0.3rem; margin: 0.6rem 0;
+  div { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+  dt { font-weight: 600; min-width: 120px; }
+  dd { margin: 0; overflow-wrap: anywhere; }
+}
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
