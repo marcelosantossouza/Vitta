@@ -120,7 +120,10 @@ npm run smoke        # teste ponta a ponta contra a API rodando (grava dados de 
 | `Database__Provider` | `Postgres` |
 | `ConnectionStrings__Vitta` | `Host=...;Database=vitta;Username=...;Password=...` |
 | `Auth__Jwt__Key` | segredo aleatório com **32+ caracteres** (a API não sobe sem ele) |
-| `Auth__SeedAdmin__Email` / `__Password` / `__Name` | usuário inicial (só é criado se não existir nenhum) |
+| `Auth__SeedAdmin__Email` / `__Password` / `__Name` | usuário inicial da corretora padrão (só é criado se não existir nenhum) |
+| `Auth__SuperAdmin__Email` / `__Password` / `__Name` | equipe da Vitta: cadastra corretoras e seguradoras (opcional) |
+| `Tenancy__BaseDomain` | domínio base: cada corretora ganha `slug.dominio` (ex.: `usevitta.duckdns.org`) |
+| `Tenancy__DefaultSlug` | corretora das páginas públicas no domínio principal (`argleidson`) |
 
 O banco é escolhido por `Database:Provider` (`Sqlite` ou `Postgres`) e a conexão por
 `ConnectionStrings:Vitta`. Em produção, passe por variáveis de ambiente:

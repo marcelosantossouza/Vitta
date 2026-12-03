@@ -57,9 +57,12 @@ abre na raiz do domínio configurado na tela (HTTPS sob demanda pelo Caddy) ou e
 
 ## Usuários e acesso
 
+Feito: multi-corretora. Cada dado pertence a uma corretora (filtro no banco + testes de isolamento), configurações por
+corretora, páginas públicas pelo endereço (`slug.dominio` ou domínio próprio) e tela Corretoras para a equipe da Vitta
+(superadmin). Os dados existentes ficaram com a ARGleidson Corretora.
+
 1. **"Esqueci minha senha"** por e-mail (link com validade curta). O envio de e-mail já existe.
-2. **Multi-corretora:** cada dado pertence a uma corretora; configurações (IA, e-mail diário) passam a ser por corretora.
-   Obrigatório antes de vender para uma segunda corretora.
+2. Superadmin "entrar como" uma corretora para dar suporte (hoje não vê dados de ninguém).
 
 ## Produto
 
