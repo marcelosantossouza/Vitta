@@ -1,0 +1,24 @@
+1. Backup antes. Este deploy leva junto o multi-corretora (#6), que mexe no banco. No terminal do servidor:
+cd ~/vitta && docker compose -f docker-compose.prod.yml exec backup backup.sh
+
+2. Deploy. No seu Mac, na pasta do projeto:
+SSH_HOST=ubuntu@IP_DO_SERVIDOR SSH_KEY=~/Documents/vitta/ssh-key-2026-11-26.key ./scripts/deploy.sh
+Usei a chave que encontrei em ~/Documents/vitta/; troque se for outra. No fim deve aparecer "No ar: https://...".
+
+3. Variáveis novas no .env do servidor. O script só cria o .env no primeiro deploy e nunca o altera depois, então as variáveis novas precisam ser colocadas à mão. Pelo SSH, rode nano ~/vitta/.env e acrescente:
+dotenv
+# Multi-corretora (opcional): login da equipe Vitta para cadastrar corretoras
+SUPERADMIN_EMAIL=...
+SUPERADMIN_PASSWORD=...
+
+# Redes sociais: gere com  openssl rand -base64 32  e guarde junto com o backup do .env
+SOCIAL_TOKEN_KEY=...
+# Preencher só quando os apps da Meta e do Google estiverem prontos:
+META_APP_ID=
+META_APP_SECRET=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+Depois, reinicie sem montar as imagens de novo:
+SKIP_BUILD=1 SSH_HOST=ubuntu@IP_DO_SERVIDOR SSH_KEY=~/Documents/vitta/ssh-key-2026-11-26.key ./scripts/deploy.sh
+
+4. Para publicar nas redes de verdade falta criar o app da Meta e o projeto no Google, seguindo o passo a passo em docs/redes-sociais.md. Até lá, a tela de Redes sociais já funciona para gerar e aprovar posts, mas o botão Conectar aparece como "não ativado".
