@@ -12,3 +12,10 @@ Leva alguns minutos, porque as imagens são montadas aqui no Mac e enviadas para
 ssh -i ~/Documents/vitta/ssh-key-2026-11-26.key ubuntu@129.158.246.62 "echo SOCIAL_TOKEN_KEY=$(openssl rand -base64 32) >> ~/vitta/.env"
 SKIP_BUILD=1 SSH_HOST=ubuntu@129.158.246.62 SSH_KEY=~/Documents/vitta/ssh-key-2026-11-26.key ./scripts/deploy.sh
 O backup do banco não inclui o .env. Guarde uma cópia dele em lugar seguro: se essa chave se perder, as redes de todas as corretoras precisam ser reconectadas.
+
+
+
+No servidor, a chave vai no .env de produção. No Mac:
+ssh -i ~/Documents/vitta/ssh-key-2026-11-26.key ubuntu@129.158.246.62
+nano ~/vitta/.env
+
