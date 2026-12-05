@@ -84,4 +84,12 @@ public class LeadCaptureTests
     {
         public override DateTimeOffset GetUtcNow() => now;
     }
+
+    [Fact]
+    public void Settings_LimitBrokerNameLength()
+    {
+        var s = LeadCaptureSettings.CreateDefault();
+        Assert.True(s.Update(true, new string('a', LeadCaptureSettings.BrokerNameMax), null, null).IsSuccess);
+        Assert.Equal("LeadCapture.BrokerNameTooLong", s.Update(true, new string('a', LeadCaptureSettings.BrokerNameMax + 1), null, null).Error.Code);
+    }
 }

@@ -26,6 +26,9 @@ public sealed class LeadCaptureSettings : AggregateRoot, ITenantOwned
 
     public const string DefaultHeadline = "Proteja quem você ama com um seguro de vida";
 
+    /// <summary>Nome aparece no topo do site, na arte dos posts e no rodape: mais que isso nao cabe no celular.</summary>
+    public const int BrokerNameMax = 60;
+
     public static LeadCaptureSettings CreateDefault() => new();
 
     public Result Update(bool enabled, string? brokerName, string? headline, string? whatsApp)
@@ -36,6 +39,12 @@ public sealed class LeadCaptureSettings : AggregateRoot, ITenantOwned
             return Error.Validation("LeadCapture.BrokerNameRequired", "Informe o nome da corretora para ligar a página.");
         }
 
+        if (name.Length > BrokerNameMax)
+        {
+            return Error.Validation("LeadCapture.BrokerNameTooLong",
+                $"O nome da corretora pode ter até {BrokerNameMax} caracteres (ele aparece no topo do site e na arte dos posts).");
+        }
+
         var phone = new string((whatsApp ?? string.Empty).Where(char.IsDigit).ToArray());
         if (phone.Length is > 0 and (< 10 or > 13))
         {
@@ -43,7 +52,7 @@ public sealed class LeadCaptureSettings : AggregateRoot, ITenantOwned
         }
 
         Enabled = enabled;
-        BrokerName = name.Length > 120 ? name[..120] : name;
+        BrokerName = name;
         Headline = string.IsNullOrWhiteSpace(headline) ? DefaultHeadline : headline.Trim() is var h && h.Length > 150 ? h[..150] : headline.Trim();
         WhatsApp = phone.Length == 0 ? null : phone;
         Touch();

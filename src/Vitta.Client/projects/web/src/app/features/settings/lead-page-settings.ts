@@ -31,7 +31,8 @@ import { ToastService } from '../../shared/toast.service';
         </label>
         <div class="form-grid">
           <label class="field">Nome que aparece na página *
-            <input [value]="brokerName()" (input)="brokerName.set($any($event.target).value)" placeholder="Ex.: João Silva Corretor de Seguros" maxlength="120" />
+            <input [value]="brokerName()" (input)="brokerName.set($any($event.target).value)" placeholder="Ex.: João Silva Corretor de Seguros" maxlength="60" />
+            <span class="hint">{{ brokerName().length }}/60 · Aparece no topo do site e na arte dos posts. Prefira um nome curto.</span>
           </label>
           <label class="field">WhatsApp (botão depois do envio)
             <input type="tel" inputmode="numeric" [value]="whatsApp()" (input)="whatsApp.set($any($event.target).value)" placeholder="(21) 99999-9999" />

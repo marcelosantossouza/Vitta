@@ -23,7 +23,7 @@
             <a href="#contato" (click)="scrollTo('contato', $event)">Contato</a>
           </nav>
           @if (whatsAppLink(); as wa) {
-            <a class="btn btn--primary btn--sm wa" [href]="wa" target="_blank" rel="noopener"><vt-icon name="phone" [size]="16" /> WhatsApp</a>
+            <a class="btn btn--primary btn--sm wa" [href]="wa" target="_blank" rel="noopener" aria-label="Falar no WhatsApp"><vt-icon name="phone" [size]="16" /><span class="wa__text">WhatsApp</span></a>
           }
         </div>
       </header>
