@@ -18,47 +18,124 @@
             <span class="brand__name">{{ s.brokerName }}</span>
           </a>
           <nav class="top__nav" aria-label="Seções">
-            @if (s.about) { <a href="#sobre" (click)="scrollTo('sobre', $event)">Sobre</a> }
+            <a href="#como-funciona" (click)="scrollTo('como-funciona', $event)">Como funciona</a>
             @if (s.products.length) { <a href="#produtos" (click)="scrollTo('produtos', $event)">Produtos</a> }
+            @if (s.about) { <a href="#sobre" (click)="scrollTo('sobre', $event)">Sobre</a> }
             <a href="#contato" (click)="scrollTo('contato', $event)">Contato</a>
           </nav>
           @if (whatsAppLink(); as wa) {
-            <a class="btn btn--primary btn--sm wa" [href]="wa" target="_blank" rel="noopener" aria-label="Falar no WhatsApp"><vt-icon name="phone" [size]="16" /><span class="wa__text">WhatsApp</span></a>
+            <a class="btn btn--primary btn--sm wa" [href]="wa" target="_blank" rel="noopener" aria-label="Falar no WhatsApp"><vt-icon name="whatsapp" [size]="17" /><span class="wa__text">WhatsApp</span></a>
           }
         </div>
       </header>
 
       <section id="inicio" class="hero" [class.hero--image]="cover()" [style.background-image]="cover() ? 'url(' + cover() + ')' : null">
         <div class="wrap hero__inner">
-          <h1>{{ s.headline }}</h1>
-          <p>Seguro de vida com atendimento próximo: a gente entende sua família e o seu momento e indica a proteção certa, sem complicação.</p>
-          <div class="hero__actions">
-            <a class="btn btn--primary btn--lg" href="#contato" (click)="scrollTo('contato', $event)">Quero uma proposta</a>
-            @if (whatsAppLink(); as wa) {
-              <a class="btn btn--lg btn--light" [href]="wa" target="_blank" rel="noopener"><vt-icon name="phone" [size]="18" /> Falar no WhatsApp</a>
-            }
+          <div class="hero__text">
+            <span class="eyebrow"><vt-icon name="shield" [size]="15" /> Corretora de seguros de vida</span>
+            <h1>{{ s.headline }}</h1>
+            <p>Seguro de vida com atendimento próximo: a gente entende sua família e o seu momento e indica a proteção certa, sem complicação.</p>
+            <div class="hero__actions">
+              <a class="btn btn--primary btn--lg" href="#contato" (click)="scrollTo('contato', $event)">Quero uma proposta <vt-icon name="arrow-right" [size]="18" /></a>
+              @if (whatsAppLink(); as wa) {
+                <a class="btn btn--lg btn--light" [href]="wa" target="_blank" rel="noopener"><vt-icon name="whatsapp" [size]="18" /> Falar no WhatsApp</a>
+              }
+            </div>
+            <ul class="trust">
+              @if (s.susep) { <li><vt-icon name="award" [size]="16" /> Registrado na SUSEP</li> }
+              <li><vt-icon name="heart" [size]="16" /> Atendimento humano</li>
+              <li><vt-icon name="check" [size]="16" /> Proposta sem compromisso</li>
+            </ul>
           </div>
+
+          <aside class="hero__card" aria-label="Resumo">
+            <div class="hero__card-head">
+              <span class="hero__card-icon"><vt-icon name="shield" [size]="22" /></span>
+              <div><strong>Proteção sob medida</strong><span>para você e sua família</span></div>
+            </div>
+            <ul>
+              @for (p of heroProducts(); track $index) { <li><vt-icon name="check" [size]="16" /> {{ p }}</li> }
+            </ul>
+            @if (s.susep) { <span class="hero__card-foot">SUSEP nº {{ s.susep }}</span> }
+          </aside>
         </div>
       </section>
 
-      @if (s.about) {
-        <section id="sobre" class="section">
-          <div class="wrap">
-            <h2>Sobre</h2>
-            <p class="about">{{ s.about }}</p>
+      <section id="como-funciona" class="section">
+        <div class="wrap">
+          <div class="section__head">
+            <span class="kicker">Como funciona</span>
+            <h2>Simples, do primeiro contato à apólice</h2>
           </div>
-        </section>
-      }
+          <ol class="steps">
+            <li class="step">
+              <span class="step__num">1</span>
+              <h3>Conte sobre você</h3>
+              <p>Em uma conversa rápida, entendemos sua família, sua renda e o que você quer proteger.</p>
+            </li>
+            <li class="step">
+              <span class="step__num">2</span>
+              <h3>Receba a proposta</h3>
+              <p>Comparamos as opções das seguradoras e explicamos cada cobertura, sem letra miúda.</p>
+            </li>
+            <li class="step">
+              <span class="step__num">3</span>
+              <h3>Fique protegido</h3>
+              <p>Cuidamos da contratação e seguimos com você depois, inclusive na hora em que mais precisar.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
 
       @if (s.products.length) {
         <section id="produtos" class="section section--alt">
           <div class="wrap">
-            <h2>Produtos</h2>
+            <div class="section__head">
+              <span class="kicker">Produtos</span>
+              <h2>Como podemos ajudar</h2>
+            </div>
             <div class="products">
               @for (p of s.products; track $index) {
-                <div class="product"><span class="product__icon"><vt-icon [name]="productIcon(p)" [size]="22" /></span><strong>{{ p }}</strong></div>
+                <a class="product" href="#contato" (click)="scrollTo('contato', $event)">
+                  <span class="product__icon"><vt-icon [name]="productIcon(p)" [size]="22" /></span>
+                  <strong>{{ p }}</strong>
+                  <p>{{ productBlurb(p) }}</p>
+                  <span class="product__more">Quero saber mais <vt-icon name="arrow-right" [size]="15" /></span>
+                </a>
               }
             </div>
+          </div>
+        </section>
+      }
+
+      @if (s.about) {
+        <section id="sobre" class="section">
+          <div class="wrap about-grid" [class.about-grid--single]="!hasFacts()">
+            <div>
+              <span class="kicker">Sobre</span>
+              <h2>Quem cuida da sua proteção</h2>
+              <p class="about">{{ s.about }}</p>
+            </div>
+            @if (hasFacts()) {
+              <dl class="facts">
+                @if (s.susep) { <div><dt><vt-icon name="award" [size]="18" /> Registro SUSEP</dt><dd>{{ s.susep }}</dd></div> }
+                @if (s.cnpj) { <div><dt><vt-icon name="building" [size]="18" /> CNPJ</dt><dd>{{ s.cnpj }}</dd></div> }
+                @if (s.address) { <div><dt><vt-icon name="map-pin" [size]="18" /> Endereço</dt><dd>{{ s.address }}</dd></div> }
+                @if (s.hours) { <div><dt><vt-icon name="clock" [size]="18" /> Atendimento</dt><dd>{{ s.hours }}</dd></div> }
+              </dl>
+            }
+          </div>
+        </section>
+      }
+
+      @if (whatsAppLink(); as wa) {
+        <section class="band">
+          <div class="wrap band__inner">
+            <div>
+              <h2>Vamos conversar sobre a proteção da sua família?</h2>
+              <p>Tire suas dúvidas sem compromisso. A resposta vem de uma pessoa, não de um robô.</p>
+            </div>
+            <a class="btn btn--lg btn--white" [href]="wa" target="_blank" rel="noopener"><vt-icon name="whatsapp" [size]="18" /> Chamar no WhatsApp</a>
           </div>
         </section>
       }
@@ -67,25 +144,49 @@
         <div class="wrap contact" [class.contact--single]="!s.leadFormEnabled">
           @if (s.leadFormEnabled) {
             <div class="card contact__form">
+              <span class="kicker">Proposta</span>
               <h2>Peça uma proposta</h2>
               <p class="muted">Deixe seu contato que a gente retorna rapidinho.</p>
               <vt-lead-form [brokerName]="s.brokerName" [consentText]="s.consentText" [whatsApp]="s.whatsApp" origin="site" />
             </div>
           }
           <div class="contact__info">
+            <span class="kicker">Contato</span>
             <h2>Fale com a gente</h2>
-            <ul>
-              @if (whatsAppLink(); as wa) { <li><vt-icon name="phone" [size]="18" /><a [href]="wa" target="_blank" rel="noopener">WhatsApp</a></li> }
-              @if (s.phone) { <li><vt-icon name="phone" [size]="18" /><a [href]="phoneLink()">{{ s.phone }}</a></li> }
-              @if (s.email) { <li><vt-icon name="mail" [size]="18" /><a [href]="'mailto:' + s.email">{{ s.email }}</a></li> }
-              @if (s.address) { <li><vt-icon name="building" [size]="18" /><a [href]="mapsLink()" target="_blank" rel="noopener">{{ s.address }}</a></li> }
-              @if (s.hours) { <li><vt-icon name="calendar" [size]="18" /><span>{{ s.hours }}</span></li> }
+            <ul class="channels">
+              @if (whatsAppLink(); as wa) {
+                <li><a class="channel" [href]="wa" target="_blank" rel="noopener">
+                  <span class="channel__icon channel__icon--wa"><vt-icon name="whatsapp" [size]="20" /></span>
+                  <span><strong>WhatsApp</strong><small>{{ whatsAppLabel() }}</small></span></a></li>
+              }
+              @if (s.phone) {
+                <li><a class="channel" [href]="phoneLink()">
+                  <span class="channel__icon"><vt-icon name="phone" [size]="19" /></span>
+                  <span><strong>Telefone</strong><small>{{ s.phone }}</small></span></a></li>
+              }
+              @if (s.email) {
+                <li><a class="channel" [href]="'mailto:' + s.email">
+                  <span class="channel__icon"><vt-icon name="mail" [size]="19" /></span>
+                  <span><strong>E-mail</strong><small>{{ s.email }}</small></span></a></li>
+              }
+              @if (s.address) {
+                <li><a class="channel" [href]="mapsLink()" target="_blank" rel="noopener">
+                  <span class="channel__icon"><vt-icon name="map-pin" [size]="19" /></span>
+                  <span><strong>Endereço</strong><small>{{ s.address }}</small></span></a></li>
+              }
+              @if (s.hours) {
+                <li><div class="channel">
+                  <span class="channel__icon"><vt-icon name="clock" [size]="19" /></span>
+                  <span><strong>Horário</strong><small>{{ s.hours }}</small></span></div></li>
+              }
             </ul>
-            @if (s.instagram || s.facebook || s.linkedIn) {
+            @if (socials().length) {
+              <p class="social__title">Siga nas redes</p>
               <div class="social">
-                @if (s.instagram) { <a [href]="s.instagram" target="_blank" rel="noopener">Instagram</a> }
-                @if (s.facebook) { <a [href]="s.facebook" target="_blank" rel="noopener">Facebook</a> }
-                @if (s.linkedIn) { <a [href]="s.linkedIn" target="_blank" rel="noopener">LinkedIn</a> }
+                @for (n of socials(); track n.icon) {
+                  <a class="social__link" [href]="n.url" target="_blank" rel="noopener" [attr.aria-label]="n.label" [title]="n.label">
+                    <vt-icon [name]="n.icon" [size]="20" /></a>
+                }
               </div>
             }
           </div>
@@ -94,12 +195,32 @@
 
       <footer class="foot">
         <div class="wrap foot__inner">
-          <span>© {{ year }} {{ s.brokerName }}</span>
-          @if (s.susep) { <span>Corretor de seguros · SUSEP nº {{ s.susep }}</span> }
-          @if (s.cnpj) { <span>CNPJ {{ s.cnpj }}</span> }
+          <div class="foot__brand">
+            @if (logo(); as src) { <img [src]="src" alt="" class="foot__logo" /> } @else { <span class="brand__initial">{{ initial() }}</span> }
+            <div>
+              <strong>{{ s.brokerName }}</strong>
+              @if (s.susep) { <span>Corretor de seguros · SUSEP nº {{ s.susep }}</span> }
+              @if (s.cnpj) { <span>CNPJ {{ s.cnpj }}</span> }
+            </div>
+          </div>
+          @if (socials().length) {
+            <div class="social social--foot">
+              @for (n of socials(); track n.icon) {
+                <a class="social__link" [href]="n.url" target="_blank" rel="noopener" [attr.aria-label]="n.label" [title]="n.label">
+                  <vt-icon [name]="n.icon" [size]="18" /></a>
+              }
+            </div>
+          }
+        </div>
+        <div class="wrap foot__legal">
+          <span>© {{ year }} {{ s.brokerName }}. Consulte o registro do corretor em susep.gov.br.</span>
           <a routerLink="/entrar">Área do corretor</a>
         </div>
       </footer>
+
+      @if (whatsAppLink(); as wa) {
+        <a class="fab" [href]="wa" target="_blank" rel="noopener" aria-label="Falar no WhatsApp"><vt-icon name="whatsapp" [size]="26" /></a>
+      }
     }
   }
 }
