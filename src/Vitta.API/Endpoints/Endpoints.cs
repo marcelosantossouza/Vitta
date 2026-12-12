@@ -248,6 +248,10 @@ internal static class PortfolioAnalysisEndpoints
     /// <summary>Analise da carteira com IA: so administradores (traz comissao da corretora toda).</summary>
     public static void MapPortfolioAnalysisEndpoints(this IEndpointRouteBuilder app)
     {
+        // Dashboard da carteira: qualquer usuario da corretora.
+        app.MapGet("/portfolio/metrics", async (Guid? insurerId, int? months, ISender s, CancellationToken ct) =>
+            Results.Ok(await s.Send(new GetPortfolioMetricsQuery(insurerId, months ?? 6), ct))).WithTags("Carteira");
+
         var g = app.MapGroup("/portfolio/analyses").WithTags("Carteira").RequireAuthorization(AuthPolicies.Admin);
         g.MapGet("/", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetPortfolioAnalysesQuery(), ct)));
         g.MapGet("/{id:guid}", async (Guid id, ISender s, CancellationToken ct) => (await s.Send(new GetPortfolioAnalysisQuery(id), ct)).ToOk());

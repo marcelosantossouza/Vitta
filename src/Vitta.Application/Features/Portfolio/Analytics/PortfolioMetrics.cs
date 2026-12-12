@@ -304,3 +304,12 @@ public static class PortfolioMetricsCalculator
         return date < today ? In(today.Year + 1) : date;
     }
 }
+
+/// <summary>Numeros do Dashboard da carteira. Seguradora nula = todas; periodo 6 ou 12 meses.</summary>
+public sealed record GetPortfolioMetricsQuery(Guid? InsurerId, int Months) : Mediator.IQuery<PortfolioMetricsDto>;
+
+public sealed class GetPortfolioMetricsHandler(IPortfolioAnalyticsSource source, TimeProvider time) : Mediator.IQueryHandler<GetPortfolioMetricsQuery, PortfolioMetricsDto>
+{
+    public async ValueTask<PortfolioMetricsDto> Handle(GetPortfolioMetricsQuery q, CancellationToken ct) =>
+        PortfolioMetricsCalculator.Compute(await source.LoadAsync(ct), q.InsurerId, q.Months is 12 ? 12 : 6, Common.AppClock.Today(time));
+}

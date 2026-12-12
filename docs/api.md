@@ -109,6 +109,16 @@ apólice nova); cancelamento, inadimplência, troca de corretor e falecimento s�
 Marcada antes de importar (no cliente), a ocorrência é ligada à saída pelo CPF + seguradora + apólice, até 2 meses
 antes ou 1 depois. `PortfolioImportDto` ganha `leftExplained` e `leftDeferred`; `PortfolioChangeDto.occurrence` traz o resumo.
 
+### Dashboard da carteira
+
+| Método | Rota | Corpo | Resposta |
+|---|---|---|---|
+| GET | `/portfolio/metrics?insurerId=&months=6\|12` | — | `PortfolioMetricsDto` (sem `insurerId` = todas; padrão 6 meses) |
+
+Mesmos números da análise com IA: série mensal (prêmio, comissão, ticket médio, entradas, saídas em perda/adiamento/sem
+explicação), saídas do mês por categoria, receita esperada do próximo mês, divisão por seguradora e produto, top 5
+maiores/menores/mais antigos/mais novos e aniversários de apólice nos próximos 30 dias. Qualquer usuário da corretora.
+
 ### Análise da carteira com IA (só Administrador)
 
 | Método | Rota | Corpo | Resposta |

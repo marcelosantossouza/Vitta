@@ -125,6 +125,10 @@ public sealed class ApiOccurrenceTests(ApiTenancyTests.Api api) : IClassFixture<
         var current = a.GetProperty("metrics").GetProperty("current");
         Assert.Equal((1, 1, 100m), (current.GetProperty("policies").GetInt32(), current.GetProperty("leftUnexplained").GetInt32(), current.GetProperty("premium").GetDecimal()));
 
+        var metrics = await http.GetFromJsonAsync<JsonElement>($"/api/portfolio/metrics?insurerId={Mag}&months=12");
+        Assert.Equal((2, 1), (metrics.GetProperty("series").GetArrayLength(), metrics.GetProperty("current").GetProperty("left").GetInt32()));
+        Assert.False((await http.GetFromJsonAsync<JsonElement>($"/api/portfolio/metrics?insurerId={Guid.NewGuid()}")).GetProperty("hasData").GetBoolean());
+
         var list = await http.GetFromJsonAsync<JsonElement>("/api/portfolio/analyses");
         Assert.Equal(a.GetProperty("id").GetGuid(), Assert.Single(list.EnumerateArray()).GetProperty("id").GetGuid());
         var settings = await http.GetFromJsonAsync<JsonElement>("/api/settings/notifications");
