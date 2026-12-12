@@ -938,6 +938,9 @@ namespace Vitta.Persistence.Migrations.Sqlite
                     b.Property<bool>("DailyEmailEnabled")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateOnly?>("LastCheckedOn")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateOnly?>("LastSentOn")
                         .HasColumnType("TEXT");
 
@@ -1439,6 +1442,10 @@ namespace Vitta.Persistence.Migrations.Sqlite
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(20)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Role")

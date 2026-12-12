@@ -405,8 +405,8 @@ internal static class ReferralEndpoints
 
 internal static class UserEndpoints
 {
-    public sealed record CreateUserInput(string Name, string Email, UserRole Role, string TemporaryPassword);
-    public sealed record UpdateUserInput(string Name, UserRole Role);
+    public sealed record CreateUserInput(string Name, string Email, UserRole Role, string TemporaryPassword, string? Phone = null);
+    public sealed record UpdateUserInput(string Name, UserRole Role, string? Phone = null);
     public sealed record PasswordInput(string TemporaryPassword);
 
     public static void MapUserEndpoints(this IEndpointRouteBuilder app)
@@ -414,9 +414,9 @@ internal static class UserEndpoints
         var g = app.MapGroup("/users").WithTags("Usuarios").RequireAuthorization(AuthPolicies.Admin);
         g.MapGet("/", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetUsersQuery(), ct)));
         g.MapPost("/", async (CreateUserInput i, ISender s, CancellationToken ct) =>
-            (await s.Send(new CreateUserCommand(i.Name, i.Email, i.Role, i.TemporaryPassword), ct)).ToCreated("/api/users"));
+            (await s.Send(new CreateUserCommand(i.Name, i.Email, i.Role, i.TemporaryPassword, i.Phone), ct)).ToCreated("/api/users"));
         g.MapPut("/{id:guid}", async (Guid id, UpdateUserInput i, ISender s, CancellationToken ct) =>
-            (await s.Send(new UpdateUserCommand(id, i.Name, i.Role), ct)).ToNoContent());
+            (await s.Send(new UpdateUserCommand(id, i.Name, i.Role, i.Phone), ct)).ToNoContent());
         g.MapPost("/{id:guid}/activate", async (Guid id, ISender s, CancellationToken ct) =>
             (await s.Send(new SetUserActiveCommand(id, true), ct)).ToNoContent());
         g.MapPost("/{id:guid}/deactivate", async (Guid id, ISender s, CancellationToken ct) =>

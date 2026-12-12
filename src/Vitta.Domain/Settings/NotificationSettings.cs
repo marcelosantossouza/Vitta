@@ -29,6 +29,9 @@ public sealed class NotificationSettings : AggregateRoot, ITenantOwned
     /// <summary>Ultimo dia (Brasilia) em que o envio agendado aconteceu; evita mandar duas vezes no mesmo dia.</summary>
     public DateOnly? LastSentOn { get; private set; }
 
+    /// <summary>Ultimo dia em que o agendador olhou (com ou sem envio): sem novidade, o resumo nao sai.</summary>
+    public DateOnly? LastCheckedOn { get; private set; }
+
     public IReadOnlyList<string> Recipients =>
         RecipientList.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
@@ -77,7 +80,7 @@ public sealed class NotificationSettings : AggregateRoot, ITenantOwned
     public bool IsDue(DateTime localNow) =>
         DailyEmailEnabled
         && Recipients.Count > 0
-        && LastSentOn != DateOnly.FromDateTime(localNow)
+        && (LastCheckedOn ?? LastSentOn) != DateOnly.FromDateTime(localNow)
         && TimeOnly.FromDateTime(localNow) >= SendAt;
 
     /// <summary>
@@ -94,9 +97,17 @@ public sealed class NotificationSettings : AggregateRoot, ITenantOwned
         Touch();
     }
 
+    /// <summary>Verificado hoje sem novidade: nao envia e so olha de novo amanha.</summary>
+    public void MarkChecked(DateOnly day)
+    {
+        LastCheckedOn = day;
+        Touch();
+    }
+
     public void MarkSent(DateOnly day)
     {
         LastSentOn = day;
+        LastCheckedOn = day;
         Touch();
     }
 

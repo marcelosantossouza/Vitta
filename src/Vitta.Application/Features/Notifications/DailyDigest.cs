@@ -21,6 +21,14 @@ public static class DailyDigest
     // Escapa so o perigoso (<, >, &, aspas); acentos ficam legiveis no HTML.
     private static readonly HtmlEncoder Html = HtmlEncoder.Create(UnicodeRanges.All);
 
+    /// <summary>
+    /// O resumo automatico so sai com novidade: contato de prospeccao marcado para hoje ou mudanca na carteira
+    /// (importacao, ocorrencia, apolice) desde o ultimo envio. Sem isso, nao incomoda ninguem.
+    /// </summary>
+    public static bool HasNews(DashboardDto d, DateOnly today, DateOnly? lastChangeDay, DateOnly? lastSentOn) =>
+        d.FollowUpsDue.Any(p => p.NextFollowUpOn == today)
+        || (lastChangeDay is { } changed && (lastSentOn is null || changed >= lastSentOn));
+
     public static EmailMessage Build(IReadOnlyList<string> to, DashboardDto d, BookSummaryDto book, DateOnly today, string? appUrl)
     {
         var followUps = d.FollowUpsDue.Take(MaxFollowUps).ToList();

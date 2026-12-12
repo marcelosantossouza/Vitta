@@ -944,6 +944,9 @@ namespace Vitta.Persistence.Migrations.Postgres
                     b.Property<bool>("DailyEmailEnabled")
                         .HasColumnType("boolean");
 
+                    b.Property<DateOnly?>("LastCheckedOn")
+                        .HasColumnType("date");
+
                     b.Property<DateOnly?>("LastSentOn")
                         .HasColumnType("date");
 
@@ -1446,6 +1449,10 @@ namespace Vitta.Persistence.Migrations.Postgres
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<string>("Role")
                         .IsRequired()

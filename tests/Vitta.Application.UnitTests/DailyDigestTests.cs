@@ -77,9 +77,45 @@ public class DailyDigestTests
         Assert.Equal(NotificationSettingsErrors.EmailNotConfigured, result.Error);
     }
 
-    private static SendDailyDigestHandler Handler(INotificationSettingsRepository repo, IEmailSender email, DateTimeOffset utcNow) =>
-        new(repo, new FakeDashboardQueries(Dashboard()), new FakePolicyQueries(Book), email, new FakeUnitOfWork(), new FixedTime(utcNow),
-            NullLogger<SendDailyDigestHandler>.Instance);
+    [Fact]
+    public async Task Scheduled_WithoutNews_SkipsTheDay_ButManualStillSends()
+    {
+        var settings = NotificationSettings.CreateDefault();
+        settings.Update(true, ["a@x.com"], new TimeOnly(7, 0));
+        settings.MarkSent(Today.AddDays(-1));
+        var email = new FakeEmailSender();
+        // Sem contato para hoje e carteira parada desde antes do ultimo envio.
+        var quiet = Dashboard() with { FollowUpsDue = [] };
+        var handler = Handler(new FakeNotificationSettingsRepository(settings), email, new DateTimeOffset(2026, 11, 25, 10, 30, 0, TimeSpan.Zero),
+            quiet, new DateTimeOffset(2026, 11, 20, 12, 0, 0, TimeSpan.Zero));
+
+        Assert.Equal(0, (await handler.Handle(new SendDailyDigestCommand(Scheduled: true), default)).Value);
+        Assert.Equal((Today.AddDays(-1), Today), (settings.LastSentOn!.Value, settings.LastCheckedOn!.Value));
+        Assert.False(settings.IsDue(new DateTime(2026, 11, 25, 9, 0, 0)));
+        Assert.Empty(email.Sent);
+        Assert.Equal(1, (await handler.Handle(new SendDailyDigestCommand(Scheduled: false), default)).Value);
+    }
+
+    [Fact]
+    public void HasNews_FollowUpToday_OrPortfolioChangeSinceLastSend()
+    {
+        var quiet = Dashboard() with { FollowUpsDue = [] };
+        Assert.True(DailyDigest.HasNews(Dashboard(), Today, null, Today.AddDays(-1)));                  // contato marcado para hoje
+        Assert.False(DailyDigest.HasNews(quiet, Today, Today.AddDays(-3), Today.AddDays(-1)));          // nada novo
+        Assert.True(DailyDigest.HasNews(quiet, Today, Today.AddDays(-1), Today.AddDays(-1)));           // mudou depois do envio
+        Assert.True(DailyDigest.HasNews(quiet, Today, Today.AddDays(-30), null));                       // nunca enviou
+        Assert.False(DailyDigest.HasNews(quiet, Today, null, null));                                     // sem carteira
+    }
+
+    private static SendDailyDigestHandler Handler(
+        INotificationSettingsRepository repo, IEmailSender email, DateTimeOffset utcNow, DashboardDto? dashboard = null, DateTimeOffset? lastChange = null) =>
+        new(repo, new FakeDashboardQueries(dashboard ?? Dashboard()), new FakePolicyQueries(Book), new FakeChangeClock(lastChange ?? utcNow), email,
+            new FakeUnitOfWork(), new FixedTime(utcNow), NullLogger<SendDailyDigestHandler>.Instance);
+
+    private sealed class FakeChangeClock(DateTimeOffset? last) : Vitta.Application.Features.Portfolio.Analytics.IPortfolioChangeClock
+    {
+        public Task<DateTimeOffset?> LastChangeAsync(CancellationToken ct = default) => Task.FromResult(last);
+    }
 
     private sealed class FixedTime(DateTimeOffset now) : TimeProvider
     {

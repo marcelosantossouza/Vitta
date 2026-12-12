@@ -12,6 +12,7 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         b.HasKey(x => x.Id);
         b.Property(x => x.Name).HasMaxLength(150).IsRequired();
         b.Property(x => x.Email).HasMaxLength(200).IsRequired();
+        b.Property(x => x.Phone).HasMaxLength(20);
         b.HasIndex(x => x.Email).IsUnique(); // login so com e-mail e senha: e-mail unico em toda a Vitta
         b.HasIndex(x => x.TenantId);
         b.HasOne<Vitta.Domain.Tenants.Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);

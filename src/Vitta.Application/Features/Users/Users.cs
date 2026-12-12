@@ -10,7 +10,8 @@ namespace Vitta.Application.Features.Users;
 // Gestao de usuarios: so administradores (a API exige o perfil nas rotas /users).
 
 public sealed record UserListItemDto(
-    Guid Id, string Name, string Email, UserRole Role, bool IsActive, bool MustChangePassword, DateTimeOffset? LastLoginAt, bool IsMe);
+    Guid Id, string Name, string Email, UserRole Role, bool IsActive, bool MustChangePassword, DateTimeOffset? LastLoginAt, bool IsMe,
+    string? Phone = null);
 
 // ---------- Listar ----------
 
@@ -20,14 +21,15 @@ public sealed class GetUsersHandler(IUserRepository users, ICurrentUser current)
 {
     public async ValueTask<IReadOnlyList<UserListItemDto>> Handle(GetUsersQuery q, CancellationToken ct) =>
         (await users.ListAsync(ct))
-            .Select(u => new UserListItemDto(u.Id, u.Name, u.Email, u.Role, u.IsActive, u.MustChangePassword, u.LastLoginAt, u.Id == current.UserId))
+            .Select(u => new UserListItemDto(u.Id, u.Name, u.Email, u.Role, u.IsActive, u.MustChangePassword, u.LastLoginAt, u.Id == current.UserId, u.Phone))
             .ToList();
 }
 
 // ---------- Criar ----------
 
 /// <param name="TemporaryPassword">Senha provisoria definida pelo administrador; a pessoa troca no primeiro acesso.</param>
-public sealed record CreateUserCommand(string Name, string Email, UserRole Role, string TemporaryPassword) : ICommand<Result<Guid>>;
+/// <param name="Phone">Celular (WhatsApp), opcional.</param>
+public sealed record CreateUserCommand(string Name, string Email, UserRole Role, string TemporaryPassword, string? Phone = null) : ICommand<Result<Guid>>;
 
 internal sealed class CreateUserValidator : AbstractValidator<CreateUserCommand>
 {
@@ -56,6 +58,12 @@ public sealed class CreateUserHandler(IUserRepository users, IPasswordHasher has
         }
 
         var user = created.Value;
+        var phone = user.SetPhone(c.Phone);
+        if (phone.IsFailure)
+        {
+            return phone.Error;
+        }
+
         if (await users.GetByEmailAsync(user.Email, ct) is not null)
         {
             return UserErrors.EmailAlreadyExists;
@@ -70,7 +78,8 @@ public sealed class CreateUserHandler(IUserRepository users, IPasswordHasher has
 
 // ---------- Editar nome / perfil ----------
 
-public sealed record UpdateUserCommand(Guid Id, string Name, UserRole Role) : ICommand<Result>;
+/// <param name="Phone">Celular (WhatsApp); vazio apaga.</param>
+public sealed record UpdateUserCommand(Guid Id, string Name, UserRole Role, string? Phone = null) : ICommand<Result>;
 
 public sealed class UpdateUserHandler(IUserRepository users, ICurrentUser current, IUnitOfWork uow) : ICommandHandler<UpdateUserCommand, Result>
 {
@@ -96,6 +105,12 @@ public sealed class UpdateUserHandler(IUserRepository users, ICurrentUser curren
         if (result.IsFailure)
         {
             return result;
+        }
+
+        var phone = user.SetPhone(c.Phone);
+        if (phone.IsFailure)
+        {
+            return phone;
         }
 
         await uow.SaveChangesAsync(ct);

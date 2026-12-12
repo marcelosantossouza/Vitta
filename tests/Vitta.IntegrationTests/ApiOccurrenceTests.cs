@@ -150,8 +150,12 @@ public sealed class ApiOccurrenceTests(ApiTenancyTests.Api api) : IClassFixture<
 
         // Assistente nao ve a analise (traz a comissao da corretora toda).
         var email = $"assist-{Guid.NewGuid():N}@x.test";
-        var created = await http.PostAsJsonAsync("/api/users", new { name = "Assistente", email, role = "Assistant", temporaryPassword = Password });
+        var created = await http.PostAsJsonAsync("/api/users", new { name = "Assistente", email, role = "Assistant", temporaryPassword = Password, phone = "(11) 98765-4321" });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var users = await http.GetFromJsonAsync<JsonElement>("/api/users");
+        Assert.Contains(users.EnumerateArray(), u => u.GetProperty("email").GetString() == email && u.GetProperty("phone").GetString() == "11987654321");
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await http.PostAsJsonAsync("/api/users", new { name = "X", email = $"x-{Guid.NewGuid():N}@x.test", role = "Assistant", temporaryPassword = Password, phone = "123" })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await Client(await LoginAsync(email)).GetAsync("/api/portfolio/analyses")).StatusCode);
     }
 }

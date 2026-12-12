@@ -49,6 +49,9 @@ public sealed class User : AggregateRoot
     /// <summary>Sempre em minusculas.</summary>
     public string Email { get; private set; } = null!;
 
+    /// <summary>Celular com DDD, so digitos (WhatsApp); opcional.</summary>
+    public string? Phone { get; private set; }
+
     public string PasswordHash { get; private set; } = null!;
     public UserRole Role { get; private set; }
     public bool IsActive { get; private set; }
@@ -120,6 +123,20 @@ public sealed class User : AggregateRoot
 
         Name = name.Trim();
         Role = role;
+        Touch();
+        return Result.Success();
+    }
+
+    /// <summary>Celular para o WhatsApp: guarda so os digitos (10 a 13, com ou sem 55). Vazio apaga.</summary>
+    public Result SetPhone(string? phone)
+    {
+        var digits = new string((phone ?? string.Empty).Where(char.IsDigit).ToArray());
+        if (digits.Length > 0 && digits.Length is < 10 or > 13)
+        {
+            return Error.Validation("User.InvalidPhone", "Celular inválido. Use DDD + número (ex.: 11 98765-4321).");
+        }
+
+        Phone = digits.Length == 0 ? null : digits;
         Touch();
         return Result.Success();
     }

@@ -83,6 +83,7 @@ public sealed class SendDailyDigestHandler(
     INotificationSettingsRepository settings,
     IDashboardQueries dashboard,
     IPolicyQueries policies,
+    Portfolio.Analytics.IPortfolioChangeClock changes,
     IEmailSender email,
     IUnitOfWork uow,
     TimeProvider time,
@@ -109,7 +110,19 @@ public sealed class SendDailyDigestHandler(
         }
 
         var today = DateOnly.FromDateTime(now);
-        var message = DailyDigest.Build(s.Recipients, await dashboard.GetAsync(today, ct), await policies.SummaryAsync(ct), today, email.AppUrl);
+        var data = await dashboard.GetAsync(today, ct);
+        if (c.Scheduled)
+        {
+            var lastChange = await changes.LastChangeAsync(ct) is { } at ? DateOnly.FromDateTime(AppClock.ToBrazil(at)) : (DateOnly?)null;
+            if (!DailyDigest.HasNews(data, today, lastChange, s.LastSentOn))
+            {
+                s.MarkChecked(today);
+                await uow.SaveChangesAsync(ct);
+                return 0;
+            }
+        }
+
+        var message = DailyDigest.Build(s.Recipients, data, await policies.SummaryAsync(ct), today, email.AppUrl);
         try
         {
             await email.SendAsync(message, ct);
