@@ -48,9 +48,32 @@ describe('SocialApi', () => {
     const art = controller.expectOne('/api/social/posts/p1/art/Feed');
     expect(art.request.responseType).toBe('blob');
     const preview = controller.expectOne('/api/social/art/preview');
-    expect(preview.request.body).toEqual({ headline: 'Título', subtitle: null, topicLabel: 'Vida', variant: 'Google' });
+    expect(preview.request.body).toEqual({ headline: 'Título', subtitle: null, topicLabel: 'Vida', variant: 'Google', postId: null });
     art.flush(new Blob());
     preview.flush(new Blob());
+  });
+
+  it('busca, troca e tira a foto do post', () => {
+    api.searchPhotos('p1', null).subscribe();
+    const suggested = controller.expectOne(r => r.url === '/api/social/photos');
+    expect(suggested.request.params.get('postId')).toBe('p1');
+    expect(suggested.request.params.has('q')).toBe(false);
+    suggested.flush({ enabled: true, query: 'family park', page: 1, photos: [] });
+
+    api.searchPhotos(null, 'família', 2).subscribe();
+    const typed = controller.expectOne(r => r.url === '/api/social/photos');
+    expect(typed.request.params.get('q')).toBe('família');
+    expect(typed.request.params.get('page')).toBe('2');
+    typed.flush({ enabled: true, query: 'família', page: 2, photos: [] });
+
+    api.setPhoto('p1', 'pexels:5').subscribe();
+    const set = controller.expectOne('/api/social/posts/p1/photo');
+    expect(set.request.method).toBe('PUT');
+    expect(set.request.body).toEqual({ photoRef: 'pexels:5' });
+    set.flush(null);
+
+    api.removePhoto('p1').subscribe();
+    expect(controller.expectOne('/api/social/posts/p1/photo').request.method).toBe('DELETE');
   });
 
   it('ações do post usam POST no id', () => {

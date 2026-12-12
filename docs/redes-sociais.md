@@ -86,7 +86,25 @@ Por isso o domínio precisa ter HTTPS válido (o Caddy já cuida disso). No `doc
    - *URIs de redirecionamento autorizados*: `https://{VITTA_DOMAIN}/api/social/oauth/google/callback`
 6. Copie o **ID do cliente** e a **Chave secreta** para o `.env`: `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`.
 
-### 1.5 Variáveis do `.env`
+### 1.5 Banco de fotos (Pexels)
+
+A arte pode ter uma foto real ao fundo, combinando com o assunto (ex.: família no parque para
+seguro de vida). As fotos vêm do [Pexels](https://www.pexels.com/api/), que é grátis e libera uso
+comercial.
+
+1. Crie uma conta em pexels.com e peça a chave em <https://www.pexels.com/api/> (sai na hora).
+2. Coloque a chave em `PEXELS_API_KEY` no `.env`.
+
+O limite grátis é de 200 buscas por hora e 20.000 por mês. Gerar 14 posts gasta umas 28 chamadas.
+A foto escolhida é baixada e guardada no banco da Vitta, então a arte não depende do link do Pexels.
+Sem a chave, os posts usam a arte só com a cor da marca.
+
+> Não usamos o Unsplash porque as regras dele exigem mostrar a foto pelo link deles (*hotlink*), e a
+> Vitta precisa guardar a imagem para o Instagram baixar.
+
+Em desenvolvimento: `Social__Photos__PexelsApiKey=<chave> npm run api`.
+
+### 1.6 Variáveis do `.env`
 
 ```dotenv
 # Redes sociais (docs/redes-sociais.md)
@@ -96,6 +114,7 @@ META_APP_SECRET=
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 SOCIAL_DRY_RUN=false         # true = simula (não publica de verdade)
+PEXELS_API_KEY=              # fotos dos posts (opcional)
 ```
 
 Depois: `docker compose -f docker-compose.prod.yml up -d api`.
@@ -104,7 +123,7 @@ Tudo é opcional: sem as chaves de uma rede, o botão **Conectar** dela aparece 
 "Ainda não ativado no servidor da Vitta". O resto do sistema funciona normalmente, e as
 corretoras já podem gerar e revisar posts.
 
-### 1.6 Modo simulado (`Social__DryRun=true`)
+### 1.7 Modo simulado (`Social__DryRun=true`)
 
 Para testar ou gravar o vídeo da revisão sem as redes de verdade: o **Conectar** volta direto
 "conectado" com uma página/perfil fictícios, e a publicação marca os posts como publicados sem sair
@@ -135,6 +154,9 @@ Tudo está em **Configurações → Redes sociais**, com checklist e um guia pas
    gerais, quantos posts por semana, os dias, o horário (Brasília), o tom e as hashtags fixas.
 5. Abra **Redes sociais** no menu: **Gerar posts**, revise, edite e **aprove**. Quem aprova: corretor ou
    administrador. Assistentes podem editar.
+6. **Foto**: cada post gerado já vem com uma foto sugerida pela IA. No editor, **Trocar foto** mostra
+   6 opções e uma busca livre; **Sem foto** volta para a arte só com a cor. Trocar a foto de um post
+   aprovado tira a aprovação. Para desligar as fotos, desmarque **Usar fotos nos posts** nas preferências.
 
 A Vitta **não vê nem guarda a senha** da rede, só a autorização (cifrada). Para cancelar, use
 **Desconectar** na Vitta e, se quiser, remova o app "Vitta" nas configurações da rede.

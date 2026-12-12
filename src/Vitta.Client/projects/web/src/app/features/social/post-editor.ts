@@ -3,7 +3,8 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, injec
 import { catchError, debounceTime, map, Observable, of, Subject, switchMap } from 'rxjs';
 import {
   AuthService, isEditablePost, PostArtVariant, problemMessage, SOCIAL_CHANNEL_LABELS, SOCIAL_CHANNELS, SOCIAL_LIMITS,
-  SOCIAL_STATUS_LABELS, SOCIAL_TOPIC_LABELS, SocialApi, SocialChannel, SocialPostDto, SocialPostInput, SocialTopicKind,
+  SOCIAL_STATUS_LABELS, SOCIAL_TOPIC_LABELS, SocialApi, SocialChannel, SocialPhotoSearchDto, SocialPostDto, SocialPostInput,
+  SocialTopicKind, StockPhotoDto,
 } from '@vitta/core';
 import { Icon } from '../../shared/icon';
 import { Sheet } from '../../shared/sheet';
@@ -68,6 +69,12 @@ export class PostEditor implements OnInit {
   protected readonly showRewrite = signal(false);
   protected readonly preview = signal<'instagram' | 'google' | null>(null);
 
+  /** Escolha de foto: aberta, busca digitada ('' = sugestão da IA) e opções. */
+  protected readonly showPhotos = signal(false);
+  protected readonly photoSearch = signal('');
+  protected readonly photoResults = signal<SocialPhotoSearchDto | null>(null);
+  protected readonly photoError = signal<string | null>(null);
+
   protected readonly isNew = computed(() => this.current() === null);
   protected readonly status = computed(() => this.current()?.status ?? 'Draft');
   protected readonly editable = computed(() => this.isNew() || isEditablePost(this.status()));
@@ -82,7 +89,8 @@ export class PostEditor implements OnInit {
     this.artRequests.pipe(
       debounceTime(400),
       switchMap(() => (this.dirty() || this.isNew()
-        ? this.api.previewArt(this.headline() || 'Título do post', this.subtitle() || null, this.topicLabel() || null, this.variant())
+        ? this.api.previewArt(this.headline() || 'Título do post', this.subtitle() || null, this.topicLabel() || null, this.variant(),
+          this.current()?.id ?? null)
         : this.api.art(this.current()!.id, this.variant())
       ).pipe(catchError(() => of(null)))), // uma falha não pode encerrar a prévia
     ).subscribe(blob => (blob ? this.setArt(blob) : this.artUrl.set(null)));
@@ -223,6 +231,67 @@ export class PostEditor implements OnInit {
       this.instruction.set('');
       this.toast.success('Texto refeito pela IA. Revise antes de aprovar.');
       this.reload(this.current()!.id);
+    });
+  }
+
+  protected togglePhotos(): void {
+    this.showPhotos.update(open => !open);
+    if (this.showPhotos() && !this.photoResults()) {
+      this.searchPhotos();
+    }
+  }
+
+  /** Sem texto digitado, mostra as fotos da busca sugerida pela IA. */
+  protected searchPhotos(page = 1): void {
+    const id = this.current()?.id ?? null;
+    this.photoError.set(null);
+    if (page === 1) {
+      this.photoResults.set(null);
+    }
+    this.api.searchPhotos(id, this.photoSearch().trim() || null, page).subscribe({
+      next: r => this.photoResults.set(r),
+      error: err => {
+        this.photoError.set(problemMessage(err));
+        this.photoResults.set({ enabled: true, query: '', page, photos: [] });
+      },
+    });
+  }
+
+  protected choosePhoto(photo: StockPhotoDto): void {
+    if (!this.confirmArtChange()) {
+      return;
+    }
+
+    const id = this.current()!.id;
+    this.run('photo', () => this.api.setPhoto(id, photo.ref), () => {
+      this.showPhotos.set(false);
+      this.refreshPhoto(id);
+    });
+  }
+
+  protected removePhoto(): void {
+    if (!this.confirmArtChange()) {
+      return;
+    }
+
+    const id = this.current()!.id;
+    this.run('photo', () => this.api.removePhoto(id), () => this.refreshPhoto(id));
+  }
+
+  private confirmArtChange(): boolean {
+    return this.status() !== 'Approved'
+      || confirm('Trocar a foto tira a aprovação: o post volta para rascunho e precisa ser aprovado de novo. Continuar?');
+  }
+
+  /** A foto é salva na hora; os textos que estão sendo editados continuam na tela. */
+  private refreshPhoto(id: string): void {
+    this.api.getPost(id).subscribe({
+      next: p => {
+        this.current.set(p);
+        this.changed.emit();
+        this.artRequests.next();
+      },
+      error: err => this.toast.error(err),
     });
   }
 

@@ -11,6 +11,21 @@
   &.art__frame--google { aspect-ratio: 4 / 3; }
 }
 
+.photo {
+  display: flex; flex-direction: column; gap: 0.45rem; padding: 0.65rem; border-radius: 10px; border: 1px solid var(--vt-border);
+  a { color: var(--vt-primary); }
+}
+.photo__head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; }
+.photo__actions { display: flex; gap: 0.4rem; flex-wrap: wrap; .btn { display: inline-flex; gap: 0.3rem; align-items: center; } }
+.photo__search { display: flex; gap: 0.4rem; input { flex: 1; min-width: 0; } }
+.photo__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; }
+.photo__option {
+  aspect-ratio: 1; border: 2px solid transparent; border-radius: 8px; overflow: hidden; padding: 0; cursor: pointer; background: var(--vt-surface-2);
+  img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  &:hover:not(:disabled), &:focus-visible { border-color: var(--vt-primary); }
+  &:disabled { cursor: wait; opacity: 0.6; }
+}
+
 .targets { display: flex; flex-direction: column; gap: 0.4rem; }
 .target {
   display: flex; flex-direction: column; gap: 0.1rem; padding: 0.5rem 0.65rem; border-radius: 8px; border: 1px solid var(--vt-border);

@@ -11,6 +11,63 @@
       <span class="hint">A arte usa o logo, a cor e o SUSEP do Site da corretora.</span>
 
       @if (current(); as p) {
+        <div class="photo">
+          <div class="photo__head">
+            <strong>Foto</strong>
+            @if (p.hasPhoto) {
+              <span class="small">de
+                @if (p.photoPageUrl) { <a [href]="p.photoPageUrl" target="_blank" rel="noopener">{{ p.photoCredit }}</a> } @else { {{ p.photoCredit }} }
+                no Pexels</span>
+            } @else {
+              <span class="small">Sem foto: arte com a cor da marca.</span>
+            }
+          </div>
+          @if (editable()) {
+            <div class="photo__actions">
+              <button class="btn btn--sm" type="button" [disabled]="busy() !== null" (click)="togglePhotos()">
+                <vt-icon name="image" [size]="14" /> {{ showPhotos() ? 'Fechar' : p.hasPhoto ? 'Trocar foto' : 'Escolher foto' }}</button>
+              @if (p.hasPhoto) {
+                <button class="btn btn--sm btn--ghost" type="button" [disabled]="busy() !== null" (click)="removePhoto()">Sem foto</button>
+              }
+            </div>
+          }
+
+          @if (showPhotos()) {
+            <form class="photo__search" (submit)="$event.preventDefault(); searchPhotos()">
+              <input [value]="photoSearch()" (input)="photoSearch.set($any($event.target).value)" maxlength="100"
+                placeholder="Buscar outra foto (ex.: família na praia)" aria-label="Buscar foto" />
+              <button class="btn btn--sm" type="submit">Buscar</button>
+            </form>
+            @if (photoResults(); as r) {
+              @if (!r.enabled) {
+                <span class="hint">Fotos indisponíveis: falta configurar o banco de imagens no servidor.</span>
+              } @else {
+                @if (r.query && !photoSearch().trim()) { <span class="hint">Sugestões para "{{ r.query }}"</span> }
+                @if (r.photos.length === 0 && !photoError()) { <span class="hint">Nenhuma foto encontrada. Tente outras palavras.</span> }
+                <div class="photo__grid">
+                  @for (ph of r.photos; track ph.ref) {
+                    <button type="button" class="photo__option" [disabled]="busy() !== null" (click)="choosePhoto(ph)"
+                      [title]="ph.alt ?? 'Foto de ' + ph.photographer">
+                      <img [src]="ph.thumbUrl" [alt]="ph.alt ?? 'Foto de ' + ph.photographer" loading="lazy" referrerpolicy="no-referrer" />
+                    </button>
+                  }
+                </div>
+                @if (r.photos.length > 0) {
+                  <button type="button" class="link" (click)="searchPhotos(r.page + 1)">Outras opções</button>
+                }
+              }
+            } @else {
+              <div class="photo__grid">@for (i of [1, 2, 3, 4, 5, 6]; track i) { <div class="skeleton photo__option"></div> }</div>
+            }
+            @if (photoError(); as message) { <span class="small error-text">{{ message }}</span> }
+            @if (busy() === 'photo') { <span class="hint">Aplicando a foto…</span> }
+          }
+        </div>
+      } @else {
+        <span class="hint">Salve o post para escolher a foto.</span>
+      }
+
+      @if (current(); as p) {
         <div class="targets">
           @for (t of p.targets; track t.channel) {
             <div class="target" [attr.data-status]="t.status">

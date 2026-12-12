@@ -4,8 +4,8 @@ import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../config/api-config';
 import { IdResponse } from '../models/common';
 import {
-  PostArtVariant, SocialAccountsDto, SocialConnectRequestDto, SocialNetwork, SocialPostDto, SocialPostInput, SocialSettingsDto,
-  SocialSettingsInput,
+  PostArtVariant, SocialAccountsDto, SocialConnectRequestDto, SocialNetwork, SocialPhotoSearchDto, SocialPostDto, SocialPostInput,
+  SocialSettingsDto, SocialSettingsInput,
 } from '../models/social';
 
 @Injectable({ providedIn: 'root' })
@@ -89,8 +89,28 @@ export class SocialApi {
     return this.http.get(`${this.baseUrl}/posts/${id}/art/${variant}`, { responseType: 'blob' });
   }
 
-  /** Prévia da arte enquanto o texto é digitado. */
-  previewArt(headline: string, subtitle: string | null, topicLabel: string | null, variant: PostArtVariant): Observable<Blob> {
-    return this.http.post(`${this.baseUrl}/art/preview`, { headline, subtitle, topicLabel, variant }, { responseType: 'blob' });
+  /** Prévia da arte enquanto o texto é digitado (com a foto do post, se houver). */
+  previewArt(headline: string, subtitle: string | null, topicLabel: string | null, variant: PostArtVariant, postId: string | null = null): Observable<Blob> {
+    return this.http.post(`${this.baseUrl}/art/preview`, { headline, subtitle, topicLabel, variant, postId }, { responseType: 'blob' });
+  }
+
+  /** Opções de foto: sem `q`, usa a sugestão da IA para o post. */
+  searchPhotos(postId: string | null, q: string | null, page = 1): Observable<SocialPhotoSearchDto> {
+    const params: Record<string, string> = { page: String(page) };
+    if (postId) {
+      params['postId'] = postId;
+    }
+    if (q) {
+      params['q'] = q;
+    }
+    return this.http.get<SocialPhotoSearchDto>(`${this.baseUrl}/photos`, { params });
+  }
+
+  setPhoto(id: string, photoRef: string): Observable<void> {
+    return this.http.put<void>(`${this.baseUrl}/posts/${id}/photo`, { photoRef });
+  }
+
+  removePhoto(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/posts/${id}/photo`);
   }
 }
