@@ -31,6 +31,7 @@ function previousMonth(): string {
 export class PortfolioPage {
   /** Assistentes nao excluem (a API tambem bloqueia). */
   protected readonly canDelete = inject(AuthService).canDelete;
+  protected readonly isAdmin = inject(AuthService).isAdmin;
   private readonly api = inject(PortfolioApi);
   private readonly toast = inject(ToastService);
   protected readonly router = inject(Router);

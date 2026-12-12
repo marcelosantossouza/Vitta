@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { formatDate, NotificationSettingsDto, problemMessage, SettingsApi } from '@vitta/core';
+import { RouterLink } from '@angular/router';
 import { Icon } from '../../shared/icon';
 import { ToastService } from '../../shared/toast.service';
 
@@ -8,7 +9,7 @@ const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 /** Seção "E-mail diário" da tela de Configurações: liga/desliga, destinatários e horário. */
 @Component({
   selector: 'vt-notification-settings',
-  imports: [Icon],
+  imports: [Icon, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="card block">
@@ -66,6 +67,18 @@ const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
           <input type="time" [value]="sendAt()" (input)="sendAt.set($any($event.target).value)" />
         </label>
 
+        <div class="analysis">
+          <label class="switch">
+            <input type="checkbox" [checked]="analysisEnabled()" (change)="analysisEnabled.set($any($event.target).checked)" />
+            <span>Análise da carteira com IA para os administradores</span>
+          </label>
+          <span class="hint">
+            Toda segunda de manhã e depois de importar a carteira, marcar ocorrências ou mudar apólices (junta tudo num e-mail só,
+            30 minutos depois da última mudança). Vai só para os usuários Administradores. Fica salva em
+            <a routerLink="/carteira/analises">Carteira → Análises</a>.
+          </span>
+        </div>
+
         @if (error(); as message) {
           <div class="alert alert--danger"><vt-icon name="alert" [size]="18" /><span>{{ message }}</span></div>
         }
@@ -97,6 +110,7 @@ const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
       background: var(--vt-primary-soft); color: var(--vt-primary); font-size: 0.85rem; font-weight: 550; }
     .chip__x { display: inline-grid; place-items: center; border: 0; background: transparent; color: inherit; cursor: pointer; padding: 2px; border-radius: 50%; }
     .time input { max-width: 160px; }
+    .analysis { display: grid; gap: 0.3rem; padding-top: 0.8rem; border-top: 1px solid var(--vt-border); }
     code { font-size: 0.85em; }
     .form-actions { display: flex; gap: 0.6rem; justify-content: flex-end; flex-wrap: wrap; }
   `,
@@ -114,6 +128,7 @@ export class NotificationSettings {
   protected readonly enabled = signal(false);
   protected readonly recipients = signal<string[]>([]);
   protected readonly sendAt = signal('07:00');
+  protected readonly analysisEnabled = signal(true);
   protected readonly draft = signal('');
   protected readonly draftError = signal<string | null>(null);
 
@@ -124,6 +139,7 @@ export class NotificationSettings {
         this.enabled.set(d.dailyEmailEnabled);
         this.recipients.set(d.recipients);
         this.sendAt.set(d.sendAt);
+        this.analysisEnabled.set(d.analysisEmailEnabled ?? true);
         this.loading.set(false);
       },
       error: err => {
@@ -169,7 +185,9 @@ export class NotificationSettings {
     }
     this.error.set(null);
     this.saving.set(true);
-    const input = { dailyEmailEnabled: this.enabled(), recipients: this.recipients(), sendAt: this.sendAt() || '07:00' };
+    const input = {
+      dailyEmailEnabled: this.enabled(), recipients: this.recipients(), sendAt: this.sendAt() || '07:00', analysisEmailEnabled: this.analysisEnabled(),
+    };
     this.api.saveNotifications(input).subscribe({
       next: () => {
         this.saving.set(false);

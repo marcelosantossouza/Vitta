@@ -63,12 +63,15 @@ export interface NotificationSettingsDto {
   /** SMTP configurado no servidor (.env). */
   emailConfigured: boolean;
   emailFrom: string | null;
+  /** Análise da carteira com IA por e-mail aos administradores (semanal e depois de mudanças). */
+  analysisEmailEnabled: boolean;
 }
 
 export interface NotificationSettingsInput {
   dailyEmailEnabled: boolean;
   recipients: string[];
   sendAt: string;
+  analysisEmailEnabled?: boolean;
 }
 
 /** Página pública de captação (/simular). */
