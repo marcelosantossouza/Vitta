@@ -48,21 +48,6 @@ internal sealed class SmtpEmailSender(IOptions<EmailOptions> options) : IEmailSe
             throw new EmailSendException("Envio de e-mail não configurado.");
         }
 
-        using var mail = new MailMessage
-        {
-            From = new MailAddress(_o.From!, _o.FromName),
-            Subject = message.Subject,
-            Body = message.Text,
-            IsBodyHtml = false,
-        };
-        mail.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(message.Html, null, MediaTypeNames.Text.Html));
-        // Cada destinatario em copia oculta: ninguem ve o e-mail dos outros.
-        mail.To.Add(new MailAddress(_o.From!, _o.FromName));
-        foreach (var to in message.To)
-        {
-            mail.Bcc.Add(to);
-        }
-
         using var smtp = new SmtpClient(_o.Host, _o.Port)
         {
             EnableSsl = _o.EnableSsl,
@@ -71,7 +56,25 @@ internal sealed class SmtpEmailSender(IOptions<EmailOptions> options) : IEmailSe
         };
         try
         {
-            await smtp.SendMailAsync(mail, cancellationToken);
+            // Um e-mail por destinatario (ele no "Para"): copia oculta em massa pesa contra no filtro de spam.
+            var failures = new List<string>();
+            foreach (var to in message.To.Select(t => t.Trim()).Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                using var mail = Build(message, to);
+                try
+                {
+                    await smtp.SendMailAsync(mail, cancellationToken);
+                }
+                catch (SmtpFailedRecipientException ex)
+                {
+                    failures.Add($"{to}: {ex.Message}");
+                }
+            }
+
+            if (failures.Count > 0)
+            {
+                throw new EmailSendException($"Não foi possível enviar para {string.Join("; ", failures)}");
+            }
         }
         catch (SmtpException ex)
         {
@@ -81,5 +84,23 @@ internal sealed class SmtpEmailSender(IOptions<EmailOptions> options) : IEmailSe
         {
             throw new EmailSendException(ex.Message, ex);
         }
+    }
+
+    /// <summary>Mensagem para um destinatario: texto + HTML, resposta para o remetente e cabecalho de descadastro.</summary>
+    internal MailMessage Build(EmailMessage message, string to)
+    {
+        var from = new MailAddress(_o.From!, _o.FromName);
+        var mail = new MailMessage
+        {
+            From = from,
+            Subject = message.Subject,
+            Body = message.Text,
+            IsBodyHtml = false,
+        };
+        mail.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(message.Html, null, MediaTypeNames.Text.Html));
+        mail.To.Add(new MailAddress(to));
+        mail.ReplyToList.Add(from);
+        mail.Headers.Add("List-Unsubscribe", $"<mailto:{_o.From}?subject=Descadastrar>");
+        return mail;
     }
 }
