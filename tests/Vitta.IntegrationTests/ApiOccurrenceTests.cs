@@ -105,4 +105,35 @@ public sealed class ApiOccurrenceTests(ApiTenancyTests.Api api) : IClassFixture<
         Assert.Equal(HttpStatusCode.NoContent, (await http.DeleteAsync($"/api/portfolio/occurrences/{item.GetProperty("id").GetGuid()}")).StatusCode);
         Assert.Empty((await http.GetFromJsonAsync<JsonElement>($"/api/portfolio/occurrences?clientId={bia}")).EnumerateArray());
     }
+
+    [Fact]
+    public async Task Analysis_SavedWithSystemNumbers_EvenWithoutAiOrSmtp_OnlyForAdmins()
+    {
+        var http = await NewTenantAsync();
+        Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsJsonAsync("/api/portfolio/analyses", new { sendEmail = false })).StatusCode);
+
+        const string header = "Apólice;Segurado;CPF;Prêmio\n";
+        await ImportAsync(http, "2026-10", header + "100;Ana;52998224725;100,00\n200;Bia;11144477735;80,00\n");
+        await ImportAsync(http, "2026-11", header + "100;Ana;52998224725;100,00\n");
+
+        var res = await http.PostAsJsonAsync("/api/portfolio/analyses", new { sendEmail = true });
+        Assert.Equal(HttpStatusCode.Created, res.StatusCode);
+        var a = await res.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(("Manual", "2026-11-01"), (a.GetProperty("trigger").GetString(), a.GetProperty("referenceMonth").GetString()));
+        Assert.NotEqual(JsonValueKind.Null, a.GetProperty("aiError").ValueKind); // IA fora do ar nos testes
+        Assert.Contains(a.GetProperty("emailStatus").GetString(), new[] { "EmailNotConfigured", "Failed" });
+        var current = a.GetProperty("metrics").GetProperty("current");
+        Assert.Equal((1, 1, 100m), (current.GetProperty("policies").GetInt32(), current.GetProperty("leftUnexplained").GetInt32(), current.GetProperty("premium").GetDecimal()));
+
+        var list = await http.GetFromJsonAsync<JsonElement>("/api/portfolio/analyses");
+        Assert.Equal(a.GetProperty("id").GetGuid(), Assert.Single(list.EnumerateArray()).GetProperty("id").GetGuid());
+        var settings = await http.GetFromJsonAsync<JsonElement>("/api/settings/notifications");
+        Assert.True(settings.GetProperty("analysisEmailEnabled").GetBoolean());
+
+        // Assistente nao ve a analise (traz a comissao da corretora toda).
+        var email = $"assist-{Guid.NewGuid():N}@x.test";
+        var created = await http.PostAsJsonAsync("/api/users", new { name = "Assistente", email, role = "Assistant", temporaryPassword = Password });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Client(await LoginAsync(email)).GetAsync("/api/portfolio/analyses")).StatusCode);
+    }
 }

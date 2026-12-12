@@ -120,6 +120,21 @@ internal sealed class PortfolioImportRepository(VittaDbContext db) : IPortfolioI
     public void Remove(PortfolioImport import) => db.PortfolioImports.Remove(import);
 }
 
+internal sealed class PortfolioAnalysisRepository(VittaDbContext db) : Vitta.Application.Features.Portfolio.Analytics.IPortfolioAnalysisRepository
+{
+    public Task<PortfolioAnalysis?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
+        db.PortfolioAnalyses.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id, ct);
+
+    // Ordenacao em memoria: o SQLite (dev) nao ordena DateTimeOffset no SQL. Poucas analises por corretora.
+    public async Task<PortfolioAnalysis?> LatestAsync(CancellationToken ct = default) =>
+        (await db.PortfolioAnalyses.AsNoTracking().ToListAsync(ct)).MaxBy(a => a.CreatedAt);
+
+    public async Task<IReadOnlyList<PortfolioAnalysis>> ListAsync(int take, CancellationToken ct = default) =>
+        (await db.PortfolioAnalyses.AsNoTracking().ToListAsync(ct)).OrderByDescending(a => a.CreatedAt).Take(take).ToList();
+
+    public void Add(PortfolioAnalysis analysis) => db.PortfolioAnalyses.Add(analysis);
+}
+
 internal sealed class PortfolioOccurrenceRepository(VittaDbContext db) : IPortfolioOccurrenceRepository
 {
     public Task<PortfolioOccurrence?> GetByIdAsync(Guid id, CancellationToken ct = default) => db.PortfolioOccurrences.FirstOrDefaultAsync(o => o.Id == id, ct);

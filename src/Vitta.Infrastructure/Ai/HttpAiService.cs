@@ -98,6 +98,9 @@ internal sealed class HttpAiService(HttpClient http) : IAiService
         }
     }
 
+    public Task<PortfolioAnalysisResult> AnalyzePortfolioAsync(PortfolioAnalysisRequest request, CancellationToken cancellationToken = default) =>
+        PostAsync<PortfolioAnalysisRequest, PortfolioAnalysisResult>("v1/portfolio/analysis", request, cancellationToken);
+
     public Task<SocialPostsResult> GenerateSocialPostsAsync(SocialPostsRequest request, CancellationToken cancellationToken = default) =>
         PostAsync<SocialPostsRequest, SocialPostsResult>("v1/social/posts", request, cancellationToken);
 

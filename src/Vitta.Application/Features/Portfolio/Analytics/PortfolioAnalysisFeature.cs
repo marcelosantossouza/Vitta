@@ -1,0 +1,244 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Mediator;
+using Microsoft.Extensions.Logging;
+using Vitta.Application.Abstractions.Ai;
+using Vitta.Application.Abstractions.Auth;
+using Vitta.Application.Abstractions.Notifications;
+using Vitta.Application.Abstractions.Persistence;
+using Vitta.Application.Abstractions.Tenancy;
+using Vitta.Application.Common;
+using Vitta.Application.Features.Settings;
+using Vitta.Domain.Common;
+using Vitta.Domain.Portfolio;
+using Vitta.Domain.Users;
+
+namespace Vitta.Application.Features.Portfolio.Analytics;
+
+public interface IPortfolioAnalysisRepository
+{
+    Task<PortfolioAnalysis?> GetByIdAsync(Guid id, CancellationToken ct = default);
+    Task<PortfolioAnalysis?> LatestAsync(CancellationToken ct = default);
+    /// <summary>Mais recentes primeiro (sem tracking).</summary>
+    Task<IReadOnlyList<PortfolioAnalysis>> ListAsync(int take, CancellationToken ct = default);
+    void Add(PortfolioAnalysis analysis);
+}
+
+/// <summary>Ultima alteracao da carteira: importacao, ocorrencia ou apolice (nula = nenhuma importacao ainda).</summary>
+public interface IPortfolioChangeClock
+{
+    Task<DateTimeOffset?> LastChangeAsync(CancellationToken ct = default);
+}
+
+/// <summary>Quando a analise sai sozinha.</summary>
+public static class PortfolioAnalysisSchedule
+{
+    /// <summary>Junta as mudancas: so envia depois deste tempo sem nenhuma nova.</summary>
+    public static readonly TimeSpan QuietPeriod = TimeSpan.FromMinutes(30);
+    /// <summary>Semanal: segunda-feira a partir das 8h (Brasilia).</summary>
+    public static readonly TimeOnly WeeklyAt = new(8, 0);
+    /// <summary>Sem analise anterior, so mudancas recentes contam (evita disparar por dados antigos na estreia).</summary>
+    public static readonly TimeSpan FirstRunWindow = TimeSpan.FromDays(7);
+
+    /// <param name="now">Agora (UTC).</param>
+    /// <param name="localNow">Agora no horario de Brasilia.</param>
+    /// <param name="lastChange">Ultima alteracao da carteira (nula = sem importacao: nao analisa).</param>
+    /// <param name="lastAnalysisAt">Quando saiu a ultima analise.</param>
+    /// <param name="lastAnalysisDataAt">Ultima alteracao que a ultima analise ja considerou.</param>
+    public static AnalysisTrigger? Decide(
+        DateTimeOffset now, DateTime localNow, DateTimeOffset? lastChange, DateTimeOffset? lastAnalysisAt, DateTimeOffset? lastAnalysisDataAt)
+    {
+        if (lastChange is not { } changed)
+        {
+            return null;
+        }
+
+        var daysSinceMonday = ((int)localNow.DayOfWeek + 6) % 7;
+        var mondayAt = localNow.Date.AddDays(-daysSinceMonday).Add(WeeklyAt.ToTimeSpan());
+        var weeklyStartUtc = now - (localNow - mondayAt);
+        if (localNow >= mondayAt && (lastAnalysisAt is null || lastAnalysisAt < weeklyStartUtc))
+        {
+            return AnalysisTrigger.Weekly;
+        }
+
+        var seen = lastAnalysisDataAt ?? now - FirstRunWindow;
+        return changed > seen && now - changed >= QuietPeriod ? AnalysisTrigger.Changes : null;
+    }
+}
+
+public sealed record PortfolioAnalysisListItemDto(
+    Guid Id, DateTimeOffset CreatedAt, AnalysisTrigger Trigger, DateOnly ReferenceMonth, string? Summary, string? Model, string? AiError,
+    AnalysisEmailStatus EmailStatus, string? RequestedByName);
+
+public sealed record PortfolioAnalysisDto(
+    Guid Id, DateTimeOffset CreatedAt, AnalysisTrigger Trigger, DateOnly ReferenceMonth, string? Summary, IReadOnlyList<string> Highlights,
+    IReadOnlyList<string> Attention, string? Model, string? AiError, AnalysisEmailStatus EmailStatus, IReadOnlyList<string> Recipients,
+    string? EmailError, string? RequestedByName, PortfolioMetricsDto? Metrics)
+{
+    public static PortfolioAnalysisDto From(PortfolioAnalysis a) => new(
+        a.Id, a.CreatedAt, a.Trigger, a.ReferenceMonth, a.Summary, a.HighlightList, a.AttentionList, a.Model, a.AiError, a.EmailStatus,
+        (a.Recipients ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries), a.EmailError, a.RequestedByName,
+        PortfolioMetricsJson.Read(a.MetricsJson));
+}
+
+public static class PortfolioMetricsJson
+{
+    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
+
+    public static string Write(PortfolioMetricsDto metrics) => JsonSerializer.Serialize(metrics, Options);
+
+    public static PortfolioMetricsDto? Read(string json)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<PortfolioMetricsDto>(json, Options);
+        }
+        catch (JsonException)
+        {
+            return null; // formato antigo: a tela mostra so o texto
+        }
+    }
+}
+
+public static class PortfolioAnalysisErrors
+{
+    public static readonly Error NoData = Error.Validation("Analysis.NoData", "Importe a carteira de pelo menos um mês para gerar a análise.");
+    public static readonly Error NotFound = Error.NotFound("Analysis.NotFound", "Análise não encontrada.");
+}
+
+// ---------- Consultar ----------
+
+public sealed record GetPortfolioAnalysesQuery : IQuery<IReadOnlyList<PortfolioAnalysisListItemDto>>;
+
+public sealed class GetPortfolioAnalysesHandler(IPortfolioAnalysisRepository analyses) : IQueryHandler<GetPortfolioAnalysesQuery, IReadOnlyList<PortfolioAnalysisListItemDto>>
+{
+    public async ValueTask<IReadOnlyList<PortfolioAnalysisListItemDto>> Handle(GetPortfolioAnalysesQuery q, CancellationToken ct) =>
+        (await analyses.ListAsync(50, ct))
+            .Select(a => new PortfolioAnalysisListItemDto(a.Id, a.CreatedAt, a.Trigger, a.ReferenceMonth, a.Summary, a.Model, a.AiError, a.EmailStatus, a.RequestedByName))
+            .ToList();
+}
+
+public sealed record GetPortfolioAnalysisQuery(Guid Id) : IQuery<Result<PortfolioAnalysisDto>>;
+
+public sealed class GetPortfolioAnalysisHandler(IPortfolioAnalysisRepository analyses) : IQueryHandler<GetPortfolioAnalysisQuery, Result<PortfolioAnalysisDto>>
+{
+    public async ValueTask<Result<PortfolioAnalysisDto>> Handle(GetPortfolioAnalysisQuery q, CancellationToken ct) =>
+        await analyses.GetByIdAsync(q.Id, ct) is { } a ? PortfolioAnalysisDto.From(a) : PortfolioAnalysisErrors.NotFound;
+}
+
+// ---------- Gerar ----------
+
+/// <param name="SendEmail">Envia aos administradores (o botao da tela pode gerar sem enviar).</param>
+public sealed record GeneratePortfolioAnalysisCommand(AnalysisTrigger Trigger, bool SendEmail) : ICommand<Result<PortfolioAnalysisDto>>;
+
+public sealed class GeneratePortfolioAnalysisHandler(
+    IPortfolioAnalyticsSource source,
+    IPortfolioChangeClock changes,
+    IPortfolioAnalysisRepository analyses,
+    IAiService ai,
+    IAiSettingsRepository aiSettings,
+    IEmailSender email,
+    IUserRepository users,
+    ITenantRepository tenants,
+    ITenantContext tenant,
+    ICurrentUser currentUser,
+    IUnitOfWork uow,
+    TimeProvider time,
+    ILogger<GeneratePortfolioAnalysisHandler> logger) : ICommandHandler<GeneratePortfolioAnalysisCommand, Result<PortfolioAnalysisDto>>
+{
+    /// <summary>Meses da evolucao enviados no e-mail.</summary>
+    public const int Months = 6;
+
+    public async ValueTask<Result<PortfolioAnalysisDto>> Handle(GeneratePortfolioAnalysisCommand c, CancellationToken ct)
+    {
+        var today = time.Today();
+        var metrics = PortfolioMetricsCalculator.Compute(await source.LoadAsync(ct), null, Months, today);
+        if (!metrics.HasData)
+        {
+            return PortfolioAnalysisErrors.NoData;
+        }
+
+        var requestedBy = currentUser.UserId is { } uid ? (await users.GetByIdAsync(uid, ct))?.Name : null;
+        var brokerName = tenant.TenantId is { } tid ? (await tenants.GetByIdAsync(tid, ct))?.Name ?? "Corretora" : "Corretora";
+        var analysis = PortfolioAnalysis.Create(c.Trigger, metrics.CurrentMonth!.Value, PortfolioMetricsJson.Write(metrics),
+            await changes.LastChangeAsync(ct) ?? time.GetUtcNow(), requestedBy);
+
+        try
+        {
+            var result = await ai.AnalyzePortfolioAsync(
+                new PortfolioAnalysisRequest(brokerName, PortfolioAnalysisFacts.Build(metrics, today), (await aiSettings.GetAsync(ct))?.ToChoice()), ct);
+            analysis.SetCommentary(result.Summary, result.Highlights, result.Attention, result.Model);
+        }
+        catch (AiUnavailableException ex)
+        {
+            // Sem IA o e-mail sai com os numeros (que sao do sistema).
+            logger.LogWarning(ex, "Analise da carteira sem comentario da IA");
+            analysis.SetAiFailure(ex.Message);
+        }
+
+        if (c.SendEmail)
+        {
+            await SendAsync(analysis, metrics, brokerName, ct);
+        }
+
+        analyses.Add(analysis);
+        await uow.SaveChangesAsync(ct);
+        return PortfolioAnalysisDto.From(analysis);
+    }
+
+    private async Task SendAsync(PortfolioAnalysis analysis, PortfolioMetricsDto metrics, string brokerName, CancellationToken ct)
+    {
+        // So administradores da corretora (a analise traz valores de comissao).
+        var admins = (await users.ListAsync(ct))
+            .Where(u => u is { IsActive: true, Role: UserRole.Admin } && !string.IsNullOrWhiteSpace(u.Email))
+            .Select(u => u.Email.Trim().ToLowerInvariant()).Distinct().ToList();
+        if (admins.Count == 0)
+        {
+            analysis.SetEmail(AnalysisEmailStatus.NoRecipients, admins);
+            return;
+        }
+
+        if (!email.IsConfigured)
+        {
+            analysis.SetEmail(AnalysisEmailStatus.EmailNotConfigured, admins);
+            return;
+        }
+
+        try
+        {
+            await email.SendAsync(PortfolioAnalysisEmail.Build(admins, brokerName, analysis, metrics, email.AppUrl), ct);
+            analysis.SetEmail(AnalysisEmailStatus.Sent, admins);
+        }
+        catch (EmailSendException ex)
+        {
+            logger.LogWarning(ex, "Falha ao enviar a analise da carteira");
+            analysis.SetEmail(AnalysisEmailStatus.Failed, admins, ex.Message);
+        }
+    }
+}
+
+/// <summary>Chamado pelo agendador a cada minuto, por corretora: decide se e hora (semanal ou depois de mudancas) e gera.</summary>
+public sealed record RunScheduledPortfolioAnalysisCommand : ICommand<Result<bool>>;
+
+public sealed class RunScheduledPortfolioAnalysisHandler(
+    INotificationSettingsRepository settings, IPortfolioChangeClock changes, IPortfolioAnalysisRepository analyses, ISender sender, TimeProvider time)
+    : ICommandHandler<RunScheduledPortfolioAnalysisCommand, Result<bool>>
+{
+    public async ValueTask<Result<bool>> Handle(RunScheduledPortfolioAnalysisCommand c, CancellationToken ct)
+    {
+        if (await settings.GetAsync(ct) is { AnalysisEmailEnabled: false })
+        {
+            return false;
+        }
+
+        var last = await analyses.LatestAsync(ct);
+        var trigger = PortfolioAnalysisSchedule.Decide(time.GetUtcNow(), time.LocalNow(), await changes.LastChangeAsync(ct), last?.CreatedAt, last?.DataChangedAt);
+        if (trigger is null)
+        {
+            return false;
+        }
+
+        var result = await sender.Send(new GeneratePortfolioAnalysisCommand(trigger.Value, SendEmail: true), ct);
+        return result.IsSuccess ? true : result.Error;
+    }
+}

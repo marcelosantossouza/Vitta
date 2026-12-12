@@ -54,6 +54,9 @@ public static class DependencyInjection
         services.AddScoped<IInsurerRepository, InsurerRepository>();
         services.AddScoped<IPortfolioImportRepository, PortfolioImportRepository>();
         services.AddScoped<IPortfolioOccurrenceRepository, PortfolioOccurrenceRepository>();
+        services.AddScoped<Vitta.Application.Features.Portfolio.Analytics.IPortfolioAnalysisRepository, PortfolioAnalysisRepository>();
+        services.AddScoped<Vitta.Application.Features.Portfolio.Analytics.IPortfolioAnalyticsSource, PortfolioAnalyticsSource>();
+        services.AddScoped<Vitta.Application.Features.Portfolio.Analytics.IPortfolioChangeClock, PortfolioChangeClock>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IImportTemplateRepository, ImportTemplateRepository>();
         services.AddScoped<IAiSettingsRepository, AiSettingsRepository>();

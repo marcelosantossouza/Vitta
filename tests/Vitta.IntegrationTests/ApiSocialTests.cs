@@ -482,6 +482,9 @@ public sealed class ApiSocialTests : IClassFixture<ApiSocialTests.Api>
     {
         public bool Offline { get; set; }
         public SocialPostsRequest? LastRequest { get; private set; }
+
+        public Task<PortfolioAnalysisResult> AnalyzePortfolioAsync(PortfolioAnalysisRequest request, CancellationToken cancellationToken = default) =>
+            throw new AiUnavailableException("offline");
         public SocialRewriteRequest? LastRewrite { get; private set; }
 
         public Task<SocialPostsResult> GenerateSocialPostsAsync(SocialPostsRequest request, CancellationToken cancellationToken = default)

@@ -12,6 +12,7 @@ using Vitta.Application.Features.Notifications;
 using Vitta.Application.Features.Platform;
 using Vitta.Application.Features.Policies;
 using Vitta.Application.Features.Portfolio;
+using Vitta.Application.Features.Portfolio.Analytics;
 using Vitta.Application.Features.Prospects;
 using Vitta.Application.Features.Referrals;
 using Vitta.Application.Features.Settings;
@@ -20,6 +21,7 @@ using Vitta.Application.Features.Users;
 using Vitta.Domain.Contacts;
 using Vitta.Domain.Imports;
 using Vitta.Domain.Policies;
+using Vitta.Domain.Portfolio;
 using Vitta.Domain.Prospects;
 using Vitta.Domain.Settings;
 using Vitta.Domain.Users;
@@ -239,6 +241,23 @@ internal static class OccurrenceEndpoints
     }
 }
 
+internal static class PortfolioAnalysisEndpoints
+{
+    public sealed record GenerateInput(bool SendEmail);
+
+    /// <summary>Analise da carteira com IA: so administradores (traz comissao da corretora toda).</summary>
+    public static void MapPortfolioAnalysisEndpoints(this IEndpointRouteBuilder app)
+    {
+        var g = app.MapGroup("/portfolio/analyses").WithTags("Carteira").RequireAuthorization(AuthPolicies.Admin);
+        g.MapGet("/", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetPortfolioAnalysesQuery(), ct)));
+        g.MapGet("/{id:guid}", async (Guid id, ISender s, CancellationToken ct) => (await s.Send(new GetPortfolioAnalysisQuery(id), ct)).ToOk());
+        g.MapPost("/", async (GenerateInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new GeneratePortfolioAnalysisCommand(AnalysisTrigger.Manual, i.SendEmail), ct)) is var r && r.IsSuccess
+                ? Results.Created($"/api/portfolio/analyses/{r.Value.Id}", r.Value)
+                : r.ToProblem());
+    }
+}
+
 internal static class InsurerEndpoints
 {
     public static void MapInsurerEndpoints(this IEndpointRouteBuilder app)
@@ -290,7 +309,7 @@ internal static class ImportTemplateEndpoints
 internal static class SettingsEndpoints
 {
     public sealed record AiSettingsInput(AiProvider Provider, string Model, string Effort);
-    public sealed record NotificationsInput(bool DailyEmailEnabled, IReadOnlyList<string>? Recipients, string SendAt);
+    public sealed record NotificationsInput(bool DailyEmailEnabled, IReadOnlyList<string>? Recipients, string SendAt, bool? AnalysisEmailEnabled = null);
     public sealed record LeadPageInput(bool Enabled, string? BrokerName, string? Headline, string? WhatsApp);
     public sealed record SiteInput(
         bool Enabled, string? Host, string? About, string? Address, string? Phone, string? Email, string? Hours,
@@ -329,7 +348,7 @@ internal static class SettingsEndpoints
 
         g.MapGet("/notifications", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetNotificationSettingsQuery(), ct)));
         g.MapPut("/notifications", async (NotificationsInput i, ISender s, CancellationToken ct) =>
-            (await s.Send(new UpdateNotificationSettingsCommand(i.DailyEmailEnabled, i.Recipients ?? [], i.SendAt), ct)).ToNoContent());
+            (await s.Send(new UpdateNotificationSettingsCommand(i.DailyEmailEnabled, i.Recipients ?? [], i.SendAt, i.AnalysisEmailEnabled), ct)).ToNoContent());
         g.MapPost("/notifications/send-now", async (ISender s, CancellationToken ct) =>
             (await s.Send(new SendDailyDigestCommand(Scheduled: false), ct)).ToOk());
     }

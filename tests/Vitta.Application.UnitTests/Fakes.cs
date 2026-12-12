@@ -109,6 +109,16 @@ internal sealed class FakeAiService(Func<SpreadsheetAnalysisRequest, Spreadsheet
             : Task.FromResult(new AiConnectionTest(true, choice.Provider, choice.Model, 120, "ok"));
     }
 
+    /// <summary>Resposta da IA para a analise da carteira; nulo = IA fora do ar.</summary>
+    public Func<PortfolioAnalysisRequest, PortfolioAnalysisResult>? Analysis { get; set; }
+    public PortfolioAnalysisRequest? LastAnalysis { get; private set; }
+
+    public Task<PortfolioAnalysisResult> AnalyzePortfolioAsync(PortfolioAnalysisRequest request, CancellationToken cancellationToken = default)
+    {
+        LastAnalysis = request;
+        return Analysis is null ? throw new AiUnavailableException("offline") : Task.FromResult(Analysis(request));
+    }
+
     /// <summary>Resposta da IA para os posts; nulo = IA fora do ar.</summary>
     public Func<SocialPostsRequest, SocialPostsResult>? Social { get; set; }
     public SocialPostsRequest? LastSocialRequest { get; private set; }

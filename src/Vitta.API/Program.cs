@@ -78,6 +78,7 @@ builder.Services.AddSingleton(sp =>
 builder.Services.AddScoped<AdminUserSeeder>();
 builder.Services.AddHostedService<Vitta.API.Infrastructure.DailyDigestScheduler>();
 builder.Services.AddHostedService<Vitta.API.Infrastructure.SocialPublishScheduler>();
+builder.Services.AddHostedService<Vitta.API.Infrastructure.PortfolioAnalysisScheduler>();
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
@@ -132,6 +133,7 @@ secured.MapPolicyEndpoints();
 secured.MapProspectEndpoints();
 secured.MapPortfolioEndpoints();
 secured.MapOccurrenceEndpoints();
+secured.MapPortfolioAnalysisEndpoints();
 secured.MapImportTemplateEndpoints();
 secured.MapSettingsEndpoints();
 secured.MapUserEndpoints();

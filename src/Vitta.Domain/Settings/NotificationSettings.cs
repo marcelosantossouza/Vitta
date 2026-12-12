@@ -80,6 +80,20 @@ public sealed class NotificationSettings : AggregateRoot, ITenantOwned
         && LastSentOn != DateOnly.FromDateTime(localNow)
         && TimeOnly.FromDateTime(localNow) >= SendAt;
 
+    /// <summary>
+    /// Analise da carteira por e-mail aos administradores (semanal e depois de mudancas). Ligada por padrao: guardada
+    /// invertida para que as corretoras existentes comecem ligadas sem mexer na migration.
+    /// </summary>
+    public bool AnalysisEmailDisabled { get; private set; }
+
+    public bool AnalysisEmailEnabled => !AnalysisEmailDisabled;
+
+    public void SetAnalysisEmail(bool enabled)
+    {
+        AnalysisEmailDisabled = !enabled;
+        Touch();
+    }
+
     public void MarkSent(DateOnly day)
     {
         LastSentOn = day;

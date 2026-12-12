@@ -44,6 +44,7 @@ public abstract class VittaDbContext(DbContextOptions options, ITenantContext te
     public DbSet<ProspectImport> ProspectImports => Set<ProspectImport>();
     public DbSet<PortfolioImport> PortfolioImports => Set<PortfolioImport>();
     public DbSet<PortfolioOccurrence> PortfolioOccurrences => Set<PortfolioOccurrence>();
+    public DbSet<PortfolioAnalysis> PortfolioAnalyses => Set<PortfolioAnalysis>();
     public DbSet<User> Users => Set<User>();
     public DbSet<ImportTemplate> ImportTemplates => Set<ImportTemplate>();
     public DbSet<AiSettings> AiSettings => Set<AiSettings>();

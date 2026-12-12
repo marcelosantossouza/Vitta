@@ -13,6 +13,7 @@ internal sealed class NotificationSettingsConfiguration : IEntityTypeConfigurati
         b.HasIndex(x => x.TenantId).IsUnique();
         b.Property(x => x.RecipientList).HasMaxLength(4200).IsRequired();
         b.Ignore(x => x.Recipients);
+        b.Ignore(x => x.AnalysisEmailEnabled);
         b.Ignore(x => x.DomainEvents);
     }
 }

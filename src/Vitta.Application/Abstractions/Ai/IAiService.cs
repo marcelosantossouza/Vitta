@@ -30,7 +30,18 @@ public interface IAiService
 
     /// <summary>Refaz o texto de um post. Lanca <see cref="AiUnavailableException"/>.</summary>
     Task<SocialRewriteResult> RewriteSocialPostAsync(SocialRewriteRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Comentario da analise da carteira sobre numeros ja calculados. Lanca <see cref="AiUnavailableException"/>.</summary>
+    Task<PortfolioAnalysisResult> AnalyzePortfolioAsync(PortfolioAnalysisRequest request, CancellationToken cancellationToken = default);
 }
+
+// ---------- Analise da carteira ----------
+
+/// <param name="Facts">Numeros da carteira em texto, calculados pela Vitta (clientes anonimizados: "Cliente 1").</param>
+public sealed record PortfolioAnalysisRequest(string BrokerName, string Facts, LlmChoice? Llm = null);
+
+/// <param name="Model">"anthropic/claude-sonnet-5-5".</param>
+public sealed record PortfolioAnalysisResult(string Summary, IReadOnlyList<string> Highlights, IReadOnlyList<string> Attention, string Model);
 
 // ---------- Redes sociais ----------
 

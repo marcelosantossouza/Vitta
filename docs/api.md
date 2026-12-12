@@ -109,6 +109,22 @@ apólice nova); cancelamento, inadimplência, troca de corretor e falecimento s�
 Marcada antes de importar (no cliente), a ocorrência é ligada à saída pelo CPF + seguradora + apólice, até 2 meses
 antes ou 1 depois. `PortfolioImportDto` ganha `leftExplained` e `leftDeferred`; `PortfolioChangeDto.occurrence` traz o resumo.
 
+### Análise da carteira com IA (só Administrador)
+
+| Método | Rota | Corpo | Resposta |
+|---|---|---|---|
+| GET | `/portfolio/analyses` | — | `PortfolioAnalysisListItemDto[]` (mais recentes primeiro) |
+| GET | `/portfolio/analyses/{id}` | — | `PortfolioAnalysisDto` (comentário + `metrics`) |
+| POST | `/portfolio/analyses` | `{ sendEmail: boolean }` | 201 `PortfolioAnalysisDto` · 400 (sem carteira importada) |
+
+Os números (`PortfolioMetricsDto`: evolução, ticket médio, perda x adiamento, receita esperada do próximo mês,
+5 maiores/menores clientes, concentração por seguradora, aniversários) são calculados pela API; o serviço de IA
+(`POST /v1/portfolio/analysis`) recebe só o texto dos números, com clientes anonimizados ("Cliente 1"), e devolve
+`summary`, `highlights` e `attention`. Sem IA, a análise sai só com os números.
+Envio automático (agendador por corretora): toda segunda a partir das 8h (Brasília) e 30 min depois da última
+mudança (importação, ocorrência ou apólice), só para os usuários Administradores. Desliga em
+`PUT /settings/notifications` com `analysisEmailEnabled: false`. Sem SMTP, a análise fica salva e o e-mail não sai.
+
 ```ts
 OccurrenceInput { category: 'PlanMigration'|'PolicyChange'|'CancelledByClient'|'NonPayment'|'BrokerChange'|'Death'|'Other';
                   impact?: 'Loss'|'Deferral' /* só "Other" */; description?; referenceMonth? /* yyyy-MM-01 */;
