@@ -2,12 +2,16 @@ import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@ang
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import {
-  ANALYSIS_EMAIL_LABELS, ANALYSIS_TRIGGER_LABELS, PortfolioAnalysesApi, PortfolioAnalysisDto, PortfolioAnalysisListItemDto, variation,
+  ANALYSIS_EMAIL_LABELS, ANALYSIS_TRIGGER_LABELS, PortfolioAnalysesApi, PortfolioAnalysisDto, PortfolioAnalysisListItemDto, formatMonth, variation,
 } from '@vitta/core';
 import { EmptyState } from '../../shared/empty-state';
 import { Icon } from '../../shared/icon';
 import { BrlPipe, MonthPipe, PercentPipe } from '../../shared/pipes';
 import { ToastService } from '../../shared/toast.service';
+
+const EXTRA_KEY = 'vitta.analysis.extraRecipients';
+const money = (v: number | null | undefined) =>
+  v === null || v === undefined ? '—' : new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
 
 /** Histórico das análises da carteira com IA (só administradores). */
 @Component({
@@ -79,11 +83,39 @@ import { ToastService } from '../../shared/toast.service';
                   <h3 class="attention">Pontos de atenção</h3>
                   <ul class="bullets">@for (h of a.attention; track $index) { <li>{{ h }}</li> }</ul>
                 }
-                <p class="muted small foot">
-                  {{ emailLabels[a.emailStatus] }}@if (a.recipients.length) { · {{ a.recipients.join(', ') }} }
-                  @if (a.emailError) { · {{ a.emailError }} }
-                  @if (a.model) { · IA: {{ a.model }} }
-                </p>
+                <div class="send">
+                  <div class="alert" [class.alert--success]="a.emailStatus === 'Sent'"
+                    [class.alert--warning]="a.emailStatus !== 'Sent' && a.emailStatus !== 'NotRequested'">
+                    <vt-icon [name]="a.emailStatus === 'Sent' ? 'check' : 'mail'" [size]="18" />
+                    <span>
+                      <strong>{{ emailLabels[a.emailStatus] }}</strong>
+                      @if (a.recipients.length) { para {{ a.recipients.join(', ') }} }
+                      @if (a.emailError) { <br />{{ a.emailError }} }
+                      @if (a.emailStatus === 'Sent') { <br /><span class="muted small">Não chegou? Veja o spam / lixo eletrônico.</span> }
+                    </span>
+                  </div>
+
+                  <h3>Enviar esta análise agora</h3>
+                  <label class="check">
+                    <input type="checkbox" [checked]="toAdmins()" (change)="toAdmins.set($any($event.target).checked)" />
+                    <span>Administradores da corretora (usuários com perfil Administrador)</span>
+                  </label>
+                  <label class="field">
+                    Outros e-mails
+                    <input type="text" inputmode="email" placeholder="ex.: dono@corretora.com.br, socio@corretora.com.br" [value]="extra()"
+                      (input)="extra.set($any($event.target).value)" (keydown.enter)="send(a)" />
+                    <span class="hint">Separe por vírgula. Fica lembrado para o próximo envio.</span>
+                  </label>
+                  <div class="send__actions">
+                    <a class="btn" [href]="whatsAppUrl(a)" target="_blank" rel="noopener" title="Abre o WhatsApp com o texto pronto; você escolhe o contato">
+                      <vt-icon name="whatsapp" [size]="16" /> Enviar pelo WhatsApp
+                    </a>
+                    <button class="btn btn--primary" type="button" (click)="send(a)" [disabled]="sending()">
+                      <vt-icon name="mail" [size]="16" /> {{ sending() ? 'Enviando…' : 'Enviar por e-mail' }}
+                    </button>
+                  </div>
+                  @if (a.model) { <p class="muted small foot">IA: {{ a.model }}</p> }
+                </div>
               </section>
 
               @if (a.metrics; as m) {
@@ -161,7 +193,12 @@ import { ToastService } from '../../shared/toast.service';
     h3 { font-size: 0.95rem; margin: 1rem 0 0.4rem; }
     h3.attention { color: var(--vt-warning); }
     .bullets { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.3rem; }
-    .foot { margin: 1rem 0 0; }
+    .foot { margin: 0.5rem 0 0; }
+    .send { display: grid; gap: 0.7rem; margin-top: 1.2rem; padding-top: 1rem; border-top: 1px solid var(--vt-border); }
+    .send h3 { margin: 0.4rem 0 0; }
+    .check { display: flex; gap: 0.5rem; align-items: center; cursor: pointer; font-size: 0.9rem;
+      input { width: 18px; height: 18px; accent-color: var(--vt-primary); } }
+    .send__actions { display: flex; gap: 0.5rem; justify-content: flex-end; flex-wrap: wrap; }
     .numbers { display: grid; gap: 0.8rem; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
     .numbers div { display: grid; gap: 0.1rem; }
     .numbers span { color: var(--vt-muted); font-size: 0.8rem; }
@@ -186,6 +223,9 @@ export class AnalysesPage implements OnInit {
   protected readonly busy = signal(false);
   protected readonly list = signal<PortfolioAnalysisListItemDto[]>([]);
   protected readonly selected = signal<PortfolioAnalysisDto | null>(null);
+  protected readonly sending = signal(false);
+  protected readonly toAdmins = signal(true);
+  protected readonly extra = signal(localStorage.getItem(EXTRA_KEY) ?? '');
 
   ngOnInit(): void {
     this.api.list().subscribe({
@@ -221,6 +261,49 @@ export class AnalysesPage implements OnInit {
         this.toast.error(err, 'Não foi possível gerar a análise.');
       },
     });
+  }
+
+  /** Envio forçado: administradores e/ou e-mails digitados (ex.: o dono da corretora). */
+  protected send(a: PortfolioAnalysisDto): void {
+    const extras = this.extra().split(/[,;\s]+/).map(e => e.trim()).filter(Boolean);
+    if (!this.toAdmins() && extras.length === 0) {
+      this.toast.error('Marque os administradores ou digite pelo menos um e-mail.');
+      return;
+    }
+    localStorage.setItem(EXTRA_KEY, extras.join(', '));
+    this.sending.set(true);
+    this.api.send(a.id, this.toAdmins(), extras).subscribe({
+      next: updated => {
+        this.sending.set(false);
+        this.selected.set(updated);
+        this.list.update(list => list.map(x => (x.id === updated.id ? { ...x, emailStatus: updated.emailStatus } : x)));
+        if (updated.emailStatus === 'Sent') this.toast.success(`Enviada para ${updated.recipients.join(', ')}.`);
+        else this.toast.error(`${this.emailLabels[updated.emailStatus]}${updated.emailError ? `: ${updated.emailError}` : ''}`);
+      },
+      error: err => {
+        this.sending.set(false);
+        this.toast.error(err, 'Não foi possível enviar a análise.');
+      },
+    });
+  }
+
+  /** WhatsApp sem custo: abre o app com o texto pronto e a pessoa escolhe o contato. */
+  protected whatsAppUrl(a: PortfolioAnalysisDto): string {
+    const lines: string[] = [`*Análise da carteira — ${formatMonth(a.referenceMonth)}*`, ''];
+    if (a.summary) lines.push(a.summary, '');
+    if (a.highlights.length) lines.push('*O que mudou*', ...a.highlights.map(h => `• ${h}`), '');
+    if (a.attention.length) lines.push('*Pontos de atenção*', ...a.attention.map(h => `• ${h}`), '');
+    const c = a.metrics?.current;
+    if (c) {
+      if (c.commission !== null) lines.push(`Comissão: ${money(c.commission)}`);
+      lines.push(`Prêmio: ${money(c.premium)} · Ticket médio: ${money(c.averageTicket)}`);
+      lines.push(`Apólices: ${c.policies} (+${c.entered} / −${c.left}) · Perda real: ${c.leftLoss} · Adiamento: ${c.leftDeferred}`);
+      const n = a.metrics?.nextMonth;
+      if (n && n.returning > 0) lines.push(`Volta em ${formatMonth(n.month)}: ${money(n.expected)} (${n.returning} adiamento(s))`);
+      lines.push('');
+    }
+    lines.push(`Ver no Vitta: ${location.origin}/analises`);
+    return `https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`;
   }
 
   protected paragraphs(text: string): string[] {

@@ -18,6 +18,11 @@ export class PortfolioAnalysesApi {
     return this.http.get<PortfolioAnalysisDto>(`${this.baseUrl}/${id}`);
   }
 
+  /** Envia agora uma análise já gerada: aos administradores e/ou a outros e-mails. */
+  send(id: string, toAdmins: boolean, extraRecipients: string[]): Observable<PortfolioAnalysisDto> {
+    return this.http.post<PortfolioAnalysisDto>(`${this.baseUrl}/${id}/send`, { toAdmins, extraRecipients });
+  }
+
   /** Gera agora; com sendEmail, manda aos administradores. */
   generate(sendEmail: boolean): Observable<PortfolioAnalysisDto> {
     return this.http.post<PortfolioAnalysisDto>(this.baseUrl, { sendEmail });
