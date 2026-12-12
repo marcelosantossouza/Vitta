@@ -109,8 +109,24 @@ internal sealed class PortfolioImportRepository(VittaDbContext db) : IPortfolioI
             .OrderByDescending(i => i.ReferenceMonth)
             .FirstOrDefaultAsync(ct);
 
+    public async Task<ImportChangeInfo?> GetChangeAsync(Guid changeId, CancellationToken ct = default)
+    {
+        var import = await db.PortfolioImports.AsNoTracking().Include(i => i.Changes)
+            .FirstOrDefaultAsync(i => i.Changes.Any(c => c.Id == changeId), ct);
+        return import is null ? null : new ImportChangeInfo(import.Id, import.InsurerId, import.ReferenceMonth, import.Changes.First(c => c.Id == changeId));
+    }
+
     public void Add(PortfolioImport import) => db.PortfolioImports.Add(import);
     public void Remove(PortfolioImport import) => db.PortfolioImports.Remove(import);
+}
+
+internal sealed class PortfolioOccurrenceRepository(VittaDbContext db) : IPortfolioOccurrenceRepository
+{
+    public Task<PortfolioOccurrence?> GetByIdAsync(Guid id, CancellationToken ct = default) => db.PortfolioOccurrences.FirstOrDefaultAsync(o => o.Id == id, ct);
+    public Task<bool> ExistsForChangeAsync(Guid portfolioChangeId, CancellationToken ct = default) =>
+        db.PortfolioOccurrences.AnyAsync(o => o.PortfolioChangeId == portfolioChangeId, ct);
+    public void Add(PortfolioOccurrence occurrence) => db.PortfolioOccurrences.Add(occurrence);
+    public void Remove(PortfolioOccurrence occurrence) => db.PortfolioOccurrences.Remove(occurrence);
 }
 
 internal sealed class UserRepository(VittaDbContext db) : IUserRepository

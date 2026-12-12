@@ -218,6 +218,27 @@ internal static class PortfolioEndpoints
     }
 }
 
+internal static class OccurrenceEndpoints
+{
+    /// <param name="PortfolioChangeId">Saida/mudanca da importacao (depois de importar).</param>
+    /// <param name="ClientId">Cliente (antes de importar); <paramref name="PolicyId"/> opcional.</param>
+    public sealed record CreateInput(Guid? PortfolioChangeId, Guid? ClientId, Guid? PolicyId, OccurrenceInput Occurrence);
+
+    public static void MapOccurrenceEndpoints(this IEndpointRouteBuilder app)
+    {
+        var g = app.MapGroup("/portfolio/occurrences").WithTags("Carteira");
+        g.MapGet("/", async (Guid clientId, ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetClientOccurrencesQuery(clientId), ct)));
+        g.MapPost("/", async (CreateInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new CreateOccurrenceCommand(i.PortfolioChangeId, i.ClientId, i.PolicyId, i.Occurrence), ct)) is var r && r.IsSuccess
+                ? Results.Created($"/api/portfolio/occurrences/{r.Value.Id}", r.Value)
+                : r.ToProblem());
+        g.MapPut("/{id:guid}", async (Guid id, OccurrenceInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new UpdateOccurrenceCommand(id, i), ct)).ToOk());
+        g.MapDelete("/{id:guid}", async (Guid id, ISender s, CancellationToken ct) => (await s.Send(new DeleteOccurrenceCommand(id), ct)).ToNoContent())
+            .RequireAuthorization(AuthPolicies.CanDelete);
+    }
+}
+
 internal static class InsurerEndpoints
 {
     public static void MapInsurerEndpoints(this IEndpointRouteBuilder app)

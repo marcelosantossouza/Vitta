@@ -13,7 +13,13 @@ namespace Vitta.Application.Features.Portfolio;
 
 public record PortfolioImportDto(
     Guid Id, Guid InsurerId, string InsurerName, DateOnly ReferenceMonth, string FileName, PortfolioImportStatus Status,
-    int TotalRows, int Entered, int Left, int Changed, bool IsFirstImport, DateTimeOffset CreatedAt);
+    int TotalRows, int Entered, int Left, int Changed, bool IsFirstImport, DateTimeOffset CreatedAt)
+{
+    /// <summary>Saidas com ocorrencia marcada ("2 saidas, as 2 explicadas").</summary>
+    public int LeftExplained { get; init; }
+    /// <summary>Saidas explicadas como adiamento (nao sao perda real).</summary>
+    public int LeftDeferred { get; init; }
+}
 
 public sealed record PortfolioImportDetailDto(
     Guid Id, Guid InsurerId, string InsurerName, DateOnly ReferenceMonth, string FileName, PortfolioImportStatus Status,
@@ -47,7 +53,11 @@ public sealed record MonthTotalsDto(DateOnly Month, int Policies, decimal Premiu
 
 public sealed record PortfolioChangeDto(
     Guid Id, Guid ImportId, DateOnly ReferenceMonth, string InsurerName, PortfolioChangeType Type, string PolicyNumber,
-    string HolderName, string? HolderCpf, string? Detail, Guid? ClientId);
+    string HolderName, string? HolderCpf, string? Detail, Guid? ClientId)
+{
+    /// <summary>Ocorrencia que explica a saida/mudanca (nula = sem explicacao).</summary>
+    public OccurrenceSummaryDto? Occurrence { get; init; }
+}
 
 /// <summary>Linha da carteira do mes (a "tabela final" da importacao).</summary>
 public sealed record PortfolioRowDto(

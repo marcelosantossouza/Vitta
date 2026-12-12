@@ -372,6 +372,103 @@ namespace Vitta.Persistence.Migrations.Postgres
                     b.ToTable("portfolio_imports", "vitta");
                 });
 
+            modelBuilder.Entity("Vitta.Domain.Portfolio.PortfolioOccurrence", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<Guid?>("ClientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateOnly?>("ExpectedReturnMonth")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("ExpectedRevenue")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<string>("HolderCpf")
+                        .HasMaxLength(11)
+                        .HasColumnType("character varying(11)");
+
+                    b.Property<string>("HolderName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Impact")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("InsurerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("MarkedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("MarkedByName")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<Guid?>("PolicyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PolicyNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid?>("PortfolioChangeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("ReferenceMonth")
+                        .HasColumnType("date");
+
+                    b.Property<Guid?>("ReplacementPolicyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ReplacementPolicyNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedByName")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId");
+
+                    b.HasIndex("HolderCpf");
+
+                    b.HasIndex("PortfolioChangeId");
+
+                    b.HasIndex("ReferenceMonth");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("portfolio_occurrences", "vitta");
+                });
+
             modelBuilder.Entity("Vitta.Domain.Prospects.Prospect", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1499,6 +1596,20 @@ namespace Vitta.Persistence.Migrations.Postgres
                     b.Navigation("Changes");
 
                     b.Navigation("Rows");
+                });
+
+            modelBuilder.Entity("Vitta.Domain.Portfolio.PortfolioOccurrence", b =>
+                {
+                    b.HasOne("Vitta.Domain.Clients.Client", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Vitta.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Vitta.Domain.Prospects.Prospect", b =>

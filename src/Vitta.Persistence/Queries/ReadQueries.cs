@@ -234,9 +234,10 @@ internal sealed class PortfolioQueries(VittaDbContext db) : IPortfolioQueries
     {
         var imports = await db.PortfolioImports.AsNoTracking().Include(i => i.Changes).ToListAsync(ct);
         var insurers = await InsurerNames(ct);
+        var occurrences = await MatchOccurrencesAsync(imports, ct);
         return imports
             .OrderByDescending(i => i.ReferenceMonth).ThenBy(i => insurers.GetValueOrDefault(i.InsurerId))
-            .Select(i => ToDto(i, insurers))
+            .Select(i => ToDto(i, insurers, occurrences))
             .ToList();
     }
 
@@ -258,16 +259,21 @@ internal sealed class PortfolioQueries(VittaDbContext db) : IPortfolioQueries
             previous is null ? null : MonthTotalsDto.From(previous.ReferenceMonth, previous.Rows.Select(r => r.ToRow()).ToList()));
 
         var insurers = await InsurerNames(ct);
-        var dto = ToDto(i, insurers);
+        var occurrences = await MatchOccurrencesAsync([i], ct);
+        var dto = ToDto(i, insurers, occurrences);
         var clientsByCpf = await ClientIdsByCpf(i.Changes.Select(c => c.HolderCpf), ct);
         var changes = i.Changes
             .OrderBy(c => c.Type == PortfolioChangeType.Left ? 0 : c.Type == PortfolioChangeType.Entered ? 1 : 2)
             .ThenBy(c => c.HolderName)
-            .Select(c => ToChangeDto(c, i, dto.InsurerName, clientsByCpf))
+            .Select(c => ToChangeDto(c, i, dto.InsurerName, clientsByCpf, occurrences))
             .ToList();
 
         return new PortfolioImportDetailDto(dto.Id, dto.InsurerId, dto.InsurerName, dto.ReferenceMonth, dto.FileName, dto.Status,
-            dto.TotalRows, dto.Entered, dto.Left, dto.Changed, dto.IsFirstImport, dto.CreatedAt, changes, totals);
+            dto.TotalRows, dto.Entered, dto.Left, dto.Changed, dto.IsFirstImport, dto.CreatedAt, changes, totals)
+        {
+            LeftExplained = dto.LeftExplained,
+            LeftDeferred = dto.LeftDeferred,
+        };
     }
 
     public async Task<IReadOnlyList<PortfolioRowDto>?> ListRowsAsync(Guid importId, CancellationToken ct = default)
@@ -298,7 +304,24 @@ internal sealed class PortfolioQueries(VittaDbContext db) : IPortfolioQueries
             .Take(take)
             .ToList();
         var clientsByCpf = await ClientIdsByCpf(exits.Select(e => e.Change.HolderCpf), ct);
-        return exits.Select(e => ToChangeDto(e.Change, e.Import, insurers.GetValueOrDefault(e.Import.InsurerId, "?"), clientsByCpf)).ToList();
+        var occurrences = await MatchOccurrencesAsync(imports, ct);
+        return exits.Select(e => ToChangeDto(e.Change, e.Import, insurers.GetValueOrDefault(e.Import.InsurerId, "?"), clientsByCpf, occurrences)).ToList();
+    }
+
+    /// <summary>Ocorrencia de cada saida/mudanca das importacoes (id da mudanca -> ocorrencia).</summary>
+    internal async Task<IReadOnlyDictionary<Guid, PortfolioOccurrence>> MatchOccurrencesAsync(IEnumerable<PortfolioImport> imports, CancellationToken ct)
+    {
+        var refs = imports
+            .SelectMany(i => i.Changes.Where(c => c.Type != PortfolioChangeType.Entered)
+                .Select(c => new ChangeRef(c.Id, i.InsurerId, i.ReferenceMonth, c.HolderCpf, c.PolicyNumber)))
+            .ToList();
+        if (refs.Count == 0)
+        {
+            return new Dictionary<Guid, PortfolioOccurrence>();
+        }
+
+        var occurrences = await db.PortfolioOccurrences.AsNoTracking().ToListAsync(ct);
+        return OccurrenceMatcher.Match(refs, occurrences);
     }
 
     private async Task<Dictionary<Guid, string>> InsurerNames(CancellationToken ct) =>
@@ -317,16 +340,31 @@ internal sealed class PortfolioQueries(VittaDbContext db) : IPortfolioQueries
         return all.Where(c => wanted.Contains(c.Cpf.Value)).ToDictionary(c => c.Cpf.Value, c => c.Id);
     }
 
-    private static PortfolioImportDto ToDto(PortfolioImport i, Dictionary<Guid, string> insurers) => new(
-        i.Id, i.InsurerId, insurers.GetValueOrDefault(i.InsurerId, "?"), i.ReferenceMonth, i.FileName, i.Status, i.TotalRows,
-        i.Changes.Count(c => c.Type == PortfolioChangeType.Entered),
-        i.Changes.Count(c => c.Type == PortfolioChangeType.Left),
-        i.Changes.Count(c => c.Type == PortfolioChangeType.Changed),
-        i.IsFirstImport, i.CreatedAt);
+    private static PortfolioImportDto ToDto(
+        PortfolioImport i, Dictionary<Guid, string> insurers, IReadOnlyDictionary<Guid, PortfolioOccurrence> occurrences)
+    {
+        var left = i.Changes.Where(c => c.Type == PortfolioChangeType.Left).ToList();
+        var explained = left.Select(c => occurrences.GetValueOrDefault(c.Id)).OfType<PortfolioOccurrence>().ToList();
+        return new PortfolioImportDto(
+            i.Id, i.InsurerId, insurers.GetValueOrDefault(i.InsurerId, "?"), i.ReferenceMonth, i.FileName, i.Status, i.TotalRows,
+            i.Changes.Count(c => c.Type == PortfolioChangeType.Entered),
+            left.Count,
+            i.Changes.Count(c => c.Type == PortfolioChangeType.Changed),
+            i.IsFirstImport, i.CreatedAt)
+        {
+            LeftExplained = explained.Count,
+            LeftDeferred = explained.Count(o => o.Impact == OccurrenceImpact.Deferral),
+        };
+    }
 
-    private static PortfolioChangeDto ToChangeDto(PortfolioChange c, PortfolioImport i, string insurerName, Dictionary<string, Guid> clients) => new(
+    private static PortfolioChangeDto ToChangeDto(
+        PortfolioChange c, PortfolioImport i, string insurerName, Dictionary<string, Guid> clients,
+        IReadOnlyDictionary<Guid, PortfolioOccurrence> occurrences) => new(
         c.Id, i.Id, i.ReferenceMonth, insurerName, c.Type, c.PolicyNumber, c.HolderName, c.HolderCpf, c.Detail,
-        c.HolderCpf is { } cpf && clients.TryGetValue(cpf, out var clientId) ? clientId : null);
+        c.HolderCpf is { } cpf && clients.TryGetValue(cpf, out var clientId) ? clientId : null)
+    {
+        Occurrence = occurrences.TryGetValue(c.Id, out var o) ? OccurrenceSummaryDto.From(o) : null,
+    };
 }
 
 internal sealed class DashboardQueries(VittaDbContext db, PortfolioQueries portfolio) : IDashboardQueries

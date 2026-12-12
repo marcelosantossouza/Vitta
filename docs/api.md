@@ -98,6 +98,22 @@ ProspectDto { id; name; phone; email; source; stage: ProspectStage; nextFollowUp
 | GET | `/portfolio/imports/{id}` | — | `PortfolioImportDetailDto` |
 | POST | `/portfolio/imports` | `multipart/form-data`: `insurerId`, `referenceMonth` (`yyyy-MM`), `file` (.xlsx ou .csv) | 201 `PortfolioImportDetailDto` · 400 · 409 (mês já importado) |
 | DELETE | `/portfolio/imports/{id}` | — | 204 |
+| GET | `/portfolio/occurrences?clientId=` | — | `PortfolioOccurrenceDto[]` (histórico do cliente) |
+| POST | `/portfolio/occurrences` | `{ portfolioChangeId? \| clientId + policyId?, occurrence: OccurrenceInput }` | 201 `PortfolioOccurrenceDto` · 409 (saída já explicada) |
+| PUT | `/portfolio/occurrences/{id}` | `OccurrenceInput` | 200 `PortfolioOccurrenceDto` |
+| DELETE | `/portfolio/occurrences/{id}` | — | 204 (corretor/admin) |
+
+**Ocorrências** explicam saídas e mudanças. Cada categoria diz se é **perda** ou **adiamento**:
+migração de plano e alteração de apólice/convênio são adiamento (a receita volta, com mês previsto, valor esperado e
+apólice nova); cancelamento, inadimplência, troca de corretor e falecimento são perda; "Outro" deixa escolher.
+Marcada antes de importar (no cliente), a ocorrência é ligada à saída pelo CPF + seguradora + apólice, até 2 meses
+antes ou 1 depois. `PortfolioImportDto` ganha `leftExplained` e `leftDeferred`; `PortfolioChangeDto.occurrence` traz o resumo.
+
+```ts
+OccurrenceInput { category: 'PlanMigration'|'PolicyChange'|'CancelledByClient'|'NonPayment'|'BrokerChange'|'Death'|'Other';
+                  impact?: 'Loss'|'Deferral' /* só "Other" */; description?; referenceMonth? /* yyyy-MM-01 */;
+                  expectedReturnMonth?; expectedRevenue?; replacementPolicyId?; replacementPolicyNumber? }
+```
 
 ```ts
 PortfolioChangeType = 'Entered' | 'Left' | 'Changed'

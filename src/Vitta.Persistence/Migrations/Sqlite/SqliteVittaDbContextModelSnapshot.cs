@@ -366,6 +366,103 @@ namespace Vitta.Persistence.Migrations.Sqlite
                     b.ToTable("portfolio_imports", (string)null);
                 });
 
+            modelBuilder.Entity("Vitta.Domain.Portfolio.PortfolioOccurrence", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ClientId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly?>("ExpectedReturnMonth")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double?>("ExpectedRevenue")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("HolderCpf")
+                        .HasMaxLength(11)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("HolderName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Impact")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("InsurerId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("MarkedById")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MarkedByName")
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("PolicyId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PolicyNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("PortfolioChangeId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("ReferenceMonth")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ReplacementPolicyId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReplacementPolicyNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("UpdatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("UpdatedByName")
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId");
+
+                    b.HasIndex("HolderCpf");
+
+                    b.HasIndex("PortfolioChangeId");
+
+                    b.HasIndex("ReferenceMonth");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("portfolio_occurrences", (string)null);
+                });
+
             modelBuilder.Entity("Vitta.Domain.Prospects.Prospect", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1493,6 +1590,20 @@ namespace Vitta.Persistence.Migrations.Sqlite
                     b.Navigation("Changes");
 
                     b.Navigation("Rows");
+                });
+
+            modelBuilder.Entity("Vitta.Domain.Portfolio.PortfolioOccurrence", b =>
+                {
+                    b.HasOne("Vitta.Domain.Clients.Client", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Vitta.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Vitta.Domain.Prospects.Prospect", b =>

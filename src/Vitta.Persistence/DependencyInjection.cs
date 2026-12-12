@@ -53,6 +53,7 @@ public static class DependencyInjection
         services.AddScoped<IProspectImportRepository, ProspectImportRepository>();
         services.AddScoped<IInsurerRepository, InsurerRepository>();
         services.AddScoped<IPortfolioImportRepository, PortfolioImportRepository>();
+        services.AddScoped<IPortfolioOccurrenceRepository, PortfolioOccurrenceRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IImportTemplateRepository, ImportTemplateRepository>();
         services.AddScoped<IAiSettingsRepository, AiSettingsRepository>();
@@ -75,6 +76,7 @@ public static class DependencyInjection
         services.AddScoped<PortfolioQueries>();
         services.AddScoped<IPortfolioQueries>(sp => sp.GetRequiredService<PortfolioQueries>());
         services.AddScoped<IDashboardQueries, DashboardQueries>();
+        services.AddScoped<Vitta.Application.Features.Portfolio.IOccurrenceQueries, OccurrenceQueries>();
         services.AddScoped<IImportTemplateQueries, ImportTemplateQueries>();
         return services;
     }

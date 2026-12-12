@@ -131,6 +131,7 @@ secured.MapClientEndpoints();
 secured.MapPolicyEndpoints();
 secured.MapProspectEndpoints();
 secured.MapPortfolioEndpoints();
+secured.MapOccurrenceEndpoints();
 secured.MapImportTemplateEndpoints();
 secured.MapSettingsEndpoints();
 secured.MapUserEndpoints();

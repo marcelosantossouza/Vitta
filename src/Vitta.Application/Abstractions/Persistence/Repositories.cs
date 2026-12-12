@@ -104,8 +104,20 @@ public interface IPortfolioImportRepository
     Task<bool> ExistsAsync(Guid insurerId, DateOnly referenceMonth, CancellationToken ct = default);
     /// <summary>Importacao imediatamente anterior ao mes informado (com as linhas carregadas).</summary>
     Task<PortfolioImport?> GetPreviousWithRowsAsync(Guid insurerId, DateOnly referenceMonth, CancellationToken ct = default);
+    /// <summary>Saida/mudanca de uma importacao, com a seguradora e o mes (sem tracking).</summary>
+    Task<ImportChangeInfo?> GetChangeAsync(Guid changeId, CancellationToken ct = default);
     void Add(PortfolioImport import);
     void Remove(PortfolioImport import);
+}
+
+public sealed record ImportChangeInfo(Guid ImportId, Guid InsurerId, DateOnly Month, PortfolioChange Change);
+
+public interface IPortfolioOccurrenceRepository
+{
+    Task<PortfolioOccurrence?> GetByIdAsync(Guid id, CancellationToken ct = default);
+    Task<bool> ExistsForChangeAsync(Guid portfolioChangeId, CancellationToken ct = default);
+    void Add(PortfolioOccurrence occurrence);
+    void Remove(PortfolioOccurrence occurrence);
 }
 
 public interface IUserRepository
