@@ -54,6 +54,7 @@ export class Shell {
         { path: '/clientes', label: 'Clientes', icon: 'users' },
         { path: '/apolices', label: 'Apólices', icon: 'policy' },
         { path: '/carteira', label: 'Importações', icon: 'upload' },
+        { path: '/analises', label: 'Análises com IA', icon: 'sparkles', adminOnly: true },
       ],
     },
     {

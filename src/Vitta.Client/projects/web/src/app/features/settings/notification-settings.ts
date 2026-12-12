@@ -75,7 +75,7 @@ const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
           <span class="hint">
             Toda segunda de manhã e depois de importar a carteira, marcar ocorrências ou mudar apólices (junta tudo num e-mail só,
             30 minutos depois da última mudança). Vai só para os usuários Administradores. Fica salva em
-            <a routerLink="/carteira/analises">Carteira → Análises</a>.
+            <a routerLink="/analises">Carteira → Análises</a>.
           </span>
         </div>
 

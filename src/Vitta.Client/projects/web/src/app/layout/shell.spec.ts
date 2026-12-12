@@ -32,7 +32,7 @@ describe('Shell', () => {
     login('Admin');
     const el = await render();
 
-    expect(el.querySelectorAll('nav a').length).toBe(10); // inclui Dashboard, Indicações (só administrador) e Redes sociais
+    expect(el.querySelectorAll('nav a').length).toBe(11); // inclui Dashboard, Análises com IA e Indicações (só administrador) e Redes sociais
     expect(Array.from(el.querySelectorAll('.group__title')).map(t => t.textContent?.trim())).toEqual(['Carteira', 'Vendas', 'Cadastros']);
     const admin = Array.from(el.querySelectorAll('.sidebar__footer a.settings')).map(a => a.textContent?.trim());
     expect(admin).toEqual(['Usuários', 'Configurações']);
@@ -47,6 +47,7 @@ describe('Shell', () => {
 
     expect(el.querySelectorAll('.sidebar__footer a.settings').length).toBe(0);
     expect(el.querySelector('nav a[href="/indicacoes"]')).toBeNull();
+    expect(el.querySelector('nav a[href="/analises"]')).toBeNull();
     expect(el.querySelector('.sidebar__user small')?.textContent).toContain('Assistente');
     expect(el.querySelector('a[href="/trocar-senha"]')).not.toBeNull();
   });
