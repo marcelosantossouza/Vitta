@@ -17,6 +17,10 @@
           }
         </div>
         <div class="actions">
+          <button class="btn" type="button" (click)="occurrenceDialog.set({ existing: null })"
+            title="Cancelamento, migração de plano, troca de apólice… marque antes de importar a carteira">
+            <vt-icon name="alert" [size]="16" /> Registrar ocorrência
+          </button>
           <a class="btn" [routerLink]="['/clientes', c.id, 'editar']"><vt-icon name="edit" [size]="16" /> Editar</a>
           @if (canDelete()) { <button class="btn btn--danger" type="button" (click)="deleteClient()"><vt-icon name="trash" [size]="16" /> Excluir</button> }
         </div>
@@ -85,6 +89,8 @@
                   <td class="actions">
                     <button class="btn btn--sm btn--ghost" type="button" (click)="openEditPolicy(p)"><vt-icon name="edit" [size]="14" /> Editar</button>
                     @if (p.status === 'Active') {
+                      <button class="btn btn--sm" type="button" (click)="occurrenceDialog.set({ existing: null, policyId: p.id })"
+                        title="Vai cancelar, migrou de plano, trocou de apólice…: marque já, antes da próxima importação">Ocorrência</button>
                       <button class="btn btn--sm" type="button" (click)="openEnd(p)">Encerrar</button>
                     } @else {
                       <button class="btn btn--sm btn--ghost" type="button" (click)="reactivate(p)"><vt-icon name="refresh" [size]="14" /> Reativar</button>
@@ -235,7 +241,7 @@
 
 @if (occurrenceDialog(); as d) {
   @if (occurrenceTarget(); as target) {
-    <vt-occurrence-dialog [target]="target" [existing]="d.existing" [policies]="client()?.policies ?? []" [canDelete]="canDelete()"
+    <vt-occurrence-dialog [target]="target" [existing]="d.existing" [policies]="client()?.policies ?? []" [canDelete]="canDelete()" [initialPolicyId]="d.policyId ?? null"
       (saved)="occurrenceSaved()" (closed)="occurrenceDialog.set(null)" />
   }
 }

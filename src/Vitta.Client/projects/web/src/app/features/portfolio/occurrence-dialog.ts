@@ -154,6 +154,8 @@ export class OccurrenceDialog implements OnInit {
   /** Apólices do cliente para escolher a apólice nova da migração. */
   readonly policies = input<PolicyDto[]>([]);
   readonly canDelete = input(false);
+  /** Apólice já escolhida (atalho na linha da apólice do cliente). */
+  readonly initialPolicyId = input<string | null>(null);
   readonly saved = output<PortfolioOccurrenceDto | null>();
   readonly closed = output<void>();
 
@@ -226,6 +228,9 @@ export class OccurrenceDialog implements OnInit {
       });
     } else if (t.kind === 'change') {
       this.form.patchValue({ referenceMonth: toMonthInput(t.change.referenceMonth) });
+    }
+    if (!e && t.kind === 'client' && this.initialPolicyId()) {
+      this.form.patchValue({ policyId: this.initialPolicyId()! });
     }
 
     // Adiamento: sugere a volta no mês seguinte à saída.

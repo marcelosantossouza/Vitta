@@ -49,7 +49,7 @@ export class ClientDetail implements OnInit {
   /** Ocorrencias da carteira do cliente (saidas e mudancas explicadas). */
   protected readonly occurrences = signal<PortfolioOccurrenceDto[]>([]);
   /** Dialogo de ocorrencia aberto: nova (null) ou editando uma. */
-  protected readonly occurrenceDialog = signal<{ existing: PortfolioOccurrenceDto | null } | null>(null);
+  protected readonly occurrenceDialog = signal<{ existing: PortfolioOccurrenceDto | null; policyId?: string } | null>(null);
   protected readonly impactLabels = OCCURRENCE_IMPACT_LABELS;
   protected readonly categoryLabel = occurrenceCategoryLabel;
   protected readonly occurrenceTarget = computed<OccurrenceTarget | null>(() => {
