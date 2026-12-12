@@ -20,13 +20,14 @@
       <div class="table-wrap">
         <table class="responsive">
           <thead>
-            <tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Situação</th><th>Último acesso</th><th></th></tr>
+            <tr><th>Nome</th><th>E-mail</th><th>Celular</th><th>Perfil</th><th>Situação</th><th>Último acesso</th><th></th></tr>
           </thead>
           <tbody>
             @for (u of users(); track u.id) {
               <tr [class.inactive]="!u.isActive">
                 <td data-label="Nome"><strong>{{ u.name }}</strong>@if (u.isMe) { <span class="badge badge--info">você</span> }</td>
                 <td data-label="E-mail">{{ u.email }}</td>
+                <td data-label="Celular" class="nowrap">{{ formatPhone(u.phone) || '—' }}</td>
                 <td data-label="Perfil"><span class="badge" [class.badge--primary]="u.role === 'Admin'">{{ roleLabels[u.role] }}</span></td>
                 <td data-label="Situação">
                   @if (!u.isActive) { <span class="badge badge--danger">Desativado</span> }
@@ -93,6 +94,13 @@
             <label class="field span-all">
               E-mail (login)
               <input type="email" [value]="email()" (input)="email.set($any($event.target).value)" maxlength="200" />
+            </label>
+          }
+          @if (d.mode !== 'password') {
+            <label class="field span-all">
+              Celular (WhatsApp)
+              <input type="tel" inputmode="tel" placeholder="(11) 98765-4321" [value]="phone()" (input)="phone.set($any($event.target).value)" maxlength="20" />
+              <span class="hint">Opcional. Para enviar a análise da carteira pelo WhatsApp com um clique.</span>
             </label>
           }
           @if (d.mode !== 'password') {

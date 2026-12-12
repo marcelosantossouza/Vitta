@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@ang
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import {
-  ANALYSIS_EMAIL_LABELS, ANALYSIS_TRIGGER_LABELS, PortfolioAnalysesApi, PortfolioAnalysisDto, PortfolioAnalysisListItemDto, formatMonth, variation,
+  ANALYSIS_EMAIL_LABELS, ANALYSIS_TRIGGER_LABELS, PortfolioAnalysesApi, PortfolioAnalysisDto, PortfolioAnalysisListItemDto, formatMonth, UsersApi, variation,
 } from '@vitta/core';
 import { EmptyState } from '../../shared/empty-state';
 import { Icon } from '../../shared/icon';
@@ -107,13 +107,22 @@ const money = (v: number | null | undefined) =>
                     <span class="hint">Separe por vírgula. Fica lembrado para o próximo envio.</span>
                   </label>
                   <div class="send__actions">
-                    <a class="btn" [href]="whatsAppUrl(a)" target="_blank" rel="noopener" title="Abre o WhatsApp com o texto pronto; você escolhe o contato">
-                      <vt-icon name="whatsapp" [size]="16" /> Enviar pelo WhatsApp
+                    @for (u of adminPhones(); track u.id) {
+                      <a class="btn" [href]="whatsAppUrl(a, u.phone)" target="_blank" rel="noopener" [title]="'Abre a conversa com ' + u.name + ' com o texto pronto'">
+                        <vt-icon name="whatsapp" [size]="16" /> WhatsApp · {{ firstName(u.name) }}
+                      </a>
+                    }
+                    <a class="btn" [class.btn--ghost]="adminPhones().length > 0" [href]="whatsAppUrl(a)" target="_blank" rel="noopener"
+                      title="Abre o WhatsApp com o texto pronto; você escolhe o contato">
+                      <vt-icon name="whatsapp" [size]="16" /> {{ adminPhones().length ? 'Outro contato' : 'Enviar pelo WhatsApp' }}
                     </a>
                     <button class="btn btn--primary" type="button" (click)="send(a)" [disabled]="sending()">
                       <vt-icon name="mail" [size]="16" /> {{ sending() ? 'Enviando…' : 'Enviar por e-mail' }}
                     </button>
                   </div>
+                  @if (adminPhones().length === 0) {
+                    <p class="muted small foot">Cadastre o celular dos administradores em <a routerLink="/usuarios">Usuários</a> para o WhatsApp abrir direto na conversa.</p>
+                  }
                   @if (a.model) { <p class="muted small foot">IA: {{ a.model }}</p> }
                 </div>
               </section>
@@ -215,6 +224,7 @@ const money = (v: number | null | undefined) =>
 })
 export class AnalysesPage implements OnInit {
   private readonly api = inject(PortfolioAnalysesApi);
+  private readonly users = inject(UsersApi);
   private readonly toast = inject(ToastService);
 
   protected readonly triggerLabels = ANALYSIS_TRIGGER_LABELS;
@@ -226,8 +236,16 @@ export class AnalysesPage implements OnInit {
   protected readonly sending = signal(false);
   protected readonly toAdmins = signal(true);
   protected readonly extra = signal(localStorage.getItem(EXTRA_KEY) ?? '');
+  /** Administradores ativos com celular: um botão de WhatsApp para cada. */
+  protected readonly adminPhones = signal<{ id: string; name: string; phone: string }[]>([]);
 
   ngOnInit(): void {
+    this.users.list().subscribe({
+      next: list => this.adminPhones.set(
+        list.filter(u => u.role === 'Admin' && u.isActive && u.phone).map(u => ({ id: u.id, name: u.name, phone: u.phone! })),
+      ),
+      error: () => this.adminPhones.set([]),
+    });
     this.api.list().subscribe({
       next: list => {
         this.list.set(list);
@@ -288,7 +306,7 @@ export class AnalysesPage implements OnInit {
   }
 
   /** WhatsApp sem custo: abre o app com o texto pronto e a pessoa escolhe o contato. */
-  protected whatsAppUrl(a: PortfolioAnalysisDto): string {
+  protected whatsAppUrl(a: PortfolioAnalysisDto, phone?: string): string {
     const lines: string[] = [`*Análise da carteira — ${formatMonth(a.referenceMonth)}*`, ''];
     if (a.summary) lines.push(a.summary, '');
     if (a.highlights.length) lines.push('*O que mudou*', ...a.highlights.map(h => `• ${h}`), '');
@@ -303,7 +321,13 @@ export class AnalysesPage implements OnInit {
       lines.push('');
     }
     lines.push(`Ver no Vitta: ${location.origin}/analises`);
-    return `https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`;
+    const digits = (phone ?? '').replace(/\D/g, '');
+    const to = digits.length === 10 || digits.length === 11 ? `55${digits}` : digits;
+    return `https://wa.me/${to}?text=${encodeURIComponent(lines.join('\n'))}`;
+  }
+
+  protected firstName(name: string): string {
+    return name.split(' ')[0];
   }
 
   protected paragraphs(text: string): string[] {

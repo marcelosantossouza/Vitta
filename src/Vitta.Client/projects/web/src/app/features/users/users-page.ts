@@ -42,6 +42,7 @@ export class UsersPage {
   // Campos do dialogo
   protected readonly name = signal('');
   protected readonly email = signal('');
+  protected readonly phone = signal('');
   protected readonly role = signal<UserRole>('Broker');
   protected readonly password = signal('');
 
@@ -62,6 +63,8 @@ export class UsersPage {
     });
   }
 
+  protected readonly formatPhone = formatPhone;
+
   protected lastLogin(u: UserListItemDto): string {
     return u.lastLoginAt ? formatDate(u.lastLoginAt) : 'nunca entrou';
   }
@@ -69,6 +72,7 @@ export class UsersPage {
   protected openCreate(): void {
     this.name.set('');
     this.email.set('');
+    this.phone.set('');
     this.role.set('Broker');
     this.password.set(generatePassword());
     this.open({ mode: 'create' });
@@ -76,6 +80,7 @@ export class UsersPage {
 
   protected openEdit(user: UserListItemDto): void {
     this.name.set(user.name);
+    this.phone.set(formatPhone(user.phone));
     this.role.set(user.role);
     this.open({ mode: 'edit', user });
   }
@@ -139,13 +144,13 @@ export class UsersPage {
     };
 
     if (d.mode === 'create') {
-      const request = { name: this.name().trim(), email: this.email().trim(), role: this.role(), temporaryPassword: this.password() };
+      const request = { name: this.name().trim(), email: this.email().trim(), role: this.role(), temporaryPassword: this.password(), phone: this.phone().trim() || null };
       this.api.create(request).subscribe({
         next: () => done('Usuário criado.', { name: request.name, email: request.email.toLowerCase(), password: request.temporaryPassword }),
         error: fail,
       });
     } else if (d.mode === 'edit') {
-      this.api.update(d.user.id, { name: this.name().trim(), role: this.role() }).subscribe({ next: () => done('Usuário atualizado.'), error: fail });
+      this.api.update(d.user.id, { name: this.name().trim(), role: this.role(), phone: this.phone().trim() || null }).subscribe({ next: () => done('Usuário atualizado.'), error: fail });
     } else {
       const password = this.password();
       this.api.resetPassword(d.user.id, password).subscribe({
@@ -171,4 +176,13 @@ export class UsersPage {
   protected instructions(i: { name: string; email: string; password: string }): string {
     return `Olá, ${i.name.split(' ')[0]}! Seu acesso à Vitta: ${location.origin} — login: ${i.email} — senha provisória: ${i.password} (você vai trocá-la no primeiro acesso).`;
   }
+}
+
+/** "11987654321" → "(11) 98765-4321". */
+export function formatPhone(digits: string | null | undefined): string {
+  if (!digits) return '';
+  const d = digits.startsWith('55') && digits.length > 11 ? digits.slice(2) : digits;
+  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return digits;
 }

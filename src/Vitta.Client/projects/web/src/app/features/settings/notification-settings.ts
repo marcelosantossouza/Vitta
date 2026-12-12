@@ -14,14 +14,15 @@ const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
   template: `
     <section class="card block">
       <div class="card__header">
-        <h2><vt-icon name="mail" [size]="18" /> E-mail diário</h2>
+        <h2><vt-icon name="mail" [size]="18" /> Resumo por e-mail</h2>
         @if (data(); as d) {
           @if (d.dailyEmailEnabled) { <span class="badge badge--success">Ligado</span> } @else { <span class="badge">Desligado</span> }
         }
       </div>
       <p class="muted small intro">
-        Todo dia, no horário escolhido, a Vitta envia um resumo: contatos de prospecção para hoje (e atrasados), saídas recentes
-        da carteira e sua comissão mensal. Cada pessoa recebe em cópia oculta. CPFs nunca vão no e-mail.
+        No horário escolhido, a Vitta envia um resumo, <strong>só nos dias com novidade</strong>: contato de prospecção marcado para o dia
+        ou mudança na carteira (importação, ocorrência, apólice). Traz também saídas recentes e sua comissão mensal. Cada pessoa
+        recebe o próprio e-mail. CPFs nunca vão no e-mail.
       </p>
 
       @if (loading()) {
@@ -40,7 +41,7 @@ const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 
         <label class="switch">
           <input type="checkbox" [checked]="enabled()" (change)="enabled.set($any($event.target).checked)" />
-          <span>Enviar o resumo todo dia</span>
+          <span>Enviar o resumo nos dias com novidade</span>
         </label>
 
         <div class="field">
@@ -73,9 +74,9 @@ const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
             <span>Análise da carteira com IA para os administradores</span>
           </label>
           <span class="hint">
-            Toda segunda de manhã e depois de importar a carteira, marcar ocorrências ou mudar apólices (junta tudo num e-mail só,
+            Toda segunda de manhã (e-mail; o WhatsApp é com um clique na tela de análises) e depois de importar a carteira, marcar ocorrências ou mudar apólices (junta tudo num e-mail só,
             30 minutos depois da última mudança). Vai só para os usuários Administradores. Fica salva em
-            <a routerLink="/analises">Carteira → Análises</a>.
+            <a routerLink="/analises">Análises com IA</a>.
           </span>
         </div>
 

@@ -57,6 +57,8 @@ export interface UserListItemDto {
   lastLoginAt: string | null;
   /** O próprio usuário logado (não pode mudar o próprio perfil nem se desativar). */
   isMe: boolean;
+  /** Celular com DDD, só dígitos (WhatsApp). */
+  phone?: string | null;
 }
 
 export interface CreateUserRequest {
@@ -64,11 +66,14 @@ export interface CreateUserRequest {
   email: string;
   role: UserRole;
   temporaryPassword: string;
+  phone?: string | null;
 }
 
 export interface UpdateUserRequest {
   name: string;
   role: UserRole;
+  /** Vazio apaga. */
+  phone?: string | null;
 }
 
 export const MIN_PASSWORD_LENGTH = 8;
