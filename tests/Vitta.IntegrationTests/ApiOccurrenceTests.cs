@@ -129,6 +129,20 @@ public sealed class ApiOccurrenceTests(ApiTenancyTests.Api api) : IClassFixture<
         Assert.Equal((2, 1), (metrics.GetProperty("series").GetArrayLength(), metrics.GetProperty("current").GetProperty("left").GetInt32()));
         Assert.False((await http.GetFromJsonAsync<JsonElement>($"/api/portfolio/metrics?insurerId={Guid.NewGuid()}")).GetProperty("hasData").GetBoolean());
 
+        // Envio forcado: so para outro e-mail (sem SMTP nos testes, fica registrado para quem iria).
+        var id = a.GetProperty("id").GetGuid();
+        var sent = await http.PostAsJsonAsync($"/api/portfolio/analyses/{id}/send", new { toAdmins = false, extraRecipients = new[] { " Irmao@Corretora.test " } });
+        Assert.Equal(HttpStatusCode.OK, sent.StatusCode);
+        var resent = await sent.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("irmao@corretora.test", Assert.Single(resent.GetProperty("recipients").EnumerateArray()).GetString());
+        Assert.Contains(resent.GetProperty("emailStatus").GetString(), new[] { "EmailNotConfigured", "Failed" });
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await http.PostAsJsonAsync($"/api/portfolio/analyses/{id}/send", new { toAdmins = false, extraRecipients = new[] { "sem-arroba" } })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await http.PostAsJsonAsync($"/api/portfolio/analyses/{id}/send", new { toAdmins = false, extraRecipients = Array.Empty<string>() })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await http.PostAsJsonAsync($"/api/portfolio/analyses/{Guid.NewGuid()}/send", new { toAdmins = true })).StatusCode);
+
         var list = await http.GetFromJsonAsync<JsonElement>("/api/portfolio/analyses");
         Assert.Equal(a.GetProperty("id").GetGuid(), Assert.Single(list.EnumerateArray()).GetProperty("id").GetGuid());
         var settings = await http.GetFromJsonAsync<JsonElement>("/api/settings/notifications");

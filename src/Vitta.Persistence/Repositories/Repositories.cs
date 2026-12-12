@@ -125,6 +125,9 @@ internal sealed class PortfolioAnalysisRepository(VittaDbContext db) : Vitta.App
     public Task<PortfolioAnalysis?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
         db.PortfolioAnalyses.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id, ct);
 
+    public Task<PortfolioAnalysis?> GetForUpdateAsync(Guid id, CancellationToken ct = default) =>
+        db.PortfolioAnalyses.FirstOrDefaultAsync(a => a.Id == id, ct);
+
     // Ordenacao em memoria: o SQLite (dev) nao ordena DateTimeOffset no SQL. Poucas analises por corretora.
     public async Task<PortfolioAnalysis?> LatestAsync(CancellationToken ct = default) =>
         (await db.PortfolioAnalyses.AsNoTracking().ToListAsync(ct)).MaxBy(a => a.CreatedAt);

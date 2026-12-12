@@ -18,6 +18,8 @@ namespace Vitta.Application.Features.Portfolio.Analytics;
 public interface IPortfolioAnalysisRepository
 {
     Task<PortfolioAnalysis?> GetByIdAsync(Guid id, CancellationToken ct = default);
+    /// <summary>Com tracking, para registrar um novo envio.</summary>
+    Task<PortfolioAnalysis?> GetForUpdateAsync(Guid id, CancellationToken ct = default);
     Task<PortfolioAnalysis?> LatestAsync(CancellationToken ct = default);
     /// <summary>Mais recentes primeiro (sem tracking).</summary>
     Task<IReadOnlyList<PortfolioAnalysis>> ListAsync(int take, CancellationToken ct = default);
@@ -104,6 +106,8 @@ public static class PortfolioAnalysisErrors
 {
     public static readonly Error NoData = Error.Validation("Analysis.NoData", "Importe a carteira de pelo menos um mês para gerar a análise.");
     public static readonly Error NotFound = Error.NotFound("Analysis.NotFound", "Análise não encontrada.");
+    public static readonly Error NoRecipients = Error.Validation("Analysis.NoRecipients", "Escolha pelo menos um destinatário.");
+    public static Error InvalidEmail(string email) => Error.Validation("Analysis.InvalidEmail", $"E-mail inválido: {email}");
 }
 
 // ---------- Consultar ----------
@@ -186,34 +190,89 @@ public sealed class GeneratePortfolioAnalysisHandler(
         return PortfolioAnalysisDto.From(analysis);
     }
 
-    private async Task SendAsync(PortfolioAnalysis analysis, PortfolioMetricsDto metrics, string brokerName, CancellationToken ct)
-    {
+    private async Task SendAsync(PortfolioAnalysis analysis, PortfolioMetricsDto metrics, string brokerName, CancellationToken ct) =>
         // So administradores da corretora (a analise traz valores de comissao).
-        var admins = (await users.ListAsync(ct))
+        await PortfolioAnalysisDelivery.SendAsync(email, logger, analysis, metrics, brokerName, await PortfolioAnalysisDelivery.AdminEmailsAsync(users, ct), ct);
+}
+
+/// <summary>Envio por e-mail de uma analise (automatico ou pelo botao), registrando status e destinatarios.</summary>
+public static class PortfolioAnalysisDelivery
+{
+    private static readonly System.Text.RegularExpressions.Regex EmailPattern = new(@"^[^\s@<>;,]+@[^\s@<>;,]+\.[^\s@<>;,]+$");
+
+    public static bool IsEmail(string value) => EmailPattern.IsMatch(value);
+
+    public static async Task<List<string>> AdminEmailsAsync(IUserRepository users, CancellationToken ct) =>
+        (await users.ListAsync(ct))
             .Where(u => u is { IsActive: true, Role: UserRole.Admin } && !string.IsNullOrWhiteSpace(u.Email))
             .Select(u => u.Email.Trim().ToLowerInvariant()).Distinct().ToList();
-        if (admins.Count == 0)
+
+    public static async Task SendAsync(
+        IEmailSender email, ILogger logger, PortfolioAnalysis analysis, PortfolioMetricsDto metrics, string brokerName, IReadOnlyList<string> recipients,
+        CancellationToken ct)
+    {
+        if (recipients.Count == 0)
         {
-            analysis.SetEmail(AnalysisEmailStatus.NoRecipients, admins);
+            analysis.SetEmail(AnalysisEmailStatus.NoRecipients, recipients);
             return;
         }
 
         if (!email.IsConfigured)
         {
-            analysis.SetEmail(AnalysisEmailStatus.EmailNotConfigured, admins);
+            analysis.SetEmail(AnalysisEmailStatus.EmailNotConfigured, recipients);
             return;
         }
 
         try
         {
-            await email.SendAsync(PortfolioAnalysisEmail.Build(admins, brokerName, analysis, metrics, email.AppUrl), ct);
-            analysis.SetEmail(AnalysisEmailStatus.Sent, admins);
+            await email.SendAsync(PortfolioAnalysisEmail.Build(recipients, brokerName, analysis, metrics, email.AppUrl), ct);
+            analysis.SetEmail(AnalysisEmailStatus.Sent, recipients);
         }
         catch (EmailSendException ex)
         {
             logger.LogWarning(ex, "Falha ao enviar a analise da carteira");
-            analysis.SetEmail(AnalysisEmailStatus.Failed, admins, ex.Message);
+            analysis.SetEmail(AnalysisEmailStatus.Failed, recipients, ex.Message);
         }
+    }
+}
+
+// ---------- Enviar de novo (botao) ----------
+
+/// <summary>Envia agora uma analise ja gerada: aos administradores e/ou a outros e-mails escolhidos na tela.</summary>
+public sealed record SendPortfolioAnalysisCommand(Guid Id, bool ToAdmins, IReadOnlyList<string>? ExtraRecipients) : ICommand<Result<PortfolioAnalysisDto>>;
+
+public sealed class SendPortfolioAnalysisHandler(
+    IPortfolioAnalysisRepository analyses,
+    IEmailSender email,
+    IUserRepository users,
+    ITenantRepository tenants,
+    ITenantContext tenant,
+    IUnitOfWork uow,
+    ILogger<SendPortfolioAnalysisHandler> logger) : ICommandHandler<SendPortfolioAnalysisCommand, Result<PortfolioAnalysisDto>>
+{
+    public async ValueTask<Result<PortfolioAnalysisDto>> Handle(SendPortfolioAnalysisCommand c, CancellationToken ct)
+    {
+        var extras = (c.ExtraRecipients ?? []).Select(e => e.Trim().ToLowerInvariant()).Where(e => e.Length > 0).ToList();
+        if (extras.FirstOrDefault(e => !PortfolioAnalysisDelivery.IsEmail(e)) is { } invalid)
+        {
+            return PortfolioAnalysisErrors.InvalidEmail(invalid);
+        }
+
+        var recipients = (c.ToAdmins ? await PortfolioAnalysisDelivery.AdminEmailsAsync(users, ct) : []).Concat(extras).Distinct().ToList();
+        if (recipients.Count == 0)
+        {
+            return PortfolioAnalysisErrors.NoRecipients;
+        }
+
+        if (await analyses.GetForUpdateAsync(c.Id, ct) is not { } analysis || PortfolioMetricsJson.Read(analysis.MetricsJson) is not { } metrics)
+        {
+            return PortfolioAnalysisErrors.NotFound;
+        }
+
+        var brokerName = tenant.TenantId is { } tid ? (await tenants.GetByIdAsync(tid, ct))?.Name ?? "Corretora" : "Corretora";
+        await PortfolioAnalysisDelivery.SendAsync(email, logger, analysis, metrics, brokerName, recipients, ct);
+        await uow.SaveChangesAsync(ct);
+        return PortfolioAnalysisDto.From(analysis);
     }
 }
 

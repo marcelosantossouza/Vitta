@@ -244,6 +244,7 @@ internal static class OccurrenceEndpoints
 internal static class PortfolioAnalysisEndpoints
 {
     public sealed record GenerateInput(bool SendEmail);
+    public sealed record SendAnalysisInput(bool ToAdmins, IReadOnlyList<string>? ExtraRecipients);
 
     /// <summary>Analise da carteira com IA: so administradores (traz comissao da corretora toda).</summary>
     public static void MapPortfolioAnalysisEndpoints(this IEndpointRouteBuilder app)
@@ -259,6 +260,9 @@ internal static class PortfolioAnalysisEndpoints
             (await s.Send(new GeneratePortfolioAnalysisCommand(AnalysisTrigger.Manual, i.SendEmail), ct)) is var r && r.IsSuccess
                 ? Results.Created($"/api/portfolio/analyses/{r.Value.Id}", r.Value)
                 : r.ToProblem());
+        // Envio forcado: aos administradores e/ou a outros e-mails (ex.: o dono da corretora que nao usa o sistema).
+        g.MapPost("/{id:guid}/send", async (Guid id, SendAnalysisInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new SendPortfolioAnalysisCommand(id, i.ToAdmins, i.ExtraRecipients), ct)).ToOk());
     }
 }
 

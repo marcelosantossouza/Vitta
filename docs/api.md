@@ -126,6 +126,7 @@ maiores/menores/mais antigos/mais novos e aniversários de apólice nos próximo
 | GET | `/portfolio/analyses` | — | `PortfolioAnalysisListItemDto[]` (mais recentes primeiro) |
 | GET | `/portfolio/analyses/{id}` | — | `PortfolioAnalysisDto` (comentário + `metrics`) |
 | POST | `/portfolio/analyses` | `{ sendEmail: boolean }` | 201 `PortfolioAnalysisDto` · 400 (sem carteira importada) |
+| POST | `/portfolio/analyses/{id}/send` | `{ toAdmins: boolean, extraRecipients?: string[] }` | `PortfolioAnalysisDto` com `emailStatus`/`recipients` · 400 (sem destinatário ou e-mail inválido) · 404 |
 
 Os números (`PortfolioMetricsDto`: evolução, ticket médio, perda x adiamento, receita esperada do próximo mês,
 5 maiores/menores clientes, concentração por seguradora, aniversários) são calculados pela API; o serviço de IA
