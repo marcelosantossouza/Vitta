@@ -14,6 +14,10 @@ export interface PortfolioImportDto {
   changed: number;
   isFirstImport: boolean;
   createdAt: string;
+  /** Saídas com ocorrência marcada ("2 saídas, as 2 explicadas"). */
+  leftExplained: number;
+  /** Saídas explicadas como adiamento (não são perda real). */
+  leftDeferred: number;
 }
 
 export interface PortfolioChangeDto {
@@ -27,6 +31,67 @@ export interface PortfolioChangeDto {
   holderCpf: string | null;
   detail: string | null;
   clientId: string | null;
+  /** Ocorrência que explica a saída/mudança (nula = sem explicação). */
+  occurrence: OccurrenceSummaryDto | null;
+}
+
+/** O que aconteceu com o cliente que saiu ou mudou. */
+export type OccurrenceCategory =
+  | 'PlanMigration' | 'PolicyChange' | 'CancelledByClient' | 'NonPayment' | 'BrokerChange' | 'Death' | 'Other';
+
+/** Perda real ou só adiamento (a receita volta depois). */
+export type OccurrenceImpact = 'Loss' | 'Deferral';
+
+export interface OccurrenceSummaryDto {
+  id: string;
+  category: OccurrenceCategory;
+  impact: OccurrenceImpact;
+  description: string | null;
+  /** yyyy-MM-01 */
+  expectedReturnMonth: string | null;
+  expectedRevenue: number | null;
+  replacementPolicyNumber: string | null;
+  markedByName: string | null;
+  createdAt: string;
+}
+
+/** Ocorrência no histórico do cliente. */
+export interface PortfolioOccurrenceDto extends OccurrenceSummaryDto {
+  clientId: string | null;
+  holderName: string;
+  holderCpf: string | null;
+  insurerId: string | null;
+  insurerName: string | null;
+  policyNumber: string | null;
+  policyId: string | null;
+  portfolioChangeId: string | null;
+  /** yyyy-MM-01: mês da saída/mudança. */
+  referenceMonth: string;
+  replacementPolicyId: string | null;
+  updatedByName: string | null;
+  updatedAt: string | null;
+}
+
+/** Campos editáveis da ocorrência. */
+export interface OccurrenceInput {
+  category: OccurrenceCategory;
+  /** Só vale para "Outro"; nas demais o impacto é o da categoria. */
+  impact?: OccurrenceImpact | null;
+  description?: string | null;
+  /** yyyy-MM-01 */
+  referenceMonth?: string | null;
+  expectedReturnMonth?: string | null;
+  expectedRevenue?: number | null;
+  replacementPolicyId?: string | null;
+  replacementPolicyNumber?: string | null;
+}
+
+/** Marcar ocorrência: na saída da importação (depois) ou no cliente (antes de importar). */
+export interface CreateOccurrenceRequest {
+  portfolioChangeId?: string | null;
+  clientId?: string | null;
+  policyId?: string | null;
+  occurrence: OccurrenceInput;
 }
 
 export interface PortfolioImportDetailDto extends PortfolioImportDto {

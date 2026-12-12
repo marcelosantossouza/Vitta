@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { AuthService, DashboardApi, DashboardDto, PROSPECT_STAGES, todayIso } from '@vitta/core';
+import { AuthService, DashboardApi, DashboardDto, occurrenceCategoryLabel, PROSPECT_STAGES, todayIso } from '@vitta/core';
 import { EmptyState } from '../../shared/empty-state';
 import { Icon } from '../../shared/icon';
 import { BrlPipe, ChangeTypePipe, IsoDatePipe, MonthPipe, PercentPipe, StagePipe } from '../../shared/pipes';
@@ -18,6 +18,7 @@ export class Dashboard {
   private readonly toast = inject(ToastService);
 
   protected readonly user = inject(AuthService).currentUser;
+  protected readonly categoryLabel = occurrenceCategoryLabel;
   protected readonly data = signal<DashboardDto | null>(null);
   protected readonly loading = signal(true);
   protected readonly failed = signal(false);

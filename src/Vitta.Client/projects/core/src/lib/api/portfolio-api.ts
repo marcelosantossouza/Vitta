@@ -2,7 +2,9 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../config/api-config';
-import { BookSyncResultDto, PortfolioImportDetailDto, PortfolioImportDto, PortfolioRowDto } from '../models/portfolio';
+import {
+  BookSyncResultDto, CreateOccurrenceRequest, OccurrenceInput, PortfolioImportDetailDto, PortfolioImportDto, PortfolioOccurrenceDto, PortfolioRowDto,
+} from '../models/portfolio';
 
 export interface UploadPortfolioRequest {
   /** Opcional quando o modelo (templateId) ja tem seguradora. */
@@ -44,6 +46,30 @@ export class PortfolioApi {
     form.append('referenceMonth', request.referenceMonth);
     form.append('file', request.file, request.file.name);
     return this.http.post<PortfolioImportDetailDto>(this.baseUrl, form);
+  }
+
+  delete(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/${id}`);
+  }
+}
+
+/** Ocorrências da carteira: explicam saídas e mudanças de cliente. */
+@Injectable({ providedIn: 'root' })
+export class OccurrencesApi {
+  private readonly http = inject(HttpClient);
+  private readonly baseUrl = `${inject(API_BASE_URL)}/portfolio/occurrences`;
+
+  /** Histórico do cliente (mais recentes primeiro). */
+  listByClient(clientId: string): Observable<PortfolioOccurrenceDto[]> {
+    return this.http.get<PortfolioOccurrenceDto[]>(this.baseUrl, { params: { clientId } });
+  }
+
+  create(request: CreateOccurrenceRequest): Observable<PortfolioOccurrenceDto> {
+    return this.http.post<PortfolioOccurrenceDto>(this.baseUrl, request);
+  }
+
+  update(id: string, input: OccurrenceInput): Observable<PortfolioOccurrenceDto> {
+    return this.http.put<PortfolioOccurrenceDto>(`${this.baseUrl}/${id}`, input);
   }
 
   delete(id: string): Observable<void> {

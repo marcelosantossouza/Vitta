@@ -1,6 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { BookSyncResultDto, bookSyncMessage, normalizeText, PortfolioApi, PortfolioChangeType, PortfolioImportDetailDto, PortfolioRowDto, variation } from '@vitta/core';
+import {
+  AuthService, BookSyncResultDto, bookSyncMessage, normalizeText, OCCURRENCE_IMPACT_LABELS, occurrenceCategoryLabel, PoliciesApi, PolicyDto,
+  PortfolioApi, PortfolioChangeDto, PortfolioChangeType, PortfolioImportDetailDto, PortfolioRowDto, variation,
+} from '@vitta/core';
+import { OccurrenceDialog } from './occurrence-dialog';
 import { EmptyState } from '../../shared/empty-state';
 import { Icon } from '../../shared/icon';
 import { BrlPipe, ChangeTypePipe, CpfPipe, IsoDatePipe, MonthPipe, PercentPipe } from '../../shared/pipes';
@@ -14,7 +18,7 @@ const percent = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
 
 @Component({
   selector: 'vt-import-detail',
-  imports: [RouterLink, Icon, EmptyState, MonthPipe, ChangeTypePipe, CpfPipe, IsoDatePipe, BrlPipe, PercentPipe],
+  imports: [RouterLink, Icon, EmptyState, MonthPipe, ChangeTypePipe, CpfPipe, IsoDatePipe, BrlPipe, PercentPipe, OccurrenceDialog],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './import-detail.html',
   styles: `
@@ -40,6 +44,8 @@ const percent = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
       font-size: 0.85rem; overflow-wrap: anywhere; }
     .extras span { color: var(--vt-muted); }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .occurrence { display: grid; gap: 0.2rem; justify-items: start; }
+    .occurrence small { color: var(--vt-muted); }
     .more { display: flex; justify-content: center; padding: 0.8rem 1rem; border-top: 1px solid var(--vt-border); }
   `,
 })
@@ -47,8 +53,42 @@ export class ImportDetail implements OnInit {
   private readonly api = inject(PortfolioApi);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
+  private readonly policiesApi = inject(PoliciesApi);
+  protected readonly canDelete = inject(AuthService).canDelete;
 
   readonly id = input.required<string>();
+
+  protected readonly impactLabels = OCCURRENCE_IMPACT_LABELS;
+  protected readonly categoryLabel = occurrenceCategoryLabel;
+  /** Saida/mudanca sendo explicada e as apolices do cliente (para ligar a apolice nova da migracao). */
+  protected readonly explaining = signal<{ change: PortfolioChangeDto; policies: PolicyDto[] } | null>(null);
+
+  protected explain(change: PortfolioChangeDto): void {
+    this.explaining.set({ change, policies: [] });
+    if (change.clientId) {
+      this.policiesApi.list({ clientId: change.clientId, pageSize: 100 }).subscribe({
+        next: page => this.explaining.update(e => (e && e.change.id === change.id ? { ...e, policies: page.items } : e)),
+      });
+    }
+  }
+
+  protected occurrenceSaved(): void {
+    this.explaining.set(null);
+    this.toast.success('Ocorrência salva.');
+    this.reload();
+  }
+
+  /** "2 saídas, as 2 explicadas (1 adiamento)". */
+  protected readonly exitsMessage = computed(() => {
+    const d = this.data();
+    if (!d || d.left === 0) return null;
+    const explained = d.leftExplained === d.left
+      ? (d.left === 1 ? 'explicada' : d.left === 2 ? 'as 2 explicadas' : `todas as ${d.left} explicadas`)
+      : d.leftExplained === 0 ? 'nenhuma explicada' : `${d.leftExplained} explicada(s), ${d.left - d.leftExplained} sem explicação`;
+    const loss = d.leftExplained - d.leftDeferred;
+    const split = d.leftExplained > 0 ? ` (${loss} perda(s) real(is), ${d.leftDeferred} adiamento(s))` : '';
+    return `${d.left} ${d.left === 1 ? 'saída' : 'saídas'}, ${explained}${split}.`;
+  });
 
   protected readonly data = signal<PortfolioImportDetailDto | null>(null);
   /** Resultado do cadastro automatico (vem da tela de importacao) ou do botao "Atualizar cadastro". */
@@ -147,6 +187,10 @@ export class ImportDetail implements OnInit {
     const tab = this.tab();
     return tab === 'all' ? d.changes : d.changes.filter(c => c.type === tab);
   });
+
+  private reload(): void {
+    this.api.get(this.id()).subscribe({ next: d => this.data.set(d) });
+  }
 
   ngOnInit(): void {
     this.api.get(this.id()).subscribe({

@@ -126,6 +126,11 @@
                     <strong>{{ c.holderName }}</strong>
                   }
                   <span class="muted small">{{ c.insurerName }} · apólice {{ c.policyNumber }}{{ c.detail ? ' · ' + c.detail : '' }}</span>
+                  @if (c.occurrence; as o) {
+                    <span class="small"><span [class]="'badge ' + (o.impact === 'Deferral' ? 'badge--info' : 'badge--warning')">{{ o.impact === 'Deferral' ? 'Adiamento' : 'Perda' }}</span> {{ categoryLabel(o.category) }}</span>
+                  } @else {
+                    <span class="muted small">Sem explicação</span>
+                  }
                 </div>
                 <a class="badge badge--danger" [routerLink]="['/carteira', c.importId]">{{ c.type | changeType }} · {{ c.referenceMonth | month }}</a>
               </li>

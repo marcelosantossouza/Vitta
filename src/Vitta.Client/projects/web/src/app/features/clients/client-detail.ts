@@ -2,18 +2,23 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, si
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import {
-  ClientDetailDto, ClientsApi, InsurerDto, InsurersApi, PoliciesApi, PolicyDto, PolicyEndStatus,
-  POLICY_STATUS_LABELS, problemMessage, todayIso, AuthService } from '@vitta/core';
+  ClientDetailDto, ClientsApi, InsurerDto, InsurersApi, OCCURRENCE_IMPACT_LABELS, occurrenceCategoryLabel, OccurrencesApi, PoliciesApi,
+  PolicyDto, PolicyEndStatus, PortfolioOccurrenceDto, POLICY_STATUS_LABELS, problemMessage, todayIso, AuthService } from '@vitta/core';
+import { DatePipe } from '@angular/common';
+import { OccurrenceDialog, OccurrenceTarget } from '../portfolio/occurrence-dialog';
 import { EmptyState } from '../../shared/empty-state';
 import { Icon } from '../../shared/icon';
 import { ContactHistory } from '../contacts/contact-history';
-import { BrlPipe, IsoDatePipe, PercentPipe, PolicyStatusPipe } from '../../shared/pipes';
+import { BrlPipe, IsoDatePipe, MonthPipe, PercentPipe, PolicyStatusPipe } from '../../shared/pipes';
 import { ToastService } from '../../shared/toast.service';
 import { Observable } from 'rxjs';
 
 @Component({
   selector: 'vt-client-detail',
-  imports: [RouterLink, ReactiveFormsModule, Icon, EmptyState, BrlPipe, IsoDatePipe, PercentPipe, PolicyStatusPipe, ContactHistory],
+  imports: [
+    RouterLink, ReactiveFormsModule, DatePipe, Icon, EmptyState, BrlPipe, IsoDatePipe, MonthPipe, PercentPipe, PolicyStatusPipe, ContactHistory,
+    OccurrenceDialog,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './client-detail.html',
   styleUrl: './client-detail.scss',
@@ -24,6 +29,7 @@ export class ClientDetail implements OnInit {
   private readonly clientsApi = inject(ClientsApi);
   private readonly policiesApi = inject(PoliciesApi);
   private readonly insurersApi = inject(InsurersApi);
+  private readonly occurrencesApi = inject(OccurrencesApi);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
   private readonly fb = inject(NonNullableFormBuilder);
@@ -39,6 +45,17 @@ export class ClientDetail implements OnInit {
   /** Apolice aberta para edicao no dialogo (nulo = nova apolice). */
   protected readonly editingPolicy = signal<PolicyDto | null>(null);
   protected readonly dialogError = signal<string | null>(null);
+
+  /** Ocorrencias da carteira do cliente (saidas e mudancas explicadas). */
+  protected readonly occurrences = signal<PortfolioOccurrenceDto[]>([]);
+  /** Dialogo de ocorrencia aberto: nova (null) ou editando uma. */
+  protected readonly occurrenceDialog = signal<{ existing: PortfolioOccurrenceDto | null } | null>(null);
+  protected readonly impactLabels = OCCURRENCE_IMPACT_LABELS;
+  protected readonly categoryLabel = occurrenceCategoryLabel;
+  protected readonly occurrenceTarget = computed<OccurrenceTarget | null>(() => {
+    const c = this.client();
+    return c ? { kind: 'client', clientId: c.id, clientName: c.fullName, policies: c.policies } : null;
+  });
 
   protected readonly endStatuses: { value: PolicyEndStatus; label: string }[] = [
     { value: 'Cancelled', label: POLICY_STATUS_LABELS.Cancelled },
@@ -81,7 +98,18 @@ export class ClientDetail implements OnInit {
     this.insurersApi.list().subscribe({ next: list => this.insurers.set(list) });
   }
 
+  protected loadOccurrences(): void {
+    this.occurrencesApi.listByClient(this.id()).subscribe({ next: list => this.occurrences.set(list) });
+  }
+
+  protected occurrenceSaved(): void {
+    this.occurrenceDialog.set(null);
+    this.toast.success('Ocorrência salva.');
+    this.loadOccurrences();
+  }
+
   protected load(): void {
+    this.loadOccurrences();
     this.clientsApi.get(this.id()).subscribe({
       next: c => {
         this.client.set(c);

@@ -105,7 +105,12 @@
                     <td data-label="Mudaram" class="num muted">—</td>
                   } @else {
                     <td data-label="Entraram" class="num"><span class="badge" [class.badge--success]="item.entered > 0">+{{ item.entered }}</span></td>
-                    <td data-label="Saíram" class="num"><span class="badge" [class.badge--danger]="item.left > 0">−{{ item.left }}</span></td>
+                    <td data-label="Saíram" class="num">
+                      <span class="badge" [class.badge--danger]="item.left > item.leftExplained">−{{ item.left }}</span>
+                      @if (item.left > 0) {
+                        <span class="muted small explained">{{ item.leftExplained === item.left ? 'todas explicadas' : item.leftExplained + ' de ' + item.left + ' explicadas' }}</span>
+                      }
+                    </td>
                     <td data-label="Mudaram" class="num"><span class="badge" [class.badge--warning]="item.changed > 0">{{ item.changed }}</span></td>
                   }
                   <td class="actions">

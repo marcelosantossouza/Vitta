@@ -98,6 +98,44 @@
       }
     </section>
 
+    <section class="card card--flush occurrences">
+      <div class="card__header">
+        <div>
+          <h2>Ocorrências da carteira</h2>
+          <p class="muted small">Saídas e mudanças explicadas: perda real ou adiamento (a receita volta depois).</p>
+        </div>
+        <button class="btn btn--sm" type="button" (click)="occurrenceDialog.set({ existing: null })"><vt-icon name="plus" [size]="16" /> Registrar ocorrência</button>
+      </div>
+      @if (occurrences().length === 0) {
+        <vt-empty-state icon="info" title="Nenhuma ocorrência" text="Se o cliente avisar que vai cancelar, migrar de plano ou trocar a apólice, registre aqui, mesmo antes de importar a carteira." />
+      } @else {
+        <ul class="occurrence-list">
+          @for (o of occurrences(); track o.id) {
+            <li>
+              <div class="occurrence-list__head">
+                <span [class]="'badge ' + (o.impact === 'Deferral' ? 'badge--info' : 'badge--danger')">{{ impactLabels[o.impact] }}</span>
+                <strong>{{ categoryLabel(o.category) }}</strong>
+                <span class="muted small">{{ o.referenceMonth | month }}@if (o.policyNumber) { · {{ o.insurerName }} {{ o.policyNumber }} }</span>
+                <button class="btn btn--sm btn--ghost" type="button" (click)="occurrenceDialog.set({ existing: o })"><vt-icon name="edit" [size]="14" /> Editar</button>
+              </div>
+              @if (o.description) { <p class="occurrence-list__text">{{ o.description }}</p> }
+              @if (o.impact === 'Deferral' && (o.expectedReturnMonth || o.expectedRevenue !== null || o.replacementPolicyNumber)) {
+                <p class="occurrence-list__text">
+                  @if (o.expectedReturnMonth) { Volta prevista em {{ o.expectedReturnMonth | month }}. }
+                  @if (o.expectedRevenue !== null) { Receita esperada {{ o.expectedRevenue | brl }}. }
+                  @if (o.replacementPolicyNumber) { Apólice nova {{ o.replacementPolicyNumber }}. }
+                </p>
+              }
+              <p class="muted small">
+                Marcada por {{ o.markedByName || 'alguém' }} em {{ o.createdAt | date: 'dd/MM/yyyy HH:mm' }}
+                @if (o.updatedAt) { · editada por {{ o.updatedByName || 'alguém' }} em {{ o.updatedAt | date: 'dd/MM/yyyy HH:mm' }} }
+              </p>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
     <section class="card history">
       <div class="card__header"><h2>Histórico de contatos</h2></div>
       <vt-contact-history [clientId]="c.id" [tall]="true" />
@@ -193,4 +231,11 @@
       </div>
     </form>
   </div>
+}
+
+@if (occurrenceDialog(); as d) {
+  @if (occurrenceTarget(); as target) {
+    <vt-occurrence-dialog [target]="target" [existing]="d.existing" [policies]="client()?.policies ?? []" [canDelete]="canDelete()"
+      (saved)="occurrenceSaved()" (closed)="occurrenceDialog.set(null)" />
+  }
 }

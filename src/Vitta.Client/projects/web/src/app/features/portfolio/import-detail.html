@@ -102,11 +102,13 @@
         </div>
       </div>
     } @else if (d.left > 0) {
-      <div class="alert alert--warning">
-        <vt-icon name="alert" [size]="18" />
+      <div class="alert" [class.alert--warning]="d.leftExplained < d.left">
+        <vt-icon [name]="d.leftExplained < d.left ? 'alert' : 'check'" [size]="18" />
         <div>
-          <strong>{{ d.left }} apólice(s) saíram da carteira neste mês.</strong>
-          <p>Pode ser cancelamento, falta de pagamento ou troca de corretor. Vale entrar em contato com esses clientes.</p>
+          <strong>{{ exitsMessage() }}</strong>
+          @if (d.leftExplained < d.left) {
+            <p>Pode ser cancelamento, falta de pagamento, troca de corretor ou só uma migração de plano. Use "Explicar" em cada saída: adiamentos não contam como perda.</p>
+          }
         </div>
       </div>
     }
@@ -141,7 +143,7 @@
           <div class="table-wrap" style="margin-top: 1rem">
             <table class="responsive">
               <thead>
-                <tr><th>Tipo</th><th>Segurado</th><th>CPF</th><th>Apólice</th><th>Detalhe</th><th></th></tr>
+                <tr><th>Tipo</th><th>Segurado</th><th>CPF</th><th>Apólice</th><th>Detalhe</th><th>Ocorrência</th><th></th></tr>
               </thead>
               <tbody>
                 @for (c of visible(); track c.id) {
@@ -151,6 +153,19 @@
                     <td data-label="CPF" class="mono nowrap">{{ (c.holderCpf | cpf) || '—' }}</td>
                     <td data-label="Apólice" class="mono">{{ c.policyNumber }}</td>
                     <td data-label="Detalhe">{{ c.detail || '—' }}</td>
+                    <td data-label="Ocorrência">
+                      @if (c.type === 'Entered') {
+                        —
+                      } @else if (c.occurrence; as o) {
+                        <button class="occurrence btn btn--ghost btn--sm" type="button" (click)="explain(c)" title="Editar ocorrência">
+                          <span [class]="'badge ' + (o.impact === 'Deferral' ? 'badge--info' : 'badge--danger')">{{ impactLabels[o.impact] }}</span>
+                          <span>{{ categoryLabel(o.category) }}</span>
+                          @if (o.impact === 'Deferral' && o.expectedReturnMonth) { <small>volta em {{ o.expectedReturnMonth | month }}</small> }
+                        </button>
+                      } @else {
+                        <button class="btn btn--sm" type="button" (click)="explain(c)"><vt-icon name="edit" [size]="14" /> Explicar</button>
+                      }
+                    </td>
                     <td class="actions">
                       @if (c.clientId) {
                         <a class="btn btn--sm" [routerLink]="['/clientes', c.clientId]">Ver cliente <vt-icon name="arrow-right" [size]="14" /></a>
@@ -285,3 +300,8 @@
     <div class="card"><div class="skeleton" style="height: 10rem"></div></div>
   }
 </div>
+
+@if (explaining(); as e) {
+  <vt-occurrence-dialog [target]="{ kind: 'change', change: e.change }" [existing]="e.change.occurrence" [policies]="e.policies"
+    [canDelete]="canDelete()" (saved)="occurrenceSaved()" (closed)="explaining.set(null)" />
+}
