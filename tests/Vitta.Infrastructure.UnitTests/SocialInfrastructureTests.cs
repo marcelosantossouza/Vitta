@@ -75,9 +75,37 @@ public class PostArtRendererTests
 {
     private readonly PostArtRenderer _renderer = new();
 
-    private static PostArtSpec Spec(string headline = "Seguro de vida é um ato de amor por quem fica", string accent = "#0f6e5c", byte[]? logo = null) =>
+    private static PostArtSpec Spec(string headline = "Seguro de vida é um ato de amor por quem fica", string accent = "#0f6e5c", byte[]? logo = null,
+        byte[]? photo = null) =>
         new(headline, "Proteção financeira para a sua família em qualquer fase da vida", "Seguro de vida",
-            new SocialBrand("ARG Corretora de Seguros", "202012345", accent, "@argcorretora", null), logo);
+            new SocialBrand("ARG Corretora de Seguros", "202012345", accent, "@argcorretora", null), logo, photo);
+
+    [Theory]
+    [InlineData(PostArtVariant.Feed, 1080, 1350, "#0f6e5c")]
+    [InlineData(PostArtVariant.Google, 1200, 900, "#0f6e5c")]
+    [InlineData(PostArtVariant.Feed, 1080, 1350, "#ffd400")] // cor clara: com foto o texto continua branco
+    public void Renders_WithPhoto_CoveringTheBackground(PostArtVariant variant, int width, int height, string accent)
+    {
+        // VITTA_ART_PHOTO=/caminho/foto.jpg usa uma foto real (para olhar o resultado).
+        var real = Environment.GetEnvironmentVariable("VITTA_ART_PHOTO");
+        var photo = string.IsNullOrEmpty(real) ? PhotoJpg() : File.ReadAllBytes(real);
+
+        var png = _renderer.Render(Spec(accent: accent, logo: LogoPng(), photo: photo), variant);
+
+        using var bitmap = SKBitmap.Decode(png);
+        Assert.Equal(width, bitmap.Width);
+        Assert.Equal(height, bitmap.Height);
+        Assert.NotEqual(_renderer.Render(Spec(accent: accent, logo: LogoPng()), variant), png);
+        Save(png, $"art-photo-{variant}-{accent.TrimStart('#')}");
+    }
+
+    [Fact]
+    public void InvalidPhoto_FallsBackToColor()
+    {
+        var png = _renderer.Render(Spec(photo: [1, 2, 3]), PostArtVariant.Feed);
+
+        Assert.NotNull(SKBitmap.Decode(png));
+    }
 
     [Theory]
     [InlineData(PostArtVariant.Feed, 1080, 1350)]
@@ -135,6 +163,24 @@ public class PostArtRendererTests
         return image.Encode(SKEncodedImageFormat.Png, 100).ToArray();
     }
 
+    /// <summary>"Foto" de paisagem (ceu, sol e grama) em JPG.</summary>
+    private static byte[] PhotoJpg()
+    {
+        using var surface = SKSurface.Create(new SKImageInfo(1600, 1067));
+        var c = surface.Canvas;
+        using (var sky = new SKPaint { Shader = SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(0, 700), [SKColor.Parse("#7fb8e6"), SKColor.Parse("#f3d9a4")], SKShaderTileMode.Clamp) })
+        {
+            c.DrawRect(0, 0, 1600, 1067, sky);
+        }
+
+        using var sun = new SKPaint { Color = SKColor.Parse("#ffcf5a"), IsAntialias = true };
+        c.DrawCircle(1150, 330, 120, sun);
+        using var grass = new SKPaint { Color = SKColor.Parse("#4f8a3c"), IsAntialias = true };
+        c.DrawRect(0, 700, 1600, 367, grass);
+        using var image = surface.Snapshot();
+        return image.Encode(SKEncodedImageFormat.Jpeg, 85).ToArray();
+    }
+
     /// <summary>VITTA_ART_DIR=/caminho dotnet test ... grava as artes para olhar.</summary>
     private static void Save(byte[] png, string name)
     {
@@ -143,6 +189,114 @@ public class PostArtRendererTests
         {
             File.WriteAllBytes(Path.Combine(dir, name + ".png"), png);
         }
+    }
+}
+
+public class PexelsPhotoServiceTests
+{
+    private sealed class FakeHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
+    {
+        public List<HttpRequestMessage> Calls { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Calls.Add(request);
+            return Task.FromResult(respond(request));
+        }
+    }
+
+    private const string PhotoJson = """
+        {"id": 3807517, "width": 4000, "height": 6000, "url": "https://www.pexels.com/photo/familia-3807517/",
+         "photographer": "Ana Souza", "photographer_url": "https://www.pexels.com/@ana", "alt": "Família no parque",
+         "src": {"large2x": "https://images.pexels.com/photos/3807517/a.jpeg?w=1880", "large": "https://images.pexels.com/photos/3807517/a.jpeg?h=650",
+                 "medium": "https://images.pexels.com/photos/3807517/a.jpeg?h=350", "small": "https://images.pexels.com/photos/3807517/a.jpeg?h=130"}}
+        """;
+
+    private static readonly SocialOptions WithKey = new() { Photos = new SocialOptions.PhotoOptions { PexelsApiKey = "chave-pexels" } };
+
+    private static HttpResponseMessage Json(string body, System.Net.HttpStatusCode status = System.Net.HttpStatusCode.OK) =>
+        new(status) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") };
+
+    [Fact]
+    public async Task Search_SendsKeyAndLocale_AndMapsPhotos()
+    {
+        var handler = new FakeHandler(_ => Json($$"""{"page": 1, "photos": [{{PhotoJson}}, {"id": 0}]}"""));
+        var service = new PexelsPhotoService(new HttpClient(handler), WithKey);
+
+        var photos = await service.SearchAsync("família no parque", 1, 6, "pt-BR");
+
+        var photo = Assert.Single(photos);
+        Assert.Equal("pexels:3807517", photo.Ref);
+        Assert.Equal("Ana Souza", photo.Photographer);
+        Assert.Contains("h=350", photo.ThumbUrl);
+        var call = Assert.Single(handler.Calls);
+        Assert.Equal("chave-pexels", call.Headers.GetValues("Authorization").Single());
+        Assert.Contains("query=fam%C3%ADlia%20no%20parque", call.RequestUri!.AbsoluteUri);
+        Assert.Contains("locale=pt-BR", call.RequestUri!.Query);
+        Assert.Contains("per_page=6", call.RequestUri!.Query);
+    }
+
+    [Fact]
+    public async Task Download_FetchesByIdThenTheLargeImage()
+    {
+        var handler = new FakeHandler(r => r.RequestUri!.Host == "api.pexels.com"
+            ? Json(PhotoJson)
+            : new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent([0xFF, 0xD8, 0xFF, 1, 2, 3]) });
+        var service = new PexelsPhotoService(new HttpClient(handler), WithKey);
+
+        var file = await service.DownloadAsync("pexels:3807517");
+
+        Assert.NotNull(file);
+        Assert.Equal(6, file.Data.Length);
+        Assert.Equal("https://www.pexels.com/photo/familia-3807517/", file.Photo.PageUrl);
+        Assert.Equal("/v1/photos/3807517", handler.Calls[0].RequestUri!.AbsolutePath);
+        Assert.Contains("w=1880", handler.Calls[1].RequestUri!.Query);
+    }
+
+    [Theory]
+    [InlineData("pexels:abc")]
+    [InlineData("pexels:-1")]
+    [InlineData("unsplash:123")]
+    [InlineData("https://evil.test/a.jpg")]
+    public async Task Download_RejectsUnknownRefs_WithoutCalling(string photoRef)
+    {
+        var handler = new FakeHandler(_ => throw new InvalidOperationException("nao deveria chamar"));
+
+        Assert.Null(await new PexelsPhotoService(new HttpClient(handler), WithKey).DownloadAsync(photoRef));
+        Assert.Empty(handler.Calls);
+    }
+
+    [Fact]
+    public async Task Download_RefusesImagesOutsidePexels()
+    {
+        var json = PhotoJson.Replace("https://images.pexels.com/photos/3807517/a.jpeg?w=1880", "https://evil.test/a.jpg");
+        var handler = new FakeHandler(_ => Json(json));
+
+        Assert.Null(await new PexelsPhotoService(new HttpClient(handler), WithKey).DownloadAsync("pexels:3807517"));
+        Assert.Single(handler.Calls);
+    }
+
+    [Theory]
+    [InlineData(System.Net.HttpStatusCode.Unauthorized, "chave")]
+    [InlineData(System.Net.HttpStatusCode.TooManyRequests, "limite")]
+    [InlineData(System.Net.HttpStatusCode.InternalServerError, "500")]
+    public async Task Errors_BecomeStockPhotoException(System.Net.HttpStatusCode status, string message)
+    {
+        var service = new PexelsPhotoService(new HttpClient(new FakeHandler(_ => Json("{}", status))), WithKey);
+
+        var ex = await Assert.ThrowsAsync<StockPhotoException>(() => service.SearchAsync("family", 1, 6, null));
+        Assert.Contains(message, ex.Message);
+    }
+
+    [Fact]
+    public async Task WithoutKey_IsDisabled_AndDoesNothing()
+    {
+        var handler = new FakeHandler(_ => throw new InvalidOperationException("nao deveria chamar"));
+        var service = new PexelsPhotoService(new HttpClient(handler), new SocialOptions());
+
+        Assert.False(service.IsEnabled);
+        Assert.Empty(await service.SearchAsync("family", 1, 6, null));
+        Assert.Null(await service.DownloadAsync("pexels:1"));
     }
 }
 

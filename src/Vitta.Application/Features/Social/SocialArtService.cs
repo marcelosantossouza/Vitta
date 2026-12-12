@@ -5,7 +5,8 @@ using Vitta.Domain.Social;
 namespace Vitta.Application.Features.Social;
 
 /// <summary>Arte dos posts: previa ao vivo (editor), arte fixa gravada na aprovacao e URL publica que a Meta/Google baixam.</summary>
-public sealed class SocialArtService(IPostArtRenderer renderer, ISocialPostRepository posts, ISecretProtector protector, SocialOptions options)
+public sealed class SocialArtService(
+    IPostArtRenderer renderer, ISocialPostRepository posts, SocialPhotoService photos, ISecretProtector protector, SocialOptions options)
 {
     public static IReadOnlyList<PostArtVariant> VariantsFor(IEnumerable<SocialChannel> channels)
     {
@@ -27,15 +28,20 @@ public sealed class SocialArtService(IPostArtRenderer renderer, ISocialPostRepos
     public static PostArtVariant VariantFor(SocialChannel channel) =>
         channel == SocialChannel.GoogleBusiness ? PostArtVariant.Google : PostArtVariant.Feed;
 
-    public byte[] Render(string headline, string? subtitle, string? topic, SocialBrandInfo brand, PostArtVariant variant) =>
-        renderer.Render(new PostArtSpec(headline, subtitle, topic, brand.Brand, brand.Logo), variant);
+    public byte[] Render(string headline, string? subtitle, string? topic, SocialBrandInfo brand, PostArtVariant variant, byte[]? photo = null) =>
+        renderer.Render(new PostArtSpec(headline, subtitle, topic, brand.Brand, brand.Logo, photo), variant);
+
+    /// <summary>Arte do post com os textos e a foto salvos.</summary>
+    public async Task<byte[]> RenderAsync(SocialPost post, SocialBrandInfo brand, PostArtVariant variant, CancellationToken ct) =>
+        Render(post.Headline, post.Subtitle, post.TopicLabel, brand, variant, await photos.LoadAsync(post, ct));
 
     /// <summary>Grava a arte de cada variante usada pelo post (na aprovacao, com a marca atual).</summary>
     public async Task StoreAsync(SocialPost post, SocialBrandInfo brand, CancellationToken ct)
     {
+        var photo = await photos.LoadAsync(post, ct);
         foreach (var variant in VariantsFor(post.Channels))
         {
-            var png = Render(post.Headline, post.Subtitle, post.TopicLabel, brand, variant);
+            var png = Render(post.Headline, post.Subtitle, post.TopicLabel, brand, variant, photo);
             var existing = await posts.GetImageAsync(post.Id, variant, ct);
             if (existing is null)
             {

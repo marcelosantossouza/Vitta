@@ -21,6 +21,7 @@ public sealed class SocialOptions
 
     public MetaOptions Meta { get; init; } = new();
     public GoogleOptions Google { get; init; } = new();
+    public PhotoOptions Photos { get; init; } = new();
 
     public sealed class MetaOptions
     {
@@ -33,6 +34,12 @@ public sealed class SocialOptions
     {
         public string? ClientId { get; init; }
         public string? ClientSecret { get; init; }
+    }
+
+    /// <summary>Banco de fotos gratuito (Pexels: uso comercial liberado, sem atribuicao obrigatoria). Uma chave para todas as corretoras.</summary>
+    public sealed class PhotoOptions
+    {
+        public string? PexelsApiKey { get; init; }
     }
 
     public bool IsConfigured(SocialNetwork network) =>
@@ -63,13 +70,39 @@ public interface ISecretProtector
 public sealed class SecretProtectionException(string message, Exception? inner = null) : Exception(message, inner);
 
 /// <param name="Logo">PNG/JPG/WebP do logo (Site), ou nulo.</param>
-public sealed record PostArtSpec(string Headline, string? Subtitle, string? TopicLabel, SocialBrand Brand, byte[]? Logo);
+/// <param name="Photo">Foto do banco de imagens (JPG), ou nula = fundo na cor da marca.</param>
+public sealed record PostArtSpec(string Headline, string? Subtitle, string? TopicLabel, SocialBrand Brand, byte[]? Logo, byte[]? Photo = null);
 
 /// <summary>Monta a arte do post com a marca da corretora (PNG).</summary>
 public interface IPostArtRenderer
 {
     byte[] Render(PostArtSpec spec, PostArtVariant variant);
 }
+
+// ---------- Banco de fotos ----------
+
+/// <param name="Ref">Identificador estavel ("pexels:12345").</param>
+/// <param name="ThumbUrl">Miniatura para escolher no editor.</param>
+/// <param name="PageUrl">Pagina da foto no banco (credito).</param>
+public sealed record StockPhoto(string Ref, string ThumbUrl, string Photographer, string? PhotographerUrl, string PageUrl, string? Alt,
+    int Width, int Height);
+
+public sealed record StockPhotoFile(StockPhoto Photo, byte[] Data);
+
+/// <summary>Busca e baixa fotos de um banco gratuito. Lanca <see cref="StockPhotoException"/> se o banco nao responder.</summary>
+public interface IStockPhotoService
+{
+    /// <summary>Falso = sem chave no servidor: posts so com a arte de cor.</summary>
+    bool IsEnabled { get; }
+
+    /// <param name="locale">"pt-BR" para buscas digitadas pelo corretor; nulo = ingles (buscas da IA).</param>
+    Task<IReadOnlyList<StockPhoto>> SearchAsync(string query, int page, int perPage, string? locale, CancellationToken ct = default);
+
+    /// <summary>Baixa a foto em tamanho bom para a arte. Nulo = a foto nao existe mais.</summary>
+    Task<StockPhotoFile?> DownloadAsync(string photoRef, CancellationToken ct = default);
+}
+
+public sealed class StockPhotoException(string message, Exception? inner = null) : Exception(message, inner);
 
 // ---------- Redes ----------
 

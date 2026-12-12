@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Vitta.Application.Abstractions.Ai;
+using Vitta.Application.Abstractions.Social;
 using Vitta.Application.Abstractions.Tenancy;
 using Vitta.Application.Features.Social;
 using Vitta.Domain.Social;
@@ -29,6 +30,7 @@ public sealed class ApiSocialTests : IClassFixture<ApiSocialTests.Api>
     {
         private readonly TestDatabase _db = new();
         public FakeSocialAi Ai { get; } = new();
+        public FakeStockPhotos Photos { get; } = new();
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
@@ -49,6 +51,7 @@ public sealed class ApiSocialTests : IClassFixture<ApiSocialTests.Api>
             builder.ConfigureTestServices(services =>
             {
                 services.AddSingleton<IAiService>(Ai);
+                services.AddSingleton<IStockPhotoService>(Photos);
                 // Os agendadores nao rodam nos testes: o teste chama a rodada de publicacao quando quer.
                 foreach (var hosted in services.Where(d => d.ServiceType == typeof(IHostedService)).ToList())
                 {
@@ -97,8 +100,9 @@ public sealed class ApiSocialTests : IClassFixture<ApiSocialTests.Api>
         return (id, Client(await LoginAsync($"admin@{slug}.test")));
     }
 
-    private static object Settings(string[]? channels = null) => new
+    private static object Settings(string[]? channels = null, bool usePhotos = true) => new
     {
+        usePhotos,
         insurerIds = Array.Empty<Guid>(),
         insuranceTypes = new[] { "vida", "acidentes" },
         generalTopics = new[] { "Planejamento financeiro da família" },
@@ -370,6 +374,109 @@ public sealed class ApiSocialTests : IClassFixture<ApiSocialTests.Api>
         }
     }
 
+    [Fact]
+    public async Task Photos_AutoPickedOnGenerate_ChangedAndRemovedInEditor()
+    {
+        var (_, http) = await NewTenantAsync();
+        await http.PutAsJsonAsync("/api/settings/site", Site("202012345"));
+        await ConnectAsync(http, "Meta");
+        Assert.True((await http.GetFromJsonAsync<JsonElement>("/api/social/settings")).GetProperty("photosAvailable").GetBoolean());
+
+        // Gerar: a IA sugere a cena e a Vitta usa a primeira foto.
+        await http.PutAsJsonAsync("/api/social/settings", Settings());
+        var ids = (await (await http.PostAsJsonAsync("/api/social/posts/generate", new { days = 2 })).Content.ReadFromJsonAsync<Guid[]>())!;
+        var generated = await http.GetFromJsonAsync<JsonElement>($"/api/social/posts/{ids[0]}");
+        Assert.True(generated.GetProperty("hasPhoto").GetBoolean());
+        Assert.Equal("family park", generated.GetProperty("photoQuery").GetString());
+        Assert.Equal("Fotógrafo 1", generated.GetProperty("photoCredit").GetString());
+
+        // Opcoes no editor: a busca da IA (em ingles) ou uma busca livre (em portugues).
+        var options = await http.GetFromJsonAsync<JsonElement>($"/api/social/photos?postId={ids[0]}");
+        Assert.Equal("family park", options.GetProperty("query").GetString());
+        Assert.Equal(6, options.GetProperty("photos").GetArrayLength());
+        Assert.Null(_api.Photos.LastLocale);
+        await http.GetFromJsonAsync<JsonElement>("/api/social/photos?q=fam%C3%ADlia&page=2");
+        Assert.Equal(("família", 2, "pt-BR"), (_api.Photos.LastQuery, _api.Photos.LastPage, _api.Photos.LastLocale));
+
+        // Post aprovado: trocar a foto volta para rascunho.
+        var created = await http.PostAsJsonAsync("/api/social/posts", ManualPost(DateTimeOffset.UtcNow.AddDays(1), ["Instagram"]));
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        Assert.False((await http.GetFromJsonAsync<JsonElement>($"/api/social/posts/{id}")).GetProperty("hasPhoto").GetBoolean());
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsync($"/api/social/posts/{id}/approve", null)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PutAsJsonAsync($"/api/social/posts/{id}/photo", new { photoRef = "pexels:5" })).StatusCode);
+        var withPhoto = await http.GetFromJsonAsync<JsonElement>($"/api/social/posts/{id}");
+        Assert.Equal("Draft", withPhoto.GetProperty("status").GetString());
+        Assert.Equal("Fotógrafo 5", withPhoto.GetProperty("photoCredit").GetString());
+        Assert.Equal(2, withPhoto.GetProperty("artVersion").GetInt32());
+        Assert.Equal(HttpStatusCode.OK, (await http.GetAsync($"/api/social/posts/{id}/art/Feed")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await http.PostAsJsonAsync("/api/social/art/preview", new { headline = "Teste", postId = id })).StatusCode);
+
+        // Aprovar grava a arte com a foto.
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsync($"/api/social/posts/{id}/approve", null)).StatusCode);
+        await http.PostAsync($"/api/social/posts/{id}/unapprove", null);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await http.PutAsJsonAsync($"/api/social/posts/{id}/photo", new { photoRef = "pexels:404" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await http.DeleteAsync($"/api/social/posts/{id}/photo")).StatusCode);
+        Assert.False((await http.GetFromJsonAsync<JsonElement>($"/api/social/posts/{id}")).GetProperty("hasPhoto").GetBoolean());
+
+        // Outra corretora nao mexe na foto.
+        var (_, other) = await NewTenantAsync();
+        Assert.Equal(HttpStatusCode.NotFound, (await other.PutAsJsonAsync($"/api/social/posts/{id}/photo", new { photoRef = "pexels:5" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Photos_OffInSettings_OrWithoutServerKey()
+    {
+        var (_, http) = await NewTenantAsync();
+        await http.PutAsJsonAsync("/api/social/settings", Settings(usePhotos: false));
+        Assert.False((await http.GetFromJsonAsync<JsonElement>("/api/social/settings")).GetProperty("usePhotos").GetBoolean());
+        var ids = (await (await http.PostAsJsonAsync("/api/social/posts/generate", new { days = 3 })).Content.ReadFromJsonAsync<Guid[]>())!;
+        Assert.False((await http.GetFromJsonAsync<JsonElement>($"/api/social/posts/{ids[0]}")).GetProperty("hasPhoto").GetBoolean());
+
+        _api.Photos.Enabled = false;
+        try
+        {
+            Assert.False((await http.GetFromJsonAsync<JsonElement>("/api/social/settings")).GetProperty("photosAvailable").GetBoolean());
+            var options = await http.GetFromJsonAsync<JsonElement>($"/api/social/photos?postId={ids[0]}");
+            Assert.False(options.GetProperty("enabled").GetBoolean());
+            var set = await http.PutAsJsonAsync($"/api/social/posts/{ids[0]}/photo", new { photoRef = "pexels:1" });
+            Assert.Equal(HttpStatusCode.BadRequest, set.StatusCode);
+            Assert.Contains("PEXELS_API_KEY", await set.Content.ReadAsStringAsync());
+        }
+        finally
+        {
+            _api.Photos.Enabled = true;
+        }
+    }
+
+    /// <summary>Banco de fotos falso: "pexels:N" e do "Fotógrafo N"; "pexels:404" nao existe.</summary>
+    public sealed class FakeStockPhotos : IStockPhotoService
+    {
+        // PNG 1x1.
+        private static readonly byte[] Png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
+
+        public bool Enabled { get; set; } = true;
+        public bool IsEnabled => Enabled;
+        public string? LastQuery { get; private set; }
+        public int LastPage { get; private set; }
+        public string? LastLocale { get; private set; }
+
+        private static StockPhoto Photo(int n) => new($"pexels:{n}", $"https://images.pexels.com/{n}-thumb.jpg", $"Fotógrafo {n}", null,
+            $"https://www.pexels.com/photo/{n}/", null, 1600, 1067);
+
+        public Task<IReadOnlyList<StockPhoto>> SearchAsync(string query, int page, int perPage, string? locale, CancellationToken ct = default)
+        {
+            (LastQuery, LastPage, LastLocale) = (query, page, locale);
+            return Task.FromResult<IReadOnlyList<StockPhoto>>(Enumerable.Range(1, perPage).Select(Photo).ToList());
+        }
+
+        public Task<StockPhotoFile?> DownloadAsync(string photoRef, CancellationToken ct = default) =>
+            Task.FromResult(photoRef == "pexels:404" || !photoRef.StartsWith("pexels:", StringComparison.Ordinal)
+                ? null
+                : new StockPhotoFile(Photo(int.Parse(photoRef[7..], System.Globalization.CultureInfo.InvariantCulture)), Png));
+    }
+
     /// <summary>IA falsa: um post por espaco do calendario.</summary>
     public sealed class FakeSocialAi : IAiService
     {
@@ -386,7 +493,7 @@ public sealed class ApiSocialTests : IClassFixture<ApiSocialTests.Api>
             }
 
             var posts = request.Slots.Select(s => new SocialAiPost($"Post sobre {s.TopicLabel}", "Subtítulo", $"Legenda sobre {s.TopicLabel}.",
-                "Resumo Google", ["#vida"], [])).ToList();
+                "Resumo Google", ["#vida"], [], "family park")).ToList();
             return Task.FromResult(new SocialPostsResult(posts, "fake/model"));
         }
 

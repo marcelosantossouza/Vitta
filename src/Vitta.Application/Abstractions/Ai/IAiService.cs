@@ -45,8 +45,10 @@ public sealed record SocialPostsRequest(
     SocialAiBrand Brand, string Tone, IReadOnlyList<string> Hashtags, IReadOnlyList<SocialAiSlot> Slots, IReadOnlyList<string> Avoid,
     LlmChoice? Llm = null);
 
+/// <param name="PhotoQuery">Busca sugerida para o banco de fotos (em ingles).</param>
 public sealed record SocialAiPost(
-    string Headline, string? Subtitle, string Caption, string? GoogleSummary, IReadOnlyList<string> Hashtags, IReadOnlyList<string> ComplianceNotes);
+    string Headline, string? Subtitle, string Caption, string? GoogleSummary, IReadOnlyList<string> Hashtags, IReadOnlyList<string> ComplianceNotes,
+    string? PhotoQuery = null);
 
 /// <param name="Model">"anthropic/claude-haiku-5-5".</param>
 public sealed record SocialPostsResult(IReadOnlyList<SocialAiPost> Posts, string Model);

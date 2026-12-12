@@ -53,6 +53,7 @@ public abstract class VittaDbContext(DbContextOptions options, ITenantContext te
     public DbSet<SocialConnectRequest> SocialConnectRequests => Set<SocialConnectRequest>();
     public DbSet<SocialPost> SocialPosts => Set<SocialPost>();
     public DbSet<SocialPostImage> SocialPostImages => Set<SocialPostImage>();
+    public DbSet<SocialPostPhoto> SocialPostPhotos => Set<SocialPostPhoto>();
 
     /// <summary>Lido pelo filtro global a cada consulta (o EF parametriza a propriedade do contexto).</summary>
     public Guid? CurrentTenantId => tenant.TenantId;

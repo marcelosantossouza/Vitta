@@ -16,6 +16,7 @@ public sealed class SocialGenerator(
     IAiSettingsRepository aiSettings,
     IAiService ai,
     SocialBrandService brands,
+    SocialPhotoService photos,
     TimeProvider time)
 {
     public const int MaxDays = 60;
@@ -80,8 +81,17 @@ public sealed class SocialGenerator(
             var post = SocialPost.Create(content, AppClock.BrazilToUtc(slot.Date, slot.Time), settings.DefaultChannels, result.Model, text.ComplianceNotes);
             if (post.IsSuccess)
             {
+                post.Value.SetPhotoQuery(text.PhotoQuery);
                 posts.Add(post.Value);
                 created.Add(post.Value);
+            }
+        }
+
+        if (settings.UsePhotos)
+        {
+            foreach (var post in created)
+            {
+                await photos.TryAutoPickAsync(post, ct);
             }
         }
 

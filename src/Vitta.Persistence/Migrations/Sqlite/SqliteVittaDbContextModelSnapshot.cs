@@ -977,6 +977,22 @@ namespace Vitta.Persistence.Migrations.Sqlite
                     b.Property<Guid?>("InsurerId")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("PhotoCredit")
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PhotoPageUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PhotoQuery")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PhotoRef")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
                     b.Property<long>("ScheduledFor")
                         .HasColumnType("INTEGER");
 
@@ -1054,6 +1070,43 @@ namespace Vitta.Persistence.Migrations.Sqlite
                     b.ToTable("social_post_images", (string)null);
                 });
 
+            modelBuilder.Entity("Vitta.Domain.Social.SocialPostPhoto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<string>("PhotoRef")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("PostId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("UpdatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PostId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("social_post_photos", (string)null);
+                });
+
             modelBuilder.Entity("Vitta.Domain.Social.SocialSettings", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1113,6 +1166,11 @@ namespace Vitta.Persistence.Migrations.Sqlite
 
                     b.Property<long?>("UpdatedAt")
                         .HasColumnType("INTEGER");
+
+                    b.Property<bool>("UsePhotos")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(true);
 
                     b.Property<string>("WeekdaysText")
                         .IsRequired()
@@ -1608,6 +1666,21 @@ namespace Vitta.Persistence.Migrations.Sqlite
                 });
 
             modelBuilder.Entity("Vitta.Domain.Social.SocialPostImage", b =>
+                {
+                    b.HasOne("Vitta.Domain.Social.SocialPost", null)
+                        .WithMany()
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Vitta.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Vitta.Domain.Social.SocialPostPhoto", b =>
                 {
                     b.HasOne("Vitta.Domain.Social.SocialPost", null)
                         .WithMany()

@@ -19,7 +19,8 @@ public sealed record SocialPostDto(
     Guid Id, DateTimeOffset ScheduledFor, SocialPostStatus Status, SocialTopicKind TopicKind, string TopicLabel, Guid? InsurerId,
     string Headline, string? Subtitle, string Caption, string? GoogleSummary, IReadOnlyList<string> Hashtags,
     IReadOnlyList<string> ComplianceWarnings, string? GeneratedBy, DateTimeOffset? ApprovedAt, int ArtVersion,
-    IReadOnlyList<SocialTargetDto> Targets, string FinalCaption, string FinalGoogleText);
+    IReadOnlyList<SocialTargetDto> Targets, string FinalCaption, string FinalGoogleText,
+    bool HasPhoto, string? PhotoQuery, string? PhotoCredit, string? PhotoPageUrl);
 
 internal static class SocialPostMapping
 {
@@ -29,7 +30,8 @@ internal static class SocialPostMapping
         p.Targets.OrderBy(t => t.Channel)
             .Select(t => new SocialTargetDto(t.Channel, t.Status, t.Attempts, t.NextAttemptAt, t.PublishedAt, t.Permalink, t.LastError)).ToList(),
         SocialText.BuildCaption(p.Caption, p.Hashtags, brand),
-        SocialText.BuildGoogleText(p.GoogleSummary ?? p.Caption, brand));
+        SocialText.BuildGoogleText(p.GoogleSummary ?? p.Caption, brand),
+        p.HasPhoto, p.PhotoQuery, p.PhotoCredit, p.PhotoPageUrl);
 }
 
 // ---------- Listar / detalhar ----------
@@ -169,6 +171,11 @@ public sealed class RewriteSocialPostHandler(
         var result = post.Rewrite(p.Headline, p.Subtitle, p.Caption, p.GoogleSummary, p.Hashtags, rewritten.Model, p.ComplianceNotes);
         if (result.IsSuccess)
         {
+            if (p.PhotoQuery is not null)
+            {
+                post.SetPhotoQuery(p.PhotoQuery); // a foto fica; a busca sugerida acompanha o texto novo
+            }
+
             await uow.SaveChangesAsync(ct);
         }
 
@@ -270,20 +277,24 @@ public sealed class GetSocialPostArtHandler(ISocialPostRepository posts, SocialB
             return stored.Data;
         }
 
-        return art.Render(post.Headline, post.Subtitle, post.TopicLabel, await brands.GetAsync(ct), q.Variant);
+        return await art.RenderAsync(post, await brands.GetAsync(ct), q.Variant, ct);
     }
 }
 
 /// <summary>Previa enquanto o corretor digita (nada e salvo).</summary>
-public sealed record PreviewSocialArtQuery(string Headline, string? Subtitle, string? TopicLabel, PostArtVariant Variant) : IQuery<byte[]>;
+/// <param name="PostId">Post sendo editado: a previa usa a foto dele.</param>
+public sealed record PreviewSocialArtQuery(string Headline, string? Subtitle, string? TopicLabel, PostArtVariant Variant, Guid? PostId = null)
+    : IQuery<byte[]>;
 
-public sealed class PreviewSocialArtHandler(SocialBrandService brands, SocialArtService art) : IQueryHandler<PreviewSocialArtQuery, byte[]>
+public sealed class PreviewSocialArtHandler(ISocialPostRepository posts, SocialPhotoService photos, SocialBrandService brands, SocialArtService art)
+    : IQueryHandler<PreviewSocialArtQuery, byte[]>
 {
     public async ValueTask<byte[]> Handle(PreviewSocialArtQuery q, CancellationToken ct)
     {
         var headline = SocialTextLimits.Cut(q.Headline, SocialText.HeadlineMax) ?? "Título do post";
+        var photo = q.PostId is { } id && await posts.GetByIdAsync(id, ct) is { } post ? await photos.LoadAsync(post, ct) : null;
         return art.Render(headline, SocialTextLimits.Cut(q.Subtitle, SocialText.SubtitleMax), SocialTextLimits.Cut(q.TopicLabel, 120),
-            await brands.GetAsync(ct), q.Variant);
+            await brands.GetAsync(ct), q.Variant, photo);
     }
 }
 

@@ -21,6 +21,7 @@ HEADLINE_MAX = 70
 SUBTITLE_MAX = 120
 CAPTION_MAX = 1800
 GOOGLE_MAX = 1300
+PHOTO_QUERY_MAX = 100
 MAX_SLOTS = 30
 
 
@@ -58,6 +59,8 @@ class GeneratedPost(CamelModel):
     google_summary: str
     hashtags: list[str] = []
     compliance_notes: list[str] = []
+    # Busca para o banco de fotos (em ingles), ex.: "family picnic park".
+    photo_query: str | None = None
 
 
 class GenerateResponse(CamelModel):
@@ -96,6 +99,7 @@ class _Post(BaseModel):
     google_summary: str
     hashtags: list[str]
     compliance_notes: list[str]
+    photo_query: str
 
 
 class _Batch(BaseModel):
@@ -114,6 +118,12 @@ NAO coloque hashtags nem o registro SUSEP na legenda: a Vitta acrescenta no fina
 - google_summary: versao para o Google Meu Negocio, ate {GOOGLE_MAX} caracteres, sem hashtags e sem emojis.
 - hashtags: de 3 a 6 hashtags em portugues, sem repetir as fixas da corretora.
 - compliance_notes: avisos para o corretor conferir antes de aprovar (vazio se nao houver).
+- photo_query: busca EM INGLES para um banco de fotos gratuito (Pexels), de 2 a 5 palavras, descrevendo uma cena \
+real e positiva que combine com o post. Ex.: seguro de vida -> "family picnic park"; acidentes pessoais -> \
+"woman running park"; previdencia ou renda -> "couple planning finances home"; doencas graves -> "senior couple walking beach".
+
+Regras da foto: pessoas comuns em momentos bons (familia, vida ativa, planejamento, cuidado). Nada de hospital, \
+doenca, acidente, velorio, caixao, armas, dinheiro em especie, logotipos ou marcas.
 
 Regras OBRIGATORIAS (conteudo regulado pela SUSEP e pelo Codigo de Defesa do Consumidor):
 1. Conteudo educativo e honesto. Nunca prometa indenizacao, aprovacao, cobertura "total" ou "garantida": \
@@ -196,6 +206,7 @@ def _clean(post: _Post) -> GeneratedPost:
         google_summary=_cut(post.google_summary, GOOGLE_MAX),
         hashtags=tags[:6],
         compliance_notes=[n.strip() for n in post.compliance_notes if n.strip()][:5],
+        photo_query=_cut(" ".join(post.photo_query.split()), PHOTO_QUERY_MAX) or None,
     )
 
 

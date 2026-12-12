@@ -74,6 +74,60 @@ public class SocialPostTests
     }
 
     [Fact]
+    public void SettingPhoto_ChangesArt_AndApprovedPostReturnsToDraft()
+    {
+        var post = Draft();
+        post.Approve(Guid.NewGuid(), Now, Brand, All);
+
+        Assert.True(post.SetPhoto("pexels:123", "Ana Souza", "https://www.pexels.com/photo/123/").IsSuccess);
+
+        Assert.True(post.HasPhoto);
+        Assert.Equal("Ana Souza", post.PhotoCredit);
+        Assert.Equal(SocialPostStatus.Draft, post.Status);
+        Assert.Null(post.ApprovedAt);
+        Assert.Equal(2, post.ArtVersion);
+    }
+
+    [Fact]
+    public void RemovingPhoto_ChangesArt_OnlyWhenThereWasOne()
+    {
+        var post = Draft();
+        Assert.True(post.RemovePhoto().IsSuccess);
+        Assert.Equal(1, post.ArtVersion);
+
+        post.SetPhoto("pexels:1", null, null);
+        post.RemovePhoto();
+
+        Assert.False(post.HasPhoto);
+        Assert.Null(post.PhotoCredit);
+        Assert.Equal(3, post.ArtVersion);
+    }
+
+    [Fact]
+    public void Photo_RequiresEditablePost_AndARef()
+    {
+        var post = Draft();
+        Assert.Equal(SocialErrors.PhotoRequired, post.SetPhoto(" ", null, null).Error);
+
+        post.Discard();
+        Assert.Equal(SocialErrors.NotEditable, post.SetPhoto("pexels:1", null, null).Error);
+        Assert.Equal(SocialErrors.NotEditable, post.RemovePhoto().Error);
+    }
+
+    [Fact]
+    public void PhotoQuery_IsTrimmedAndLimited()
+    {
+        var post = Draft();
+
+        post.SetPhotoQuery("  family picnic park  ");
+        Assert.Equal("family picnic park", post.PhotoQuery);
+        Assert.Equal(1, post.ArtVersion);
+
+        post.SetPhotoQuery(new string('x', 300));
+        Assert.Equal(SocialText.PhotoQueryMax, post.PhotoQuery!.Length);
+    }
+
+    [Fact]
     public void EditingOnlyCaption_KeepsArtVersion()
     {
         var post = Draft();

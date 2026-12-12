@@ -43,6 +43,7 @@ public static class DependencyInjection
         services.AddSingleton(social);
         services.AddSingleton<ISecretProtector, AesGcmSecretProtector>();
         services.AddSingleton<IPostArtRenderer, PostArtRenderer>();
+        services.AddHttpClient<IStockPhotoService, PexelsPhotoService>(http => http.Timeout = TimeSpan.FromSeconds(30));
         if (social.DryRun)
         {
             services.AddSingleton<IMetaClient, DryRunMetaClient>();

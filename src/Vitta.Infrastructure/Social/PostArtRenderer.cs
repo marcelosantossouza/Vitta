@@ -9,6 +9,8 @@ namespace Vitta.Infrastructure.Social;
 /// Arte do post com a marca da corretora: fundo na cor principal, logo, assunto, titulo grande, subtitulo e rodape com
 /// nome + SUSEP. Fontes Poppins (OFL) embutidas: o container da API nao tem fontes instaladas.
 /// O texto fica branco ou escuro conforme o contraste com a cor escolhida.
+/// Com foto: a foto cobre o fundo, uma camada na cor da marca (mais escura embaixo) garante a leitura e o texto fica
+/// branco, na parte de baixo, deixando a foto aparecer em cima.
 /// </summary>
 internal sealed class PostArtRenderer : IPostArtRenderer
 {
@@ -25,14 +27,22 @@ internal sealed class PostArtRenderer : IPostArtRenderer
     {
         var l = variant == PostArtVariant.Google ? Google : Feed;
         var accent = ParseColor(spec.Brand.AccentColor);
-        var light = Luminance(accent) > 0.55; // fundo claro -> texto escuro
+        using var photo = spec.Photo is { Length: > 0 } photoBytes ? SKImage.FromEncodedData(photoBytes) : null;
+        var light = photo is null && Luminance(accent) > 0.55; // fundo claro -> texto escuro
         var ink = light ? new SKColor(0x1f, 0x29, 0x37) : SKColors.White;
 
         var info = new SKImageInfo(l.Width, l.Height, SKColorType.Rgba8888, SKAlphaType.Premul);
         using var surface = SKSurface.Create(info);
         var c = surface.Canvas;
 
-        DrawBackground(c, l, accent);
+        if (photo is null)
+        {
+            DrawBackground(c, l, accent);
+        }
+        else
+        {
+            DrawPhoto(c, l, photo, accent, l.Height - l.Footer);
+        }
 
         // Topo: logo (num cartao branco, para qualquer logo aparecer bem) ou o nome da corretora.
         var y = l.Margin;
@@ -60,7 +70,7 @@ internal sealed class PostArtRenderer : IPostArtRenderer
         var free = footerTop - l.Margin * 0.8f - y - block;
         if (free > 0)
         {
-            y += free * 0.4f;
+            y += free * (photo is null ? 0.4f : 1f); // com foto, o texto desce e a foto aparece em cima
         }
 
         using (var font = new SKFont(Bold.Value, size))
@@ -105,6 +115,36 @@ internal sealed class PostArtRenderer : IPostArtRenderer
         using var deco = new SKPaint { Color = SKColors.White.WithAlpha(18), IsAntialias = true };
         c.DrawCircle(l.Width * 0.92f, l.Height * 0.08f, l.Width * 0.32f, deco);
         c.DrawCircle(l.Width * 0.05f, l.Height * 0.78f, l.Width * 0.16f, deco);
+    }
+
+    /// <summary>Foto cobrindo o fundo (corte central) + camada na cor da marca, escurecendo para baixo onde fica o texto.</summary>
+    private static void DrawPhoto(SKCanvas c, Layout l, SKImage photo, SKColor accent, float footerTop)
+    {
+        var scale = Math.Max((float)l.Width / photo.Width, (float)l.Height / photo.Height);
+        var w = photo.Width * scale;
+        var h = photo.Height * scale;
+        var dest = new SKRect((l.Width - w) / 2, (l.Height - h) / 2, (l.Width + w) / 2, (l.Height + h) / 2);
+        using (var paint = new SKPaint { IsAntialias = true })
+        {
+            c.DrawImage(photo, dest, new SKSamplingOptions(SKCubicResampler.Mitchell), paint);
+        }
+
+        // Cor da marca por cima de tudo (leve) e um degrade escuro na metade de baixo, para o texto branco.
+        using (var tint = new SKPaint { Color = accent.WithAlpha(56) })
+        {
+            c.DrawRect(0, 0, l.Width, l.Height, tint);
+        }
+
+        // Cor clara (amarelo, branco) escurecida fica "suja": usa um quase preto neutro.
+        var dark = Luminance(accent) > 0.4 ? new SKColor(0x11, 0x18, 0x27) : Shade(accent, 0.3f);
+        using var fade = new SKPaint
+        {
+            Shader = SKShader.CreateLinearGradient(
+                new SKPoint(0, 0), new SKPoint(0, footerTop),
+                [dark.WithAlpha(100), dark.WithAlpha(0), dark.WithAlpha(150), dark.WithAlpha(215), dark.WithAlpha(240)],
+                [0f, 0.25f, 0.45f, 0.7f, 1f], SKShaderTileMode.Clamp),
+        };
+        c.DrawRect(0, 0, l.Width, footerTop, fade);
     }
 
     /// <summary>Devolve onde o bloco do topo termina (y).</summary>

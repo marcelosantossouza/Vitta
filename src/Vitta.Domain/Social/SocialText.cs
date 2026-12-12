@@ -18,6 +18,7 @@ public static partial class SocialText
     public const int CaptionMax = 1800;
     /// <summary>Limite do Google Meu Negocio (localPosts.summary) e 1.500, rodape incluido.</summary>
     public const int GoogleSummaryMax = 1300;
+    public const int PhotoQueryMax = 100;
     public const int InstagramCaptionLimit = 2200;
     public const int GoogleLimit = 1500;
 
@@ -100,6 +101,12 @@ public static partial class SocialText
 
 public static class SocialErrors
 {
+    public static readonly Error PhotoRequired = Error.Validation("Social.PhotoRequired", "Escolha uma foto.");
+    public static readonly Error PhotoNotFound = Error.NotFound("Social.PhotoNotFound", "Foto não encontrada no banco de imagens. Escolha outra.");
+    public static readonly Error PhotosDisabled = Error.Validation("Social.PhotosDisabled",
+        "As fotos estão desligadas: falta a chave do banco de imagens (PEXELS_API_KEY) no servidor.");
+    public static Error PhotoUnavailable(string detail) => Error.Validation("Social.PhotoUnavailable",
+        $"Não deu para buscar a foto agora ({detail}). Tente de novo em instantes.");
     public static readonly Error InvalidFrequency = Error.Validation("Social.InvalidFrequency", "Posts por semana: de 1 a 7.");
     public static readonly Error WeekdaysRequired = Error.Validation("Social.WeekdaysRequired", "Escolha ao menos um dia da semana.");
     public static readonly Error InvalidTone = Error.Validation("Social.InvalidTone", "Tom inválido.");

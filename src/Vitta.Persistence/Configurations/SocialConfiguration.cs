@@ -18,6 +18,8 @@ internal sealed class SocialSettingsConfiguration : IEntityTypeConfiguration<Soc
         b.Property(x => x.Tone).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.HashtagsText).HasMaxLength(500).IsRequired();
         b.Property(x => x.DefaultChannelsText).HasMaxLength(100).IsRequired();
+        // Corretoras que ja tinham preferencias passam a usar fotos (true e o "nao informado" do EF).
+        b.Property(x => x.UsePhotos).HasDefaultValue(true).HasSentinel(true);
         b.Ignore(x => x.InsurerIds);
         b.Ignore(x => x.InsuranceTypes);
         b.Ignore(x => x.GeneralTopics);
@@ -77,6 +79,11 @@ internal sealed class SocialPostConfiguration : IEntityTypeConfiguration<SocialP
         b.Property(x => x.ComplianceNotes).HasMaxLength(3000);
         b.Property(x => x.GeneratedBy).HasMaxLength(100);
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.PhotoQuery).HasMaxLength(SocialText.PhotoQueryMax);
+        b.Property(x => x.PhotoRef).HasMaxLength(100);
+        b.Property(x => x.PhotoCredit).HasMaxLength(120);
+        b.Property(x => x.PhotoPageUrl).HasMaxLength(500);
+        b.Ignore(x => x.HasPhoto);
         b.Ignore(x => x.Hashtags);
         b.Ignore(x => x.Channels);
         b.Ignore(x => x.ComplianceWarnings);
@@ -108,6 +115,19 @@ internal sealed class SocialPostImageConfiguration : IEntityTypeConfiguration<So
         b.HasKey(x => x.Id);
         b.HasIndex(x => new { x.PostId, x.Variant }).IsUnique();
         b.Property(x => x.Variant).HasConversion<string>().HasMaxLength(10);
+        b.Property(x => x.Data).IsRequired();
+        b.HasOne<SocialPost>().WithMany().HasForeignKey(x => x.PostId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class SocialPostPhotoConfiguration : IEntityTypeConfiguration<SocialPostPhoto>
+{
+    public void Configure(EntityTypeBuilder<SocialPostPhoto> b)
+    {
+        b.ToTable("social_post_photos");
+        b.HasKey(x => x.Id);
+        b.HasIndex(x => x.PostId).IsUnique();
+        b.Property(x => x.PhotoRef).HasMaxLength(100).IsRequired();
         b.Property(x => x.Data).IsRequired();
         b.HasOne<SocialPost>().WithMany().HasForeignKey(x => x.PostId).OnDelete(DeleteBehavior.Cascade);
     }

@@ -72,6 +72,8 @@ services:
       Social__Meta__AppSecret: ${META_APP_SECRET:-}
       Social__Google__ClientId: ${GOOGLE_CLIENT_ID:-}
       Social__Google__ClientSecret: ${GOOGLE_CLIENT_SECRET:-}
+      # Fotos dos posts (gratis em https://www.pexels.com/api/). Vazio = arte so com a cor da marca.
+      Social__Photos__PexelsApiKey: ${PEXELS_API_KEY:-}
 
   backup:
     image: vitta-backup:latest

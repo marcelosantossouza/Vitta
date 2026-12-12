@@ -290,4 +290,9 @@ internal sealed class SocialPostRepository(VittaDbContext db) : ISocialPostRepos
          select i).FirstOrDefaultAsync(ct);
 
     public void AddImage(SocialPostImage image) => db.SocialPostImages.Add(image);
+
+    public Task<SocialPostPhoto?> GetPhotoAsync(Guid postId, CancellationToken ct = default) =>
+        db.SocialPostPhotos.FirstOrDefaultAsync(p => p.PostId == postId, ct);
+    public void AddPhoto(SocialPostPhoto photo) => db.SocialPostPhotos.Add(photo);
+    public void RemovePhoto(SocialPostPhoto photo) => db.SocialPostPhotos.Remove(photo);
 }

@@ -983,6 +983,22 @@ namespace Vitta.Persistence.Migrations.Postgres
                     b.Property<Guid?>("InsurerId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("PhotoCredit")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("PhotoPageUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("PhotoQuery")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("PhotoRef")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<DateTimeOffset>("ScheduledFor")
                         .HasColumnType("timestamp with time zone");
 
@@ -1060,6 +1076,43 @@ namespace Vitta.Persistence.Migrations.Postgres
                     b.ToTable("social_post_images", "vitta");
                 });
 
+            modelBuilder.Entity("Vitta.Domain.Social.SocialPostPhoto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("PhotoRef")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("PostId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PostId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("social_post_photos", "vitta");
+                });
+
             modelBuilder.Entity("Vitta.Domain.Social.SocialSettings", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1119,6 +1172,11 @@ namespace Vitta.Persistence.Migrations.Postgres
 
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("UsePhotos")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
 
                     b.Property<string>("WeekdaysText")
                         .IsRequired()
@@ -1614,6 +1672,21 @@ namespace Vitta.Persistence.Migrations.Postgres
                 });
 
             modelBuilder.Entity("Vitta.Domain.Social.SocialPostImage", b =>
+                {
+                    b.HasOne("Vitta.Domain.Social.SocialPost", null)
+                        .WithMany()
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Vitta.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Vitta.Domain.Social.SocialPostPhoto", b =>
                 {
                     b.HasOne("Vitta.Domain.Social.SocialPost", null)
                         .WithMany()

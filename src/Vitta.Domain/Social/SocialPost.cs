@@ -48,8 +48,17 @@ public sealed class SocialPost : AggregateRoot, ITenantOwned
     public SocialPostStatus Status { get; private set; }
     public Guid? ApprovedByUserId { get; private set; }
     public DateTimeOffset? ApprovedAt { get; private set; }
-    /// <summary>Muda quando titulo/subtitulo mudam: a arte precisa ser refeita.</summary>
+    /// <summary>Muda quando titulo/subtitulo/foto mudam: a arte precisa ser refeita.</summary>
     public int ArtVersion { get; private set; } = 1;
+    /// <summary>Busca de foto sugerida pela IA (em ingles, ex.: "family picnic park"). Usada nas sugestoes do editor.</summary>
+    public string? PhotoQuery { get; private set; }
+    /// <summary>Foto do banco usada na arte (ex.: "pexels:12345"); nula = arte so com a cor da marca. Os bytes ficam em <see cref="SocialPostPhoto"/>.</summary>
+    public string? PhotoRef { get; private set; }
+    /// <summary>Nome do fotografo (credito mostrado no editor).</summary>
+    public string? PhotoCredit { get; private set; }
+    /// <summary>Pagina da foto no banco de imagens.</summary>
+    public string? PhotoPageUrl { get; private set; }
+    public bool HasPhoto => PhotoRef is not null;
 
     public IReadOnlyCollection<SocialPostTarget> Targets => _targets.AsReadOnly();
     public IReadOnlyList<string> Hashtags => HashtagsText.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -173,6 +182,66 @@ public sealed class SocialPost : AggregateRoot, ITenantOwned
             .Concat(SocialText.ComplianceWarnings(Headline, Subtitle, Caption, GoogleSummary))
             .Distinct().Take(10).Select(n => n.Length > 300 ? n[..300] : n);
         ComplianceNotes = SocialText.Clean(string.Join('\n', notes), 3000, multiline: true);
+    }
+
+    public void SetPhotoQuery(string? query) => PhotoQuery = SocialText.Clean(query, SocialText.PhotoQueryMax);
+
+    /// <summary>Troca a foto da arte. Num post aprovado, volta para rascunho (a arte mudou).</summary>
+    public Result SetPhoto(string photoRef, string? credit, string? pageUrl)
+    {
+        if (!IsEditable)
+        {
+            return SocialErrors.NotEditable;
+        }
+
+        var reference = SocialText.Clean(photoRef, 100);
+        if (reference is null)
+        {
+            return SocialErrors.PhotoRequired;
+        }
+
+        PhotoRef = reference;
+        PhotoCredit = SocialText.Clean(credit, 120);
+        PhotoPageUrl = SocialText.Clean(pageUrl, 500);
+        ArtChanged();
+        return Result.Success();
+    }
+
+    /// <summary>Volta para a arte so com a cor da marca.</summary>
+    public Result RemovePhoto()
+    {
+        if (!IsEditable)
+        {
+            return SocialErrors.NotEditable;
+        }
+
+        if (PhotoRef is null)
+        {
+            return Result.Success();
+        }
+
+        PhotoRef = null;
+        PhotoCredit = null;
+        PhotoPageUrl = null;
+        ArtChanged();
+        return Result.Success();
+    }
+
+    private void ArtChanged()
+    {
+        ArtVersion++;
+        if (Status == SocialPostStatus.Approved)
+        {
+            Status = SocialPostStatus.Draft;
+            ApprovedAt = null;
+            ApprovedByUserId = null;
+            foreach (var target in _targets)
+            {
+                target.Reset();
+            }
+        }
+
+        Touch();
     }
 
     /// <param name="brand">Sem registro SUSEP na marca, nada e aprovado.</param>
@@ -431,6 +500,27 @@ public sealed class SocialPostImage : Entity, ITenantOwned
     {
         ArtVersion = artVersion;
         Data = png;
+        Touch();
+    }
+}
+
+/// <summary>Foto do banco de imagens usada na arte, baixada e guardada no banco (nao depende do link externo). Uma por post.</summary>
+public sealed class SocialPostPhoto : Entity, ITenantOwned
+{
+    public Guid TenantId { get; private set; }
+
+    private SocialPostPhoto() { } // EF
+
+    public Guid PostId { get; private set; }
+    public string PhotoRef { get; private set; } = null!;
+    public byte[] Data { get; private set; } = [];
+
+    public static SocialPostPhoto Create(Guid postId, string photoRef, byte[] data) => new() { PostId = postId, PhotoRef = photoRef, Data = data };
+
+    public void Replace(string photoRef, byte[] data)
+    {
+        PhotoRef = photoRef;
+        Data = data;
         Touch();
     }
 }

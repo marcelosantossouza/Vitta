@@ -23,7 +23,7 @@ REQUEST = {
 def _post(**overrides):
     base = {"headline": "Quem você ama merece tranquilidade", "subtitle": "Seguro de vida sob medida",
             "caption": "Texto.\n\nFale com a gente.", "google_summary": "Resumo.", "hashtags": ["seguro", "#vida", "#vida"],
-            "compliance_notes": [" Confira o dado "]}
+            "compliance_notes": [" Confira o dado "], "photo_query": "  family   picnic park "}
     return {**base, **overrides}
 
 
@@ -58,6 +58,7 @@ def test_generate_cleans_and_limits(monkeypatch) -> None:
     assert len(first["headline"]) == social.HEADLINE_MAX
     assert len(first["caption"]) == social.CAPTION_MAX
     assert first["hashtags"] == ["#seguro", "#vida"]
+    assert first["photoQuery"] == "family picnic park"
     assert first["complianceNotes"] == ["Confira o dado"]
     assert "/" in body["model"]
     assert "1. 2026-12-07 — tipo de seguro: Seguro de vida" in captured["prompt"]

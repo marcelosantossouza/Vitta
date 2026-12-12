@@ -209,4 +209,9 @@ public interface ISocialPostRepository
     /// <summary>Arte para a URL publica (Meta/Google buscam a imagem): procura em todas as corretoras, so de posts aprovados/publicando.</summary>
     Task<SocialPostImage?> GetPublicImageAsync(Guid postId, PostArtVariant variant, CancellationToken ct = default);
     void AddImage(SocialPostImage image);
+
+    /// <summary>Foto do banco de imagens guardada para o post (com tracking).</summary>
+    Task<SocialPostPhoto?> GetPhotoAsync(Guid postId, CancellationToken ct = default);
+    void AddPhoto(SocialPostPhoto photo);
+    void RemovePhoto(SocialPostPhoto photo);
 }
