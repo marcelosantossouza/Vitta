@@ -52,6 +52,7 @@ export const routes: Routes = [
     children: [
       { path: 'plataforma', title: 'Corretoras — Vitta', canActivate: [superAdminGuard], loadComponent: () => import('./features/platform/platform-page').then(m => m.PlatformPage) },
       { path: 'painel', title: 'Painel — Vitta', loadComponent: () => import('./features/dashboard/dashboard').then(m => m.Dashboard) },
+      { path: 'dashboard', title: 'Dashboard — Vitta', loadComponent: () => import('./features/portfolio-dashboard/portfolio-dashboard').then(m => m.PortfolioDashboard) },
       { path: 'clientes', title: 'Clientes — Vitta', loadComponent: () => import('./features/clients/client-list').then(m => m.ClientList) },
       { path: 'clientes/novo', title: 'Novo cliente — Vitta', loadComponent: () => import('./features/clients/client-form').then(m => m.ClientForm) },
       { path: 'clientes/:id', title: 'Cliente — Vitta', loadComponent: () => import('./features/clients/client-detail').then(m => m.ClientDetail) },

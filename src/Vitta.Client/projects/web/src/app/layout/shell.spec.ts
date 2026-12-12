@@ -32,7 +32,7 @@ describe('Shell', () => {
     login('Admin');
     const el = await render();
 
-    expect(el.querySelectorAll('nav a').length).toBe(9); // inclui Indicações (só administrador) e Redes sociais
+    expect(el.querySelectorAll('nav a').length).toBe(10); // inclui Dashboard, Indicações (só administrador) e Redes sociais
     expect(Array.from(el.querySelectorAll('.group__title')).map(t => t.textContent?.trim())).toEqual(['Carteira', 'Vendas', 'Cadastros']);
     const admin = Array.from(el.querySelectorAll('.sidebar__footer a.settings')).map(a => a.textContent?.trim());
     expect(admin).toEqual(['Usuários', 'Configurações']);

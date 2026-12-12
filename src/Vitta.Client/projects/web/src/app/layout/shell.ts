@@ -41,7 +41,13 @@ export class Shell {
 
   /** Menu por assunto: o dia a dia em cima, cadastros de apoio embaixo; Configuracoes fica no rodape. */
   private readonly allGroups: NavGroup[] = [
-    { title: null, items: [{ path: '/painel', label: 'Painel', icon: 'dashboard' }] },
+    {
+      title: null,
+      items: [
+        { path: '/painel', label: 'Painel', icon: 'dashboard' },
+        { path: '/dashboard', label: 'Dashboard', icon: 'trending-up' },
+      ],
+    },
     {
       title: 'Carteira',
       items: [

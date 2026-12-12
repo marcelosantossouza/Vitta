@@ -1,0 +1,259 @@
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1>Dashboard</h1>
+      <p class="subtitle">Evolução da carteira importada mês a mês: o que entrou, o que saiu (perda real ou adiamento) e quanto rende.</p>
+    </div>
+  </div>
+
+  <div class="filters" role="group" aria-label="Filtros">
+    <label class="field">
+      Seguradora
+      <select [value]="insurerId() ?? ''" (change)="setInsurer($any($event.target).value)">
+        <option value="">Todas</option>
+        @for (i of insurers(); track i.id) { <option [value]="i.id" [selected]="i.id === insurerId()">{{ i.name }}</option> }
+      </select>
+    </label>
+    <div class="field">
+      <span>Período</span>
+      <div class="segmented" role="radiogroup" aria-label="Período">
+        <button type="button" role="radio" [attr.aria-checked]="months() === 6" [class.on]="months() === 6" (click)="setMonths(6)">6 meses</button>
+        <button type="button" role="radio" [attr.aria-checked]="months() === 12" [class.on]="months() === 12" (click)="setMonths(12)">12 meses</button>
+      </div>
+    </div>
+    @if (loading() && data()) { <span class="muted small updating">Atualizando…</span> }
+  </div>
+
+  @if (loading() && !data()) {
+    <div class="kpis">@for (i of [1, 2, 3, 4]; track i) { <div class="card skeleton" style="height: 6rem"></div> }</div>
+    <div class="card skeleton" style="height: 16rem"></div>
+  } @else if (data(); as d) {
+    @if (!d.hasData) {
+      <div class="card">
+        <vt-empty-state icon="upload" title="Sem carteira importada"
+          [text]="insurerId() ? 'Nenhuma importação desta seguradora no período.' : 'Importe a planilha mensal das seguradoras para ver a evolução.'" />
+        <div class="center"><a class="btn btn--primary" routerLink="/carteira"><vt-icon name="upload" [size]="16" /> Importar carteira</a></div>
+      </div>
+    } @else {
+      @if (d.current; as c) {
+        <!-- Indicadores do mês -->
+        <section class="kpis" [attr.aria-label]="'Números de ' + (d.currentMonth | month)">
+          @if (c.commission !== null) {
+            <div class="card kpi">
+              <span class="kpi__label">Comissão · {{ d.currentMonth | month }}</span>
+              <strong class="kpi__value">{{ c.commission | brl }}</strong>
+              @if (delta(c.commission, d.previous?.commission); as x) {
+                <span class="kpi__delta" [class.up]="x.up" [class.down]="x.down"><vt-icon [name]="x.down ? 'trending-down' : 'trending-up'" [size]="14" /> {{ x.text }}</span>
+              }
+            </div>
+          }
+          <div class="card kpi">
+            <span class="kpi__label">Prêmio total</span>
+            <strong class="kpi__value">{{ c.premium | brl }}</strong>
+            @if (delta(c.premium, d.previous?.premium); as x) {
+              <span class="kpi__delta" [class.up]="x.up" [class.down]="x.down"><vt-icon [name]="x.down ? 'trending-down' : 'trending-up'" [size]="14" /> {{ x.text }}</span>
+            }
+          </div>
+          <div class="card kpi">
+            <span class="kpi__label">Ticket médio</span>
+            <strong class="kpi__value">{{ c.averageTicket | brl }}</strong>
+            <span class="kpi__note">{{ c.policies }} apólices · {{ c.clients }} clientes</span>
+          </div>
+          <div class="card kpi">
+            <span class="kpi__label">Saídas do mês</span>
+            <strong class="kpi__value">{{ exits(c) }}</strong>
+            <span class="kpi__note">{{ c.leftLoss }} perda · {{ c.leftDeferred }} adiamento@if (c.leftUnexplained) { · <a [routerLink]="['/carteira']">{{ c.leftUnexplained }} sem explicação</a> }</span>
+          </div>
+          @if (d.nextMonth; as n) {
+            <div class="card kpi">
+              <span class="kpi__label">Volta em {{ n.month | month }}</span>
+              <strong class="kpi__value">{{ n.expected | brl }}</strong>
+              <span class="kpi__note">{{ n.returning }} adiamento(s)@if (n.withoutValue) { · {{ n.withoutValue }} sem valor previsto }</span>
+            </div>
+          }
+        </section>
+        @if (c.carriedInsurers.length) {
+          <p class="muted small carried"><vt-icon name="info" [size]="14" />
+            Sem importação de {{ d.currentMonth | month }}: {{ c.carriedInsurers.join(', ') }} (valem os números do mês anterior).</p>
+        }
+      }
+
+      <!-- Evolução -->
+      <div class="grid2">
+        <section class="card">
+          <h2>Evolução da carteira</h2>
+          <p class="muted small sub">Prêmio total por mês</p>
+          <vt-line-chart [points]="premiumLine()" [format]="brl" [axisFormat]="compact" seriesName="Prêmio" label="Evolução do prêmio total por mês" />
+        </section>
+        <section class="card">
+          <h2>Ticket médio</h2>
+          <p class="muted small sub">Prêmio médio por apólice</p>
+          <vt-line-chart [points]="ticketLine()" [format]="brl" [axisFormat]="compact" seriesName="Ticket médio" label="Evolução do ticket médio por mês" />
+        </section>
+      </div>
+
+      <!-- Entradas x saídas -->
+      <section class="card">
+        <div class="card__header">
+          <div>
+            <h2>Entradas x saídas</h2>
+            <p class="muted small sub">Apólices que entraram (para cima) e saíram (para baixo). Adiamento não é perda: a receita volta depois.</p>
+          </div>
+        </div>
+        <div class="flow">
+          <vt-column-chart [labels]="labels()" [series]="flowSeries()" [format]="count" label="Entradas e saídas de apólices por mês" [height]="240" />
+          <div class="flow__side">
+            <h3>Saídas de {{ d.currentMonth | month }} por categoria</h3>
+            @if (exitRows().length) {
+              <vt-bar-list [rows]="exitRows()" />
+            } @else {
+              <p class="muted small">Nenhuma saída no mês.</p>
+            }
+            @if (d.nextMonth; as n) {
+              <div class="next">
+                <h3><vt-icon name="trending-up" [size]="16" /> Receita esperada em {{ n.month | month }}</h3>
+                @if (n.returning === 0) {
+                  <p class="muted small">Nenhum adiamento previsto para voltar.</p>
+                } @else {
+                  <p class="small">{{ n.returning }} adiamento(s) devem voltar: <strong>{{ n.expected | brl }}</strong>
+                    @if (n.projected !== null) { · comissão projetada <strong>{{ n.projected | brl }}</strong> }</p>
+                  <ul class="mini">
+                    @for (x of n.items; track $index) {
+                      <li>
+                        @if (x.clientId) { <a [routerLink]="['/clientes', x.clientId]">{{ x.holderName }}</a> } @else { {{ x.holderName }} }
+                        <span class="muted">{{ categoryLabel(x.category) }}@if (x.replacementPolicyNumber) { · nova {{ x.replacementPolicyNumber }} }</span>
+                        <span class="num">{{ x.expectedRevenue === null ? 'sem valor' : (x.expectedRevenue | brl) }}</span>
+                      </li>
+                    }
+                  </ul>
+                }
+              </div>
+            }
+          </div>
+        </div>
+      </section>
+
+      <!-- Comissão por mês -->
+      <section class="card">
+        <h2>Comissão por mês</h2>
+        @if (hasCommission()) {
+          <vt-column-chart [labels]="labels()" [series]="commissionSeries()" [format]="brl" [axisFormat]="compact" label="Comissão por mês" />
+        } @else {
+          <p class="muted small">As planilhas importadas não trazem comissão nem percentual. Os rankings usam o prêmio.</p>
+        }
+      </section>
+
+      <!-- Divisão -->
+      <div class="grid2">
+        <section class="card">
+          <h2>Por seguradora</h2>
+          <p class="muted small sub">% da {{ d.rankedBy === 'commission' ? 'comissão' : 'prêmio' }} do mês</p>
+          <vt-bar-list [rows]="insurerRows()" />
+        </section>
+        <section class="card">
+          <h2>Por produto</h2>
+          <p class="muted small sub">% da {{ d.rankedBy === 'commission' ? 'comissão' : 'prêmio' }} do mês</p>
+          @if (productRows().length) { <vt-bar-list [rows]="productRows()" /> } @else { <p class="muted small">As planilhas não trazem o produto.</p> }
+        </section>
+      </div>
+
+      <!-- Rankings -->
+      <div class="grid4">
+        <section class="card">
+          <h2>5 maiores</h2>
+          <ol class="rank">
+            @for (x of d.topClients; track $index) {
+              <li>@if (x.clientId) { <a [routerLink]="['/clientes', x.clientId]">{{ x.name }}</a> } @else { <span>{{ x.name }}</span> }<span class="num">{{ x.value | brl }}</span></li>
+            }
+          </ol>
+        </section>
+        <section class="card">
+          <h2>5 menores</h2>
+          @if (d.bottomClients.length === 0) { <p class="muted small">Poucos clientes para comparar.</p> }
+          <ol class="rank">
+            @for (x of d.bottomClients; track $index) {
+              <li>@if (x.clientId) { <a [routerLink]="['/clientes', x.clientId]">{{ x.name }}</a> } @else { <span>{{ x.name }}</span> }<span class="num">{{ x.value | brl }}</span></li>
+            }
+          </ol>
+        </section>
+        <section class="card">
+          <h2>Mais antigos</h2>
+          <ol class="rank">
+            @for (x of d.oldest; track $index) {
+              <li>@if (x.clientId) { <a [routerLink]="['/clientes', x.clientId]">{{ x.holderName }}</a> } @else { <span>{{ x.holderName }}</span> }<span class="num">{{ x.startDate | isoDate }}</span></li>
+            }
+          </ol>
+        </section>
+        <section class="card">
+          <h2>Mais novos</h2>
+          <ol class="rank">
+            @for (x of d.newest; track $index) {
+              <li>@if (x.clientId) { <a [routerLink]="['/clientes', x.clientId]">{{ x.holderName }}</a> } @else { <span>{{ x.holderName }}</span> }<span class="num">{{ x.startDate | isoDate }}</span></li>
+            }
+          </ol>
+        </section>
+      </div>
+      <p class="muted small">Maiores e menores pela {{ d.rankedBy === 'commission' ? 'comissão' : 'prêmio' }} somada das apólices do cliente no mês. Antiguidade pelo início de vigência.</p>
+
+      <!-- Aniversários -->
+      <section class="card card--flush">
+        <div class="card__header pad">
+          <h2><vt-icon name="calendar" [size]="18" /> Aniversários de apólice (próximos 30 dias)</h2>
+        </div>
+        @if (d.anniversaries.length === 0) {
+          <p class="muted small pad">Nenhum aniversário de vigência nos próximos 30 dias.</p>
+        } @else {
+          <div class="table-wrap">
+            <table class="responsive">
+              <thead><tr><th>Data</th><th>Cliente</th><th>Seguradora</th><th>Apólice</th><th class="num">Anos</th><th class="num">Prêmio</th></tr></thead>
+              <tbody>
+                @for (a of d.anniversaries; track $index) {
+                  <tr>
+                    <td data-label="Data">{{ a.date | isoDate }}</td>
+                    <td data-label="Cliente">@if (a.clientId) { <a [routerLink]="['/clientes', a.clientId]">{{ a.holderName }}</a> } @else { {{ a.holderName }} }</td>
+                    <td data-label="Seguradora">{{ a.insurerName }}</td>
+                    <td data-label="Apólice">{{ a.policyId }}</td>
+                    <td data-label="Anos" class="num">{{ a.years }}</td>
+                    <td data-label="Prêmio" class="num">{{ a.premium === null ? '—' : (a.premium | brl) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      <!-- Tabela dos gráficos (acessibilidade) -->
+      <section class="card card--flush">
+        <button class="table-toggle" type="button" (click)="showTable.set(!showTable())" [attr.aria-expanded]="showTable()">
+          <vt-icon [name]="showTable() ? 'chevron-down' : 'chevron-right'" [size]="16" /> Ver os números dos gráficos em tabela
+        </button>
+        @if (showTable()) {
+          <div class="table-wrap">
+            <table class="responsive">
+              <thead>
+                <tr><th>Mês</th><th class="num">Apólices</th><th class="num">Prêmio</th><th class="num">Ticket médio</th><th class="num">Comissão</th>
+                  <th class="num">Entradas</th><th class="num">Perda</th><th class="num">Adiamento</th><th class="num">Sem explicação</th></tr>
+              </thead>
+              <tbody>
+                @for (p of series(); track p.month) {
+                  <tr>
+                    <td data-label="Mês">{{ short(p.month) }}</td>
+                    <td data-label="Apólices" class="num">{{ p.policies }}</td>
+                    <td data-label="Prêmio" class="num">{{ p.premium | brl }}</td>
+                    <td data-label="Ticket médio" class="num">{{ p.averageTicket | brl }}</td>
+                    <td data-label="Comissão" class="num">{{ p.commission === null ? '—' : (p.commission | brl) }}</td>
+                    <td data-label="Entradas" class="num">{{ p.entered }}</td>
+                    <td data-label="Perda" class="num">{{ p.leftLoss }}</td>
+                    <td data-label="Adiamento" class="num">{{ p.leftDeferred }}</td>
+                    <td data-label="Sem explicação" class="num">{{ p.leftUnexplained }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+  }
+</div>
