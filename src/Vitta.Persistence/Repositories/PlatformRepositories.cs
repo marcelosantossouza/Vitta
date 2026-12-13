@@ -19,6 +19,25 @@ internal sealed class PlatformSettingsRepository(VittaDbContext db) : IPlatformS
     public void Add(PlatformSettings settings) => db.PlatformSettings.Add(settings);
 }
 
+internal sealed class PlanUsageRepository(VittaDbContext db) : IPlanUsageRepository
+{
+    public Task<PlanUsage?> GetAsync(Guid tenantId, DateOnly month, CancellationToken ct = default) =>
+        db.PlanUsages.FirstOrDefaultAsync(u => u.TenantId == tenantId && u.Month == month, ct);
+
+    public async Task<IReadOnlyList<PlanUsage>> ListAsync(Guid? tenantId, DateOnly fromMonth, CancellationToken ct = default)
+    {
+        var q = db.PlanUsages.AsNoTracking().Where(u => u.Month >= fromMonth);
+        if (tenantId is { } id)
+        {
+            q = q.Where(u => u.TenantId == id);
+        }
+
+        return await q.OrderBy(u => u.Month).ToListAsync(ct);
+    }
+
+    public void Add(PlanUsage usage) => db.PlanUsages.Add(usage);
+}
+
 internal sealed class AuditRepository(VittaDbContext db) : IAuditRepository
 {
     public void Add(AuditEntry entry) => db.AuditEntries.Add(entry);
@@ -159,6 +178,24 @@ internal sealed class PlatformQueries(VittaDbContext db) : IPlatformQueries, IPl
         var prospects = await db.Prospects.IgnoreQueryFilters().CountAsync(p => p.TenantId == tenantId, ct);
         var imports = await db.PortfolioImports.IgnoreQueryFilters().Where(i => i.TenantId == tenantId).Select(i => i.CreatedAt).ToListAsync(ct);
         return new TenantBookNumbers(clients, active, policies, prospects, imports.Count, imports.Count == 0 ? null : imports.Max());
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, PlanCounts>> PlanCountsAsync(Guid? tenantId = null, CancellationToken ct = default)
+    {
+        var policies = db.Policies.IgnoreQueryFilters().Where(p => p.Status == PolicyStatus.Active);
+        var users = db.Users.IgnoreQueryFilters().Where(u => u.IsActive && u.TenantId != null);
+        var tenants = db.Tenants.AsNoTracking();
+        if (tenantId is { } id)
+        {
+            policies = policies.Where(p => p.TenantId == id);
+            users = users.Where(u => u.TenantId == id);
+            tenants = tenants.Where(t => t.Id == id);
+        }
+
+        var byPolicies = await policies.GroupBy(p => p.TenantId).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
+        var byUsers = await users.GroupBy(u => u.TenantId!.Value).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
+        var ids = await tenants.Select(t => t.Id).ToListAsync(ct);
+        return ids.ToDictionary(t => t, t => new PlanCounts(byPolicies.GetValueOrDefault(t), byUsers.GetValueOrDefault(t)));
     }
 
     public async Task<TenantSetupStatus> SetupAsync(Guid tenantId, CancellationToken ct = default)

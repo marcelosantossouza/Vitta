@@ -66,7 +66,7 @@ public sealed class ApiTenancyTests : IClassFixture<ApiTenancyTests.Api>
         var slug = "corretora-" + Guid.NewGuid().ToString("N")[..8];
         var super = Client(await LoginAsync("equipe@vitta.test"));
         var res = await super.PostAsJsonAsync("/api/platform/tenants",
-            new { name = "Corretora " + slug, slug, adminName = "Admin", adminEmail = $"admin@{slug}.test", adminPassword = Password });
+            new { name = "Corretora " + slug, slug, adminName = "Admin", adminEmail = $"admin@{slug}.test", adminPassword = Password, plan = "Large" });
         Assert.Equal(HttpStatusCode.Created, res.StatusCode);
         var id = (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
         return (id, slug, await LoginAsync($"admin@{slug}.test"));

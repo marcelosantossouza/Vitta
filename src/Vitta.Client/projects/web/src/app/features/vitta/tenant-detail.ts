@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
-  AiProviderInfo, AiSettingsInput, AUDIT_ACTION_LABELS, AuthService, MIN_PASSWORD_LENGTH, PlatformApi, problemMessage,
+  AiProviderInfo, AiSettingsInput, ANALYSIS_FREQUENCY_LABELS, AUDIT_ACTION_LABELS, AuthService, BillingCycle, formatBrl, MIN_PASSWORD_LENGTH,
+  PlanCatalog, PlanTier, PlatformApi, problemMessage,
   TENANT_STATUS_LABELS, TenantDetailDto, TenantModule, TenantStatus, TenantUserDto, USER_ROLE_LABELS,
 } from '@vitta/core';
 import { BrandPicker } from '../../shared/brand-picker';
@@ -62,6 +63,31 @@ export class TenantDetail {
   protected readonly logoUrl = signal<string | null>(null);
   protected readonly savingBrand = signal(false);
 
+  // Plano
+  protected readonly catalog = signal<PlanCatalog | null>(null);
+  protected readonly planTier = signal<PlanTier>('Medium');
+  protected readonly planCycle = signal<BillingCycle>('Monthly');
+  protected readonly trialEnd = signal('');
+  protected readonly founderOn = signal(false);
+  protected readonly founderPrice = signal(117);
+  protected readonly founderUntil = signal('');
+  protected readonly applyModules = signal(true);
+  protected readonly savingPlan = signal(false);
+  protected readonly money = formatBrl;
+  protected readonly freqLabel = ANALYSIS_FREQUENCY_LABELS;
+  /** Prévia do preço com o plano escolhido (equipe atual). */
+  protected readonly planPreview = computed(() => {
+    const c = this.catalog();
+    const d = this.data();
+    if (!c || !d) return null;
+    const plan = c.plans.find(p => p.tier === this.planTier())!;
+    const users = d.plan?.users ?? d.tenant.userCount;
+    const base = this.founderOn() ? this.founderPrice() : plan.monthlyPrice;
+    const extra = Math.max(0, users - plan.includedUsers);
+    const monthly = base + extra * plan.extraUserPrice;
+    return { plan, users, extra, monthly, annual: monthly * c.annualMonthsCharged, setup: plan.setupFee };
+  });
+
   // Suporte
   protected readonly supportOpen = signal(false);
   protected readonly reason = signal('');
@@ -86,6 +112,7 @@ export class TenantDetail {
   });
 
   constructor() {
+    this.api.plans().subscribe({ next: d => this.catalog.set(d.catalog), error: () => undefined });
     this.load();
     this.api.ai().subscribe({ next: ai => this.providers.set(ai.providers), error: () => undefined });
   }
@@ -103,6 +130,13 @@ export class TenantDetail {
         this.customAi.set(!!d.ai);
         this.brandColor.set(d.brand?.color ?? '#1d4ed8');
         this.loadLogo(d.brand?.logoVersion ?? null);
+        const p = d.plan;
+        this.planTier.set(p?.tier ?? 'Medium');
+        this.planCycle.set(p?.cycle ?? 'Monthly');
+        this.trialEnd.set(p?.trialEndsAt ? p.trialEndsAt.slice(0, 10) : '');
+        this.founderOn.set(p?.founderPrice != null);
+        if (p?.founderPrice != null) this.founderPrice.set(p.founderPrice);
+        this.founderUntil.set(p?.founderUntil ?? '');
         this.loading.set(false);
       },
       error: err => {
@@ -223,6 +257,32 @@ export class TenantDetail {
   }
 
   protected readonly min = MIN_PASSWORD_LENGTH;
+
+  protected useFounderDefaults(on: boolean): void {
+    this.founderOn.set(on);
+    const c = this.catalog();
+    if (on && c) {
+      this.founderPrice.set(c.founderPrice);
+      this.planTier.set(c.founderTier);
+      this.founderUntil.set('');
+    }
+  }
+
+  protected savePlan(): void {
+    this.savingPlan.set(true);
+    this.api.saveTenantPlan(this.id, {
+      tier: this.planTier(),
+      cycle: this.planCycle(),
+      // Fim do dia escolhido, no horário de Brasília.
+      trialEndsAt: this.trialEnd() ? `${this.trialEnd()}T23:59:00-03:00` : null,
+      founder: this.founderOn() ? this.founderPrice() : null,
+      founderUntil: this.founderOn() && this.founderUntil() ? this.founderUntil() : null,
+      applyModules: this.applyModules(),
+    }).subscribe({
+      next: () => { this.savingPlan.set(false); this.toast.success('Plano salvo.'); this.load(); },
+      error: err => { this.savingPlan.set(false); this.toast.error(err, 'Não foi possível salvar o plano.'); },
+    });
+  }
 
   private loadLogo(version: string | null): void {
     const old = this.logoUrl();

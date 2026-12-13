@@ -125,7 +125,7 @@ internal static class ProspectEndpoints
 
     public static void MapProspectEndpoints(this IEndpointRouteBuilder app)
     {
-        var g = app.MapGroup("/prospects").WithTags("Prospeccao");
+        var g = app.MapGroup("/prospects").WithTags("Prospeccao").RequireModule(Domain.Tenants.TenantModule.Growth);
         g.MapGet("/", async (ProspectStage? stage, string? search, ISender s, CancellationToken ct) =>
             Results.Ok(await s.Send(new GetProspectsQuery(stage, search), ct)));
         g.MapGet("/search", async ([AsParameters] FilterQuery f, ProspectSort? sort, int? page, int? pageSize, ISender s, CancellationToken ct) =>
@@ -390,7 +390,7 @@ internal static class ReferralEndpoints
     /// <summary>Grupos de indicacao: so o dono (Administrador) carimba e ve os resultados.</summary>
     public static void MapReferralEndpoints(this IEndpointRouteBuilder app)
     {
-        var g = app.MapGroup("/referrals").WithTags("Indicacoes").RequireAuthorization(AuthPolicies.Admin);
+        var g = app.MapGroup("/referrals").WithTags("Indicacoes").RequireAuthorization(AuthPolicies.Admin).RequireModule(Domain.Tenants.TenantModule.Growth);
         g.MapGet("/", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetReferralGroupsQuery(), ct)));
         g.MapGet("/{id:guid}/report", async (Guid id, DateOnly? month, ISender s, CancellationToken ct) =>
             (await s.Send(new GetReferralReportQuery(id, month), ct)).ToOk());
@@ -448,7 +448,7 @@ internal static class PublicEndpoints
         {
             var page = await s.Send(new GetLeadPageQuery(), ct);
             return page.Enabled ? Results.Ok(page) : Results.NotFound();
-        });
+        }).RequireModule(Domain.Tenants.TenantModule.Growth, publicPage: true);
         g.MapGet("/site", async (HttpContext http, ISender s, CancellationToken ct) =>
             Results.Ok(await s.Send(new GetSiteQuery(), ct) with { MatchedByHost = PublicTenantFilter.MatchedByHost(http) }));
         g.MapGet("/site/images/{kind}", async (string kind, HttpContext http, ISender s, CancellationToken ct) =>
@@ -465,6 +465,7 @@ internal static class PublicEndpoints
         g.MapPost("/leads", async (LeadInput i, ISender s, CancellationToken ct) =>
             (await s.Send(new SubmitLeadCommand(i.Name, i.Phone, i.Email, i.City, i.State, i.BirthDate, i.Interest, i.Origin, i.Consent, i.Website), ct))
                 .ToNoContent())
-            .RequireRateLimiting(RateLimitPolicy);
+            .RequireRateLimiting(RateLimitPolicy)
+            .RequireModule(Domain.Tenants.TenantModule.Growth, publicPage: true);
     }
 }

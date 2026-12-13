@@ -1,0 +1,50 @@
+.block { display: flex; flex-direction: column; gap: 0.9rem; }
+.block h2 { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 1.05rem; flex-wrap: wrap; }
+.alert { margin-bottom: 1rem; }
+.top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 1rem; align-items: start; }
+.eyebrow { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--vt-muted); font-weight: 650; }
+.current h2 { font-size: 1.5rem; }
+.price { margin: 0; display: flex; align-items: baseline; gap: 0.25rem;
+  strong { font-size: 2rem; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; } span { color: var(--vt-muted); } }
+.breakdown { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem;
+  li { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.9rem; border-bottom: 1px dashed var(--vt-border); padding-bottom: 0.35rem;
+    span:last-child { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; } } }
+.modules { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+
+/* Medidores: trilho num tom claro da mesma cor do preenchimento; a cor carrega a gravidade (sempre com texto). */
+.meters { display: grid; gap: 0.9rem; }
+.meter { display: grid; gap: 0.35rem; --fill: var(--vt-primary); --track: color-mix(in srgb, var(--vt-primary) 16%, transparent); }
+.meter--warning { --fill: var(--vt-warning); --track: color-mix(in srgb, var(--vt-warning) 18%, transparent); }
+.meter--danger { --fill: var(--vt-danger); --track: color-mix(in srgb, var(--vt-danger) 16%, transparent); }
+.meter__head { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.9rem; }
+.meter__figure { font-variant-numeric: tabular-nums; color: var(--vt-muted); strong { color: var(--vt-text); } }
+.meter__track { height: 10px; border-radius: 999px; background: var(--track); overflow: hidden; }
+.meter__fill { height: 100%; border-radius: 999px; background: var(--fill); transition: width 0.3s ease; }
+.meter__note { display: flex; align-items: center; gap: 0.3rem; font-size: 0.8rem; color: var(--vt-muted); }
+
+.chart-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 0.4rem;
+  h3 { margin: 0; font-size: 0.95rem; } }
+.chart { position: relative; svg { width: 100%; height: auto; display: block; overflow: visible; } }
+.axis { stroke: var(--vt-border); stroke-width: 1; }
+.bar { fill: var(--vt-primary); transition: opacity 0.15s; }
+.bar--dim { opacity: 0.45; }
+.tick { font-size: 11px; fill: var(--vt-muted); }
+.hit { fill: transparent; cursor: default; outline: none; }
+.limit { stroke: var(--vt-muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.limit-label { font-size: 11px; fill: var(--vt-muted); font-weight: 600; }
+.tooltip { position: absolute; transform: translate(-50%, calc(-100% - 10px)); background: var(--vt-surface); border: 1px solid var(--vt-border);
+  border-radius: 8px; padding: 0.45rem 0.6rem; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12); display: grid; gap: 0.1rem; font-size: 0.8rem;
+  pointer-events: none; white-space: nowrap; .warn { color: var(--vt-danger); font-weight: 600; } }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+.section-title { margin: 1.6rem 0 0.8rem; font-size: 1.1rem; }
+.options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.option { display: flex; flex-direction: column; gap: 0.6rem;
+  header { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; h3 { margin: 0; font-size: 1.15rem; flex: 1; } }
+  p { margin: 0; } .price strong { font-size: 1.6rem; } }
+.option--current { border-color: var(--vt-primary); box-shadow: 0 0 0 1px var(--vt-primary); }
+.option--suggested { border-color: var(--vt-warning); }
+.features { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; font-size: 0.9rem;
+  li { display: flex; gap: 0.45rem; align-items: flex-start; vt-icon { color: var(--vt-primary); margin-top: 2px; flex-shrink: 0; } } }
+.foot { margin-top: 1rem; }
+@media (max-width: 1000px) { .top, .options { grid-template-columns: 1fr; } }

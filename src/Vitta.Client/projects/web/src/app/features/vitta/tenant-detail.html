@@ -58,7 +58,7 @@
           <span class="hint">Quem a Vitta procura primeiro (aparece no card).</span>
         </label>
         <fieldset class="field modules">
-          <legend>Módulos de IA do plano</legend>
+          <legend>Módulos do plano</legend>
           @for (m of d.allModules; track m.module) {
             <label class="check">
               <input type="checkbox" [checked]="modules().includes(m.module)" (change)="toggleModule(m.module, $any($event.target).checked)" />
@@ -81,6 +81,68 @@
               <li [class.done]="i.done"><vt-icon [name]="i.done ? 'check' : 'clock'" [size]="15" /> {{ i.label }}</li>
             }
           </ul>
+        </section>
+
+        <section class="card block">
+          <h2><vt-icon name="money" [size]="18" /> Plano
+            @if (d.plan?.inTrial) { <span class="badge badge--info">Teste grátis · {{ d.plan?.trialDaysLeft }} dia(s)</span> }
+            @else if (d.plan?.trialExpired) { <span class="badge badge--danger">Teste vencido</span> }
+            @if (d.plan?.warning) { <span class="badge badge--warning">Acima do limite</span> }
+          </h2>
+          @if (d.plan; as p) {
+            <dl class="facts">
+              <div><dt>Apólices ativas</dt><dd>{{ num(p.activePolicies) }}@if (p.maxPolicies) { <span class="muted"> de {{ num(p.maxPolicies) }}</span> }</dd></div>
+              <div><dt>Usuários</dt><dd>{{ p.users }}@if (p.includedUsers) { <span class="muted"> de {{ p.includedUsers }} incluídos</span> }</dd></div>
+              <div><dt>Análise com IA</dt><dd>{{ freqLabel[p.analysisFrequency] }}</dd></div>
+              <div><dt>Porte pelas apólices</dt><dd>{{ p.suggestedName }}</dd></div>
+            </dl>
+            @if (p.warning) {
+              <div class="alert alert--warning"><vt-icon name="alert" [size]="18" />
+                <span>Há {{ p.overLimitMonths }} meses acima do limite do plano {{ p.name }}. Sugestão: {{ p.suggestedName }}. Nada foi bloqueado.</span></div>
+            }
+          }
+          @if (catalog(); as c) {
+            <div class="plan-grid">
+              <label class="field">Plano
+                <select [value]="planTier()" (change)="planTier.set($any($event.target).value)">
+                  @for (pl of c.plans; track pl.tier) { <option [value]="pl.tier" [selected]="pl.tier === planTier()">{{ pl.name }} · {{ money(pl.monthlyPrice) }}/mês</option> }
+                </select></label>
+              <label class="field">Cobrança
+                <select [value]="planCycle()" (change)="planCycle.set($any($event.target).value)">
+                  <option value="Monthly" [selected]="planCycle() === 'Monthly'">Mensal</option>
+                  <option value="Annual" [selected]="planCycle() === 'Annual'">Anual (paga {{ c.annualMonthsCharged }} meses)</option>
+                </select></label>
+              @if (status() === 'Trial') {
+                <label class="field">Fim do teste grátis
+                  <input type="date" [value]="trialEnd()" (input)="trialEnd.set($any($event.target).value)" /></label>
+              }
+            </div>
+            <label class="check"><input type="checkbox" [checked]="founderOn()" (change)="useFounderDefaults($any($event.target).checked)" />
+              Preço de fundador ({{ money(c.founderPrice) }}/mês garantido por {{ c.founderMonths }} meses)</label>
+            @if (founderOn()) {
+              <div class="plan-grid">
+                <label class="field">Preço garantido (R$/mês)
+                  <input type="number" min="0" [value]="founderPrice()" (input)="founderPrice.set(+$any($event.target).value)" /></label>
+                <label class="field">Garantido até
+                  <input type="date" [value]="founderUntil()" (input)="founderUntil.set($any($event.target).value)" />
+                  <span class="hint">Vazio = {{ c.founderMonths }} meses a partir de hoje.</span></label>
+              </div>
+            }
+            <label class="check"><input type="checkbox" [checked]="applyModules()" (change)="applyModules.set($any($event.target).checked)" />
+              Liberar os módulos do plano (substitui os módulos marcados acima)</label>
+            @if (planPreview(); as pv) {
+              <p class="preview-price">
+                <strong>{{ money(planCycle() === 'Annual' ? pv.annual : pv.monthly) }}</strong>{{ planCycle() === 'Annual' ? '/ano' : '/mês' }}
+                <span class="muted small">
+                  · {{ pv.users }} usuário(s)@if (pv.extra) {, {{ pv.extra }} extra(s) }
+                  · implantação {{ pv.setup ? money(pv.setup) : 'grátis' }}
+                </span>
+              </p>
+            }
+            <div class="form-actions">
+              <button class="btn" type="button" (click)="savePlan()" [disabled]="savingPlan()">{{ savingPlan() ? 'Salvando…' : 'Salvar plano' }}</button>
+            </div>
+          }
         </section>
 
         <section class="card block">

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
-  MIN_PASSWORD_LENGTH, PlatformApi, problemMessage, TENANT_MODULE_LABELS, TENANT_STATUS_LABELS, TenantListItemDto, TenantStatus,
+  MIN_PASSWORD_LENGTH, PlatformApi, problemMessage, TENANT_MODULE_LABELS, PlanTier, TENANT_STATUS_LABELS, TenantListItemDto, TenantStatus,
 } from '@vitta/core';
 import { BrandPicker } from '../../shared/brand-picker';
 import { EmptyState } from '../../shared/empty-state';
@@ -58,6 +58,7 @@ export class TenantsPage {
   protected readonly adminEmail = signal('');
   protected readonly password = signal('');
   protected readonly status = signal<TenantStatus>('Trial');
+  protected readonly plan = signal<PlanTier>('Medium');
   /** Cor da marca no cadastro (nula = o administrador escolhe no primeiro acesso). */
   protected readonly brandColor = signal<string | null>(null);
 
@@ -126,6 +127,7 @@ export class TenantsPage {
     this.adminName.set('');
     this.adminEmail.set('');
     this.status.set('Trial');
+    this.plan.set('Medium');
     this.brandColor.set(null);
     this.password.set(generatePassword());
     this.dialogError.set(null);
@@ -182,6 +184,7 @@ export class TenantsPage {
       adminEmail: this.adminEmail().trim(),
       adminPassword: this.password(),
       status: this.status(),
+      plan: this.plan(),
       brandColor: this.brandColor(),
     };
     this.api.create(request).subscribe({

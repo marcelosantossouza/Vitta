@@ -35,7 +35,7 @@ describe('Shell', () => {
     expect(el.querySelectorAll('nav a').length).toBe(11); // inclui Dashboard, Análises com IA e Indicações (só administrador) e Redes sociais
     expect(Array.from(el.querySelectorAll('.group__title')).map(t => t.textContent?.trim())).toEqual(['Carteira', 'Vendas', 'Cadastros']);
     const admin = Array.from(el.querySelectorAll('.sidebar__footer a.settings')).map(a => a.textContent?.trim());
-    expect(admin).toEqual(['Usuários', 'Configurações']);
+    expect(admin).toEqual(['Meu plano', 'Usuários', 'Configurações']);
     expect(el.querySelector('.sidebar__user small')?.textContent).toContain('Administrador');
     expect(el.querySelector('.sidebar__user strong')?.textContent).toContain('Carlos Souza');
     expect(el.querySelector('.avatar')?.textContent?.trim()).toBe('CS');

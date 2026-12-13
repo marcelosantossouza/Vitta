@@ -30,3 +30,4 @@
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .check-line { display: flex; align-items: center; gap: 0.5rem; color: var(--vt-text); font-weight: 500; cursor: pointer;
   input { width: 17px; height: 17px; min-height: 0; margin: 0; accent-color: var(--vt-primary); } }
+.plan-line { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }

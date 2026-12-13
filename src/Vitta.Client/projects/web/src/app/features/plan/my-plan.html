@@ -1,0 +1,136 @@
+<div class="page">
+  <div class="page-header"><div><h1>Meu plano</h1>
+    <p class="subtitle">Plano da corretora, uso de cada limite e quanto custa. Passar do limite nunca bloqueia nada.</p></div></div>
+
+  @if (data(); as d) {
+    @let s = d.status;
+    @if (blocked) {
+      <div class="alert alert--info"><vt-icon name="key" [size]="18" />
+        <span><strong>{{ blocked }}</strong> não está no plano da sua corretora. Veja abaixo os planos que incluem esse recurso.</span></div>
+    }
+    @if (s.inTrial) {
+      <div class="alert alert--info"><vt-icon name="clock" [size]="18" />
+        <span><strong>Teste grátis: faltam {{ s.trialDaysLeft }} dia(s)</strong> (até {{ date(s.trialEndsAt) }}). Tudo está liberado até lá; depois vale o plano {{ s.name }}.</span></div>
+    } @else if (s.trialExpired) {
+      <div class="alert alert--warning"><vt-icon name="alert" [size]="18" />
+        <span><strong>Seu teste grátis terminou em {{ date(s.trialEndsAt) }}.</strong> Agora valem os recursos do plano {{ s.name }}. Fale com a Vitta para continuar.</span></div>
+    }
+    @if (s.warning) {
+      <div class="alert alert--warning"><vt-icon name="trending-up" [size]="18" />
+        <span>Sua carteira está acima do limite do plano {{ s.name }} há {{ s.overLimitMonths }} meses. <strong>Sugestão: plano {{ s.suggestedName }}.</strong> Nada foi bloqueado.</span></div>
+    }
+
+    <div class="top">
+      <section class="card block current">
+        <span class="eyebrow">Plano atual</span>
+        <h2>{{ s.name ?? 'Sem plano definido' }}
+          @if (s.price?.founder) { <span class="badge badge--primary"><vt-icon name="award" [size]="12" /> Fundador</span> }</h2>
+        @if (s.price; as p) {
+          <p class="price">
+            <strong>{{ money(s.cycle === 'Annual' ? p.annualTotal : p.monthly) }}</strong>
+            <span>{{ s.cycle === 'Annual' ? '/ano' : '/mês' }}</span>
+          </p>
+          <ul class="breakdown">
+            <li><span>Mensalidade{{ p.founder ? ' de fundador' : '' }}</span><span>{{ money(p.base) }}</span></li>
+            @if (p.extraUsers) { <li><span>{{ p.extraUsers }} usuário(s) extra(s) × {{ money(p.extraUserPrice) }}</span><span>{{ money(p.extraUsersTotal) }}</span></li> }
+            <li><span>Cobrança</span><span>{{ cycleLabel[s.cycle] }}@if (s.cycle === 'Annual') { ({{ d.annualMonthsCharged }} meses pagos) }</span></li>
+            @if (s.founderUntil && p.founder) { <li><span>Preço garantido até</span><span>{{ date(s.founderUntil) }}</span></li> }
+            <li><span>Análise da carteira com IA</span><span>{{ freqLabel[s.analysisFrequency] }}</span></li>
+          </ul>
+        }
+        <div class="modules">
+          @for (m of d.moduleLabels; track m) { <span class="badge badge--success"><vt-icon name="check" [size]="12" /> {{ m }}</span> }
+        </div>
+      </section>
+
+      <section class="card block">
+        <h2><vt-icon name="dashboard" [size]="18" /> Uso do plano</h2>
+        <div class="meters">
+          @for (m of meters(); track m.label) {
+            <div class="meter" [class]="'meter meter--' + m.level">
+              <div class="meter__head">
+                <span>{{ m.label }}</span>
+                <span class="meter__figure"><strong>{{ m.value.toLocaleString('pt-BR') }}</strong>@if (m.max) { de {{ m.max.toLocaleString('pt-BR') }} } @else { <span class="muted">sem limite</span> }</span>
+              </div>
+              <div class="meter__track" role="meter" [attr.aria-valuenow]="m.value" [attr.aria-valuemax]="m.max" [attr.aria-label]="m.label">
+                <div class="meter__fill" [style.width.%]="m.pct"></div>
+              </div>
+              @if (m.note) { <span class="meter__note"><vt-icon [name]="m.level === 'danger' ? 'alert' : 'info'" [size]="13" /> {{ m.note }}</span> }
+            </div>
+          }
+        </div>
+
+        @if (chart(); as c) {
+          <div class="chart-head">
+            <h3>Apólices ativas por mês</h3>
+            <button class="btn btn--ghost btn--sm" type="button" (click)="showTable.set(!showTable())">{{ showTable() ? 'Ver gráfico' : 'Ver em tabela' }}</button>
+          </div>
+          @if (!showTable()) {
+            <div class="chart">
+              <svg [attr.viewBox]="'0 0 ' + c.w + ' ' + c.h" role="img" aria-label="Apólices ativas nos últimos meses, com o limite do plano">
+                <line class="axis" [attr.x1]="c.left" [attr.x2]="c.w - c.right" [attr.y1]="c.baseY" [attr.y2]="c.baseY" />
+                @for (b of c.bars; track b.i) {
+                  <path class="bar" [class.bar--dim]="hovered() !== null && hovered() !== b.i" [attr.d]="barPath(b)" />
+                  <text class="tick" [attr.x]="b.cx" [attr.y]="c.baseY + 18" text-anchor="middle">{{ b.label }}</text>
+                  <rect class="hit" [attr.x]="b.slotX" [attr.y]="c.top" [attr.width]="b.slotW" [attr.height]="c.plotH + 4"
+                    (mouseenter)="hovered.set(b.i)" (mouseleave)="hovered.set(null)" (focus)="hovered.set(b.i)" (blur)="hovered.set(null)" tabindex="0"
+                    [attr.aria-label]="b.label + ': ' + b.m.activePolicies + ' apólices ativas'" />
+                }
+                @if (c.limitY !== null) {
+                  <line class="limit" [attr.x1]="c.left" [attr.x2]="c.w - c.right" [attr.y1]="c.limitY" [attr.y2]="c.limitY" />
+                  <text class="limit-label" [attr.x]="c.w - c.right + 6" [attr.y]="c.limitY + 4">Limite {{ c.limit!.toLocaleString('pt-BR') }}</text>
+                }
+              </svg>
+              @if (hovered() !== null) {
+                @let b = c.bars[hovered()!];
+                <div class="tooltip" [style.left.%]="(b.cx / c.w) * 100" [style.top.%]="(b.y / c.h) * 100">
+                  <strong>{{ b.label }}</strong>
+                  <span>{{ b.m.activePolicies.toLocaleString('pt-BR') }} apólices ativas</span>
+                  <span>{{ b.m.users }} usuário(s)</span>
+                  @if (b.m.overLimit) { <span class="warn">Acima do limite</span> }
+                </div>
+              }
+            </div>
+          } @else {
+            <table class="table">
+              <thead><tr><th>Mês</th><th class="num">Apólices ativas</th><th class="num">Usuários</th><th>Limite</th></tr></thead>
+              <tbody>
+                @for (m of s.history; track m.month) {
+                  <tr><td>{{ monthLabel(m) }}</td><td class="num">{{ m.activePolicies.toLocaleString('pt-BR') }}</td><td class="num">{{ m.users }}</td>
+                    <td>{{ m.overLimit ? 'Acima' : 'Dentro' }}</td></tr>
+                }
+              </tbody>
+            </table>
+          }
+        }
+      </section>
+    </div>
+
+    <h2 class="section-title">Planos da Vitta</h2>
+    <div class="options">
+      @for (o of d.options; track o.plan.tier; let i = $index) {
+        <article class="card option" [class.option--current]="o.current" [class.option--suggested]="o.suggested">
+          <header>
+            <h3>{{ o.plan.name }}</h3>
+            @if (o.current) { <span class="badge badge--primary">Seu plano</span> }
+            @if (o.suggested) { <span class="badge badge--warning">Sugerido</span> }
+          </header>
+          @if (o.plan.tagline) { <p class="muted small">{{ o.plan.tagline }}</p> }
+          <p class="price"><strong>{{ money(o.price.monthly) }}</strong><span>/mês</span></p>
+          <p class="muted small">ou {{ money(o.price.annualTotal) }}/ano (paga {{ d.annualMonthsCharged }} meses)
+            · implantação {{ o.price.setupFee ? money(o.price.setupFee) : 'grátis' }}</p>
+          <ul class="features">
+            <li><vt-icon name="policy" [size]="14" /> {{ limitLabel(o.plan, i > 0 ? d.options[i - 1].plan : null) }}</li>
+            <li><vt-icon name="users" [size]="14" /> {{ o.plan.includedUsers }} usuários (extra {{ money(o.plan.extraUserPrice) }}/mês)</li>
+            <li><vt-icon name="sparkles" [size]="14" /> Análise com IA {{ freqLabel[o.plan.analysisFrequency] }}</li>
+            @for (m of o.moduleLabels; track m) { <li><vt-icon name="check" [size]="14" /> {{ m }}</li> }
+          </ul>
+          @if (o.price.extraUsers) { <p class="muted small">Preço com seus {{ o.price.users }} usuários ({{ o.price.extraUsers }} extra).</p> }
+        </article>
+      }
+    </div>
+    <p class="muted small foot">Para mudar de plano ou de cobrança (mensal ou anual), fale com a equipe da Vitta. O teste grátis tem {{ d.trialDays }} dias com tudo liberado.</p>
+  } @else {
+    <div class="card skeleton" style="height: 16rem"></div>
+  }
+</div>

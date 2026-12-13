@@ -32,6 +32,61 @@ public sealed partial class Tenant : AggregateRoot
     /// <summary>Modulos liberados pela Vitta (recursos pagos, como a IA). A API recusa o que nao estiver aqui.</summary>
     public IReadOnlyList<TenantModule> Modules => _modules;
 
+    /// <summary>Plano contratado (no teste gratis: o plano pretendido). Nulo = sem plano definido (corretora antiga).</summary>
+    public Platform.PlanTier? Plan { get; private set; }
+
+    public Platform.BillingCycle BillingCycle { get; private set; } = Platform.BillingCycle.Monthly;
+
+    /// <summary>Fim do teste gratis (nulo = sem data).</summary>
+    public DateTimeOffset? TrialEndsAt { get; private set; }
+
+    /// <summary>Preco de fundador (mensalidade garantida) ate <see cref="FounderUntil"/>.</summary>
+    public decimal? FounderPrice { get; private set; }
+
+    public DateOnly? FounderUntil { get; private set; }
+
+    /// <summary>Em teste gratis valendo (tudo liberado).</summary>
+    public bool InTrial(DateTimeOffset now) => Status == TenantStatus.Trial && (TrialEndsAt is null || TrialEndsAt > now);
+
+    /// <summary>Teste gratis que ja acabou (ainda sem plano pago ativo).</summary>
+    public bool TrialExpired(DateTimeOffset now) => Status == TenantStatus.Trial && TrialEndsAt is { } end && end <= now;
+
+    /// <summary>Preco de fundador valendo hoje.</summary>
+    public decimal? FounderPriceOn(DateOnly today) => FounderPrice is { } price && (FounderUntil is null || FounderUntil >= today) ? price : null;
+
+    /// <summary>Troca o plano e libera os modulos dele.</summary>
+    public void SetPlan(Platform.PlanTier tier, Platform.BillingCycle cycle, IEnumerable<TenantModule> modules)
+    {
+        Plan = tier;
+        BillingCycle = cycle;
+        SetModules(modules);
+    }
+
+    public void SetBillingCycle(Platform.BillingCycle cycle)
+    {
+        BillingCycle = cycle;
+        Touch();
+    }
+
+    public void SetTrialEnd(DateTimeOffset? endsAt)
+    {
+        TrialEndsAt = endsAt;
+        Touch();
+    }
+
+    public Result SetFounder(decimal? price, DateOnly? until)
+    {
+        if (price is < 0)
+        {
+            return Error.Validation("Tenant.InvalidFounderPrice", "Preço de fundador inválido.");
+        }
+
+        FounderPrice = price;
+        FounderUntil = price is null ? null : until;
+        Touch();
+        return Result.Success();
+    }
+
     public static Result<Tenant> Create(string name, string slug, Guid? id = null)
     {
         var tenant = new Tenant { Id = id ?? Guid.CreateVersion7(), Status = TenantStatus.Active, _modules = [.. TenantModules.All] };
@@ -150,6 +205,9 @@ public enum TenantModule
 
     /// <summary>Leitura de planilhas com IA (sugestao de modelo de importacao).</summary>
     SpreadsheetAi = 3,
+
+    /// <summary>Prospeccao, indicacoes e pagina de captacao.</summary>
+    Growth = 4,
 }
 
 public static class TenantModules
@@ -161,6 +219,7 @@ public static class TenantModules
         TenantModule.PortfolioAi => "Análise da carteira com IA",
         TenantModule.SocialAi => "Redes sociais com IA",
         TenantModule.SpreadsheetAi => "Leitura de planilhas com IA",
+        TenantModule.Growth => "Prospecção, indicações e captação",
         _ => module.ToString(),
     };
 

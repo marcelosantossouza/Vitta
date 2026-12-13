@@ -34,7 +34,7 @@ public sealed class ApiPlatformTests(ApiTenancyTests.Api api) : IClassFixture<Ap
         var slug = "plat-" + Guid.NewGuid().ToString("N")[..8];
         var super = Client(await LoginAsync("equipe@vitta.test"));
         var res = await super.PostAsJsonAsync("/api/platform/tenants",
-            new { name = "Corretora " + slug, slug, adminName = "Admin", adminEmail = $"admin@{slug}.test", adminPassword = Password });
+            new { name = "Corretora " + slug, slug, adminName = "Admin", adminEmail = $"admin@{slug}.test", adminPassword = Password, plan = "Large" });
         Assert.Equal(HttpStatusCode.Created, res.StatusCode);
         var id = (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
         // A senha provisoria nao impede a API; o front e quem obriga a trocar.
@@ -237,5 +237,102 @@ public sealed class ApiBrandTests(ApiTenancyTests.Api api) : IClassFixture<ApiTe
         var brand = await Client(await LoginAsync($"a@{slug}.test")).GetFromJsonAsync<JsonElement>("/api/brand");
         Assert.True(brand.GetProperty("chosen").GetBoolean());
         Assert.Equal("#6d28d9", brand.GetProperty("color").GetString());
+    }
+}
+
+/// <summary>Planos (#18): catalogo, plano da corretora, Meu plano, modulo de prospeccao e analise mensal.</summary>
+public sealed class ApiPlanTests(ApiTenancyTests.Api api) : IClassFixture<ApiTenancyTests.Api>
+{
+    private const string Password = "Senha@forte1";
+
+    private HttpClient Client(string? token = null)
+    {
+        var http = api.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://vitta.test") });
+        if (token is not null)
+        {
+            http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+
+        return http;
+    }
+
+    private async Task<string> LoginAsync(string email)
+    {
+        var res = await Client().PostAsJsonAsync("/api/auth/login", new { email, password = Password });
+        return (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString()!;
+    }
+
+    private async Task<(HttpClient Super, Guid Id, HttpClient Admin)> CreateAsync(string plan, string status = "Active")
+    {
+        var super = Client(await LoginAsync("equipe@vitta.test"));
+        var slug = "plano-" + Guid.NewGuid().ToString("N")[..6];
+        var res = await super.PostAsJsonAsync("/api/platform/tenants",
+            new { name = "Plano " + slug, slug, adminName = "Admin", adminEmail = $"a@{slug}.test", adminPassword = Password, status, plan });
+        Assert.Equal(HttpStatusCode.Created, res.StatusCode);
+        var id = (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        return (super, id, Client(await LoginAsync($"a@{slug}.test")));
+    }
+
+    [Fact]
+    public async Task SmallPlan_GrowthOff_ApiRefuses_AndMyPlanShowsLimits()
+    {
+        var (super, id, admin) = await CreateAsync("Small");
+
+        var prospects = await admin.GetAsync("/api/prospects");
+        Assert.Equal(HttpStatusCode.Forbidden, prospects.StatusCode);
+        Assert.Contains("Prospecção", (await prospects.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("detail").GetString());
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync("/api/referrals")).StatusCode);
+
+        var mine = await admin.GetFromJsonAsync<JsonElement>("/api/my-plan");
+        var status = mine.GetProperty("status");
+        Assert.Equal("Small", status.GetProperty("tier").GetString());
+        Assert.Equal(300, status.GetProperty("maxPolicies").GetInt32());
+        Assert.Equal(2, status.GetProperty("includedUsers").GetInt32());
+        Assert.Equal("Monthly", status.GetProperty("analysisFrequency").GetString());
+        Assert.Equal(117m, status.GetProperty("price").GetProperty("monthly").GetDecimal());
+        Assert.Equal(3, mine.GetProperty("options").GetArrayLength());
+
+        // A Vitta muda para Media: prospeccao liberada; fundador com preco garantido.
+        Assert.Equal(HttpStatusCode.NoContent, (await super.PutAsJsonAsync($"/api/platform/tenants/{id}/plan",
+            new { tier = "Medium", cycle = "Annual", founder = 117m })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync("/api/prospects")).StatusCode);
+        var plan = await super.GetFromJsonAsync<JsonElement>($"/api/platform/tenants/{id}/plan");
+        Assert.Equal("Medium", plan.GetProperty("tier").GetString());
+        Assert.Equal(117m, plan.GetProperty("price").GetProperty("monthly").GetDecimal());
+        Assert.Equal(1170m, plan.GetProperty("price").GetProperty("annualTotal").GetDecimal());
+        Assert.True(plan.GetProperty("founderUntil").GetString() is not null);
+    }
+
+    [Fact]
+    public async Task Trial_EverythingOn_WithEndDate()
+    {
+        var (super, id, admin) = await CreateAsync("Small", "Trial");
+        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync("/api/prospects")).StatusCode);
+        var status = (await admin.GetFromJsonAsync<JsonElement>("/api/my-plan")).GetProperty("status");
+        Assert.True(status.GetProperty("inTrial").GetBoolean());
+        Assert.Equal(14, status.GetProperty("trialDaysLeft").GetInt32());
+
+        // Teste vencido: valem os modulos do plano.
+        await super.PutAsJsonAsync($"/api/platform/tenants/{id}/plan", new { tier = "Small", cycle = "Monthly", trialEndsAt = DateTimeOffset.UtcNow.AddDays(-1) });
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync("/api/prospects")).StatusCode);
+        Assert.True((await admin.GetFromJsonAsync<JsonElement>("/api/my-plan")).GetProperty("status").GetProperty("trialExpired").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Catalog_IsEditable_AndValidated()
+    {
+        var super = Client(await LoginAsync("equipe@vitta.test"));
+        var dto = await super.GetFromJsonAsync<JsonElement>("/api/platform/plans");
+        var catalog = System.Text.Json.Nodes.JsonNode.Parse(dto.GetProperty("catalog").GetRawText())!;
+        catalog["trialDays"] = 21;
+        Assert.Equal(HttpStatusCode.NoContent, (await super.PutAsJsonAsync("/api/platform/plans", catalog)).StatusCode);
+        Assert.Equal(21, (await super.GetFromJsonAsync<JsonElement>("/api/platform/plans")).GetProperty("catalog").GetProperty("trialDays").GetInt32());
+
+        catalog["plans"]![1]!["maxPolicies"] = 10;
+        Assert.Equal(HttpStatusCode.BadRequest, (await super.PutAsJsonAsync("/api/platform/plans", catalog)).StatusCode);
+
+        catalog["plans"]![1]!["maxPolicies"] = 1500;
+        catalog["trialDays"] = 14;
+        Assert.Equal(HttpStatusCode.NoContent, (await super.PutAsJsonAsync("/api/platform/plans", catalog)).StatusCode);
     }
 }

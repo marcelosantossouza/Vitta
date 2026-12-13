@@ -19,7 +19,36 @@ internal sealed class PlatformSettingsConfiguration : IEntityTypeConfiguration<P
         b.Property(x => x.EmailFromName).HasMaxLength(80);
         b.Property(x => x.MetaAppMode).HasMaxLength(20);
         b.Property(x => x.SocialNotes).HasMaxLength(1000);
+        b.Ignore(x => x.Plans);
+        b.Property(x => x.PlanCatalog)
+            .HasColumnName("Plans")
+            .HasConversion(
+                v => v == null ? null : JsonSerializer.Serialize(v, PlanJson.Options),
+                v => v == null ? null : JsonSerializer.Deserialize<PlanCatalog>(v, PlanJson.Options),
+                new ValueComparer<PlanCatalog?>(
+                    (a, c) => JsonSerializer.Serialize(a, PlanJson.Options) == JsonSerializer.Serialize(c, PlanJson.Options),
+                    v => v == null ? 0 : JsonSerializer.Serialize(v, PlanJson.Options).GetHashCode(),
+                    v => v == null ? null : JsonSerializer.Deserialize<PlanCatalog>(JsonSerializer.Serialize(v, PlanJson.Options), PlanJson.Options)));
         b.Ignore(x => x.DomainEvents);
+    }
+}
+
+internal static class PlanJson
+{
+    public static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() },
+    };
+}
+
+internal sealed class PlanUsageConfiguration : IEntityTypeConfiguration<PlanUsage>
+{
+    public void Configure(EntityTypeBuilder<PlanUsage> b)
+    {
+        b.ToTable("plan_usage");
+        b.HasKey(x => x.Id);
+        b.HasIndex(x => new { x.TenantId, x.Month }).IsUnique();
+        b.HasOne<Domain.Tenants.Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 

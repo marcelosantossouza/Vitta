@@ -55,10 +55,21 @@
             </div>
           </dl>
 
+          <div class="plan-line">
+            @if (t.planName) { <span class="badge">Plano {{ t.planName }}</span> } @else { <span class="badge">Sem plano</span> }
+            @if (t.status === 'Trial') {
+              @if (t.trialDaysLeft === 0) { <span class="badge badge--danger">Teste vencido</span> }
+              @else if (t.trialDaysLeft !== null) { <span class="badge badge--info">Teste: {{ t.trialDaysLeft }} dia(s)</span> }
+              @else { <span class="badge badge--info">Teste grátis</span> }
+            }
+            @if (t.planWarning) { <span class="badge badge--warning" title="Acima do limite de apólices do plano">Acima do limite</span> }
+            <span class="muted small">{{ t.activePolicies }} apólice(s) ativa(s)</span>
+          </div>
+
           <div class="modules">
             @for (m of t.modules; track m) { <span class="badge badge--primary">{{ moduleLabels[m] }}</span> }
-            @if (t.status === 'Trial') { <span class="muted small">Teste grátis: tudo liberado</span> }
-            @else if (t.modules.length === 0) { <span class="muted small">Sem módulos de IA</span> }
+            @if (t.status === 'Trial' && t.trialDaysLeft !== 0) { <span class="muted small">Teste grátis: tudo liberado</span> }
+            @else if (t.modules.length === 0) { <span class="muted small">Sem módulos</span> }
           </div>
 
           <footer>
@@ -117,6 +128,15 @@
               <button type="button" role="radio" [class.active]="status() === 'Active'" [attr.aria-checked]="status() === 'Active'" (click)="status.set('Active')">Ativa</button>
             </div>
           </div>
+
+          <label class="field span-all">Plano
+            <select [value]="plan()" (change)="plan.set($any($event.target).value)">
+              <option value="Small" [selected]="plan() === 'Small'">Pequena (até 300 apólices, 2 usuários)</option>
+              <option value="Medium" [selected]="plan() === 'Medium'">Média (até 1.500 apólices, 5 usuários)</option>
+              <option value="Large" [selected]="plan() === 'Large'">Grande (acima de 1.500, 15 usuários)</option>
+            </select>
+            <span class="hint">Libera os módulos do plano. Em teste grátis tudo fica liberado até o fim do prazo. Preços e limites em Planos e preços.</span>
+          </label>
 
           <div class="field span-all">
             Cor da marca

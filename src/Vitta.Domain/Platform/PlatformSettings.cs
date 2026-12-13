@@ -32,6 +32,25 @@ public sealed class PlatformSettings : AggregateRoot
     /// <summary>Anotacao livre sobre a revisao da Meta / verificacao do Google (ex.: "enviado em 10/12").</summary>
     public string? SocialNotes { get; private set; }
 
+    /// <summary>Planos e regras comerciais (nulo = os padroes de <see cref="PlanCatalog.Default"/>).</summary>
+    public PlanCatalog? PlanCatalog { get; private set; }
+
+    public PlanCatalog Plans => PlanCatalog ?? Platform.PlanCatalog.Default;
+
+    public Result SetPlans(PlanCatalog catalog)
+    {
+        var normalized = catalog.Normalized();
+        var valid = normalized.Validate();
+        if (valid.IsFailure)
+        {
+            return valid;
+        }
+
+        PlanCatalog = normalized;
+        Touch();
+        return Result.Success();
+    }
+
     public Result SetAi(AiProvider? provider, string? model, string? effort)
     {
         if (provider is null)

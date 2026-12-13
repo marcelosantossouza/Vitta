@@ -28,3 +28,10 @@ tr.inactive td { opacity: 0.6; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .form-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
 .form-actions label { cursor: pointer; }
+.plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.6rem 0.75rem; }
+.preview-price { margin: 0; strong { font-size: 1.25rem; } }
+.facts {
+  display: grid; gap: 0.6rem; margin: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  dt { font-size: 0.72rem; color: var(--vt-muted); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
+  dd { margin: 0.15rem 0 0; font-weight: 550; }
+}

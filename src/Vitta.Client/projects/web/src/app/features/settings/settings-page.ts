@@ -1,5 +1,6 @@
+import { RouterLink } from '@angular/router';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { SettingsApi, TenantAiInfoDto } from '@vitta/core';
+import { AuthService, SettingsApi, TenantAiInfoDto } from '@vitta/core';
 import { Icon } from '../../shared/icon';
 import { LeadPageSettings } from './lead-page-settings';
 import { SiteSettings } from './site-settings';
@@ -10,7 +11,7 @@ import { ToastService } from '../../shared/toast.service';
 /** Configuracoes da corretora. IA, e-mail e apps das redes sao fornecidos pela Vitta (area da Vitta). */
 @Component({
   selector: 'vt-settings-page',
-  imports: [Icon, NotificationSettings, LeadPageSettings, SiteSettings, SocialSettings],
+  imports: [RouterLink, Icon, NotificationSettings, LeadPageSettings, SiteSettings, SocialSettings],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './settings-page.html',
   styleUrl: './settings-page.scss',
@@ -18,6 +19,7 @@ import { ToastService } from '../../shared/toast.service';
 export class SettingsPage {
   private readonly api = inject(SettingsApi);
   private readonly toast = inject(ToastService);
+  protected readonly growth = inject(AuthService).hasModule('Growth');
 
   protected readonly loading = signal(true);
   protected readonly data = signal<TenantAiInfoDto | null>(null);

@@ -39,7 +39,7 @@ public sealed class GetAiSettingsHandler(IAiService ai, ITenantContext tenant, I
         }
 
         var modules = TenantModules.All
-            .Select(m => new TenantModuleDto(m, TenantModules.Label(m), t is not null && ModuleGate.Allows(t, m))).ToList();
+            .Select(m => new TenantModuleDto(m, TenantModules.Label(m), t is not null && ModuleGate.Allows(t, m, DateTimeOffset.UtcNow))).ToList();
         return new TenantAiInfoDto(online, modules);
     }
 }

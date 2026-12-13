@@ -403,6 +403,38 @@ namespace Vitta.Persistence.Migrations.Sqlite
                     b.ToTable("library_templates", (string)null);
                 });
 
+            modelBuilder.Entity("Vitta.Domain.Platform.PlanUsage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ActivePolicies")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("UpdatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Users")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Month")
+                        .IsUnique();
+
+                    b.ToTable("plan_usage", (string)null);
+                });
+
             modelBuilder.Entity("Vitta.Domain.Platform.PlatformSettings", b =>
                 {
                     b.Property<Guid>("Id")
@@ -431,6 +463,10 @@ namespace Vitta.Persistence.Migrations.Sqlite
                     b.Property<string>("MetaAppMode")
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");
+
+                    b.Property<string>("PlanCatalog")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("Plans");
 
                     b.Property<string>("SocialNotes")
                         .HasMaxLength(1000)
@@ -1609,12 +1645,30 @@ namespace Vitta.Persistence.Migrations.Sqlite
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("BillingCycle")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("Monthly");
+
                     b.Property<long>("CreatedAt")
                         .HasColumnType("INTEGER");
+
+                    b.Property<double?>("FounderPrice")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("REAL");
+
+                    b.Property<DateOnly?>("FounderUntil")
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Plan")
+                        .HasMaxLength(20)
                         .HasColumnType("TEXT");
 
                     b.Property<Guid?>("PrimaryAdminUserId")
@@ -1631,6 +1685,9 @@ namespace Vitta.Persistence.Migrations.Sqlite
                         .HasMaxLength(20)
                         .HasColumnType("TEXT")
                         .HasDefaultValue("Active");
+
+                    b.Property<long?>("TrialEndsAt")
+                        .HasColumnType("INTEGER");
 
                     b.Property<long?>("UpdatedAt")
                         .HasColumnType("INTEGER");
@@ -1761,6 +1818,15 @@ namespace Vitta.Persistence.Migrations.Sqlite
                         .WithMany()
                         .HasForeignKey("InsurerId")
                         .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("Vitta.Domain.Platform.PlanUsage", b =>
+                {
+                    b.HasOne("Vitta.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Vitta.Domain.Policies.Policy", b =>

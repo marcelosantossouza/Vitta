@@ -10,6 +10,8 @@ public enum AnalysisTrigger
     Changes = 2,
     /// <summary>Botao "Gerar agora".</summary>
     Manual = 3,
+    /// <summary>Planos com analise mensal: no dia 1 de cada mes.</summary>
+    Monthly = 4,
 }
 
 public enum AnalysisEmailStatus

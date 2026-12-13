@@ -12,6 +12,7 @@ import {
   TeamMemberDto, TenantDetailDto, TenantListItemDto, UpdateTenantRequest, UsageReportDto,
 } from '../models/platform';
 import { AiConnectionTest, AiSettingsInput } from '../models/settings';
+import { PlanCatalog, PlanCatalogDto, TenantPlanDto, UpdateTenantPlanRequest } from '../models/plan';
 
 /** Área da Vitta (só a equipe da Vitta / superadmin). */
 @Injectable({ providedIn: 'root' })
@@ -72,6 +73,22 @@ export class PlatformApi {
 
   setUserActive(tenantId: string, userId: string, active: boolean): Observable<void> {
     return this.http.post<void>(`${this.baseUrl}/tenants/${tenantId}/users/${userId}/${active ? 'activate' : 'deactivate'}`, {});
+  }
+
+  plans(): Observable<PlanCatalogDto> {
+    return this.http.get<PlanCatalogDto>(`${this.baseUrl}/plans`);
+  }
+
+  savePlans(catalog: PlanCatalog): Observable<void> {
+    return this.http.put<void>(`${this.baseUrl}/plans`, catalog);
+  }
+
+  tenantPlan(id: string): Observable<TenantPlanDto> {
+    return this.http.get<TenantPlanDto>(`${this.baseUrl}/tenants/${id}/plan`);
+  }
+
+  saveTenantPlan(id: string, request: UpdateTenantPlanRequest): Observable<void> {
+    return this.http.put<void>(`${this.baseUrl}/tenants/${id}/plan`, request);
   }
 
   setBrand(id: string, color: string): Observable<void> {

@@ -43,7 +43,16 @@
 
   <vt-notification-settings />
 
-  <vt-lead-page-settings />
+  @if (growth) {
+    <vt-lead-page-settings />
+  } @else {
+    <section class="card locked">
+      <vt-icon name="key" [size]="18" />
+      <div><strong>Página de captação</strong>
+        <p class="muted small">Prospecção, indicações e página de captação não estão no plano da sua corretora.
+          <a routerLink="/meu-plano">Veja os planos em Meu plano</a>.</p></div>
+    </section>
+  }
 
   <vt-site-settings />
 

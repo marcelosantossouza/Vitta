@@ -81,6 +81,7 @@ builder.Services.AddScoped<AdminUserSeeder>();
 builder.Services.AddHostedService<Vitta.API.Infrastructure.DailyDigestScheduler>();
 builder.Services.AddHostedService<Vitta.API.Infrastructure.SocialPublishScheduler>();
 builder.Services.AddHostedService<Vitta.API.Infrastructure.PortfolioAnalysisScheduler>();
+builder.Services.AddHostedService<Vitta.API.Infrastructure.PlanUsageScheduler>();
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();

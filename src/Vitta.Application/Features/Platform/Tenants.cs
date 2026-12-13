@@ -20,11 +20,13 @@ namespace Vitta.Application.Features.Platform;
 public sealed record TenantListItemDto(
     Guid Id, string Name, string Slug, TenantStatus Status, bool IsActive, DateTimeOffset CreatedAt, int UserCount,
     DateTimeOffset? LastAccessAt, int? IdleDays, string? Domain, string? AdminName, string? AdminEmail, string? AdminPhone,
-    IReadOnlyList<TenantModule> Modules);
+    IReadOnlyList<TenantModule> Modules, Domain.Platform.PlanTier? Plan = null, string? PlanName = null, DateTimeOffset? TrialEndsAt = null,
+    int? TrialDaysLeft = null, bool PlanWarning = false, int ActivePolicies = 0);
 
 public sealed record GetTenantsQuery : IQuery<IReadOnlyList<TenantListItemDto>>;
 
-public sealed class GetTenantsHandler(ITenantRepository tenants, IPlatformQueries queries, TimeProvider time)
+public sealed class GetTenantsHandler(
+    ITenantRepository tenants, IPlatformQueries queries, IPlanUsageRepository usage, PlanCatalogProvider catalogs, TimeProvider time)
     : IQueryHandler<GetTenantsQuery, IReadOnlyList<TenantListItemDto>>
 {
     public async ValueTask<IReadOnlyList<TenantListItemDto>> Handle(GetTenantsQuery q, CancellationToken ct)
@@ -33,14 +35,19 @@ public sealed class GetTenantsHandler(ITenantRepository tenants, IPlatformQuerie
         var hosts = await queries.HostsAsync(ct);
         var admins = (await queries.AdminContactsAsync(ct)).GroupBy(a => a.TenantId)
             .ToDictionary(g => g.Key, g => g.OrderByDescending(a => a.IsPrimary).First());
+        var catalog = await catalogs.GetAsync(ct);
+        var counts = await queries.PlanCountsAsync(null, ct);
+        var history = await usage.ListAsync(null, GetTenantPlanHandler.FromMonth(now), ct);
         var list = new List<TenantListItemDto>();
         foreach (var t in await tenants.ListAsync(ct))
         {
             var entity = await tenants.GetByIdAsync(t.Id, ct);
             var admin = admins.GetValueOrDefault(t.Id);
+            var plan = entity is null ? null : PlanStatus.Build(entity, catalog, counts.GetValueOrDefault(t.Id) ?? new PlanCounts(0, 0), history, now);
             list.Add(new TenantListItemDto(t.Id, t.Name, t.Slug, t.Status, t.Status != TenantStatus.Suspended, t.CreatedAt, t.UserCount,
                 t.LastAccessAt, t.LastAccessAt is { } at ? (int)(now - at).TotalDays : null, hosts.GetValueOrDefault(t.Id),
-                admin?.Name, admin?.Email, admin?.Phone, entity?.Modules ?? []));
+                admin?.Name, admin?.Email, admin?.Phone, entity?.Modules ?? [], plan?.Tier, plan?.Name, plan?.TrialEndsAt, plan?.TrialDaysLeft,
+                plan?.Warning ?? false, plan?.ActivePolicies ?? 0));
         }
 
         return list;
@@ -52,7 +59,8 @@ public sealed class GetTenantsHandler(ITenantRepository tenants, IPlatformQuerie
 /// <param name="AdminPassword">Senha provisoria: o administrador troca no primeiro acesso.</param>
 /// <param name="BrandColor">Cor da marca escolhida no cadastro (nula = o administrador escolhe no primeiro acesso).</param>
 public sealed record CreateTenantCommand(
-    string Name, string Slug, string AdminName, string AdminEmail, string AdminPassword, TenantStatus? Status = null, string? BrandColor = null)
+    string Name, string Slug, string AdminName, string AdminEmail, string AdminPassword, TenantStatus? Status = null, string? BrandColor = null,
+    Domain.Platform.PlanTier? Plan = null)
     : ICommand<Result<Guid>>;
 
 internal sealed class CreateTenantValidator : AbstractValidator<CreateTenantCommand>
@@ -68,7 +76,7 @@ internal sealed class CreateTenantValidator : AbstractValidator<CreateTenantComm
 
 public sealed class CreateTenantHandler(
     ITenantRepository tenants, IUserRepository users, IPasswordHasher hasher, AuditLog audit, ITenantContext context, IBrokerSiteRepository sites,
-    TimeProvider time, IUnitOfWork uow)
+    PlanCatalogProvider catalogs, TimeProvider time, IUnitOfWork uow)
     : ICommandHandler<CreateTenantCommand, Result<Guid>>
 {
     public async ValueTask<Result<Guid>> Handle(CreateTenantCommand c, CancellationToken ct)
@@ -88,6 +96,15 @@ public sealed class CreateTenantHandler(
         if (await tenants.GetBySlugAsync(tenant.Slug, ct) is not null)
         {
             return TenantErrors.SlugAlreadyExists;
+        }
+
+        // Plano: o escolhido (padrao Media). Em teste gratis tudo fica liberado ate o fim do prazo.
+        var catalog = await catalogs.GetAsync(ct);
+        var tier = c.Plan is { } chosen && Enum.IsDefined(chosen) ? chosen : Domain.Platform.PlanTier.Medium;
+        tenant.SetPlan(tier, Domain.Platform.BillingCycle.Monthly, catalog.Get(tier).Modules);
+        if (tenant.Status == TenantStatus.Trial)
+        {
+            tenant.SetTrialEnd(time.GetUtcNow().AddDays(catalog.TrialDays));
         }
 
         var password = User.ValidatePassword(c.AdminPassword);
@@ -146,7 +163,7 @@ public sealed record UpdateTenantCommand(
 
 public sealed class UpdateTenantHandler(
     ITenantRepository tenants, ITenantContext tenant, IUserRepository users, IBrokerSiteRepository sites, TenantResolver resolver,
-    AuditLog audit, IUnitOfWork uow) : ICommandHandler<UpdateTenantCommand, Result>
+    AuditLog audit, PlanCatalogProvider catalogs, TimeProvider time, IUnitOfWork uow) : ICommandHandler<UpdateTenantCommand, Result>
 {
     public async ValueTask<Result> Handle(UpdateTenantCommand c, CancellationToken ct)
     {
@@ -190,6 +207,12 @@ public sealed class UpdateTenantHandler(
             }
 
             changes.Add($"situação: {c.Status}");
+
+            // Voltou para teste gratis sem prazo valendo: comeca um teste novo.
+            if (c.Status == TenantStatus.Trial && (t.TrialEndsAt is null || t.TrialEndsAt <= time.GetUtcNow()))
+            {
+                t.SetTrialEnd(time.GetUtcNow().AddDays((await catalogs.GetAsync(ct)).TrialDays));
+            }
         }
 
         if (c.Modules is { } modules && !modules.Order().SequenceEqual(t.Modules))
@@ -292,7 +315,7 @@ public sealed record AuditEntryDto(Guid Id, DateTimeOffset At, string ActorEmail
 public sealed record TenantDetailDto(
     TenantListItemDto Tenant, string? DefaultHost, IReadOnlyList<TenantUserDto> Users, TenantBookNumbers Book, TenantSetupStatus Setup,
     TenantUsageDto Usage, AiChoiceDto? Ai, IReadOnlyList<TenantModuleInfo> AllModules, IReadOnlyList<AuditEntryDto> Audit,
-    Settings.BrandDto? Brand = null);
+    Settings.BrandDto? Brand = null, TenantPlanDto? Plan = null);
 
 public sealed record TenantModuleInfo(TenantModule Module, string Label);
 
@@ -327,9 +350,10 @@ public sealed class GetTenantDetailHandler(
         var choice = own is null ? null : new AiChoiceDto(Settings.AiSettingsMapping.ToId(own.Provider), own.Model, own.Effort);
         var brand = await sender.Send(new Settings.GetBrandQuery(), ct);
         tenant.Use(null);
+        var plan = await sender.Send(new GetTenantPlanQuery(t.Id), ct);
 
         return new TenantDetailDto(item, resolver.DefaultHostFor(t.Slug), list, book, setup, usage, choice,
-            TenantModules.All.Select(m => new TenantModuleInfo(m, TenantModules.Label(m))).ToList(), log, brand);
+            TenantModules.All.Select(m => new TenantModuleInfo(m, TenantModules.Label(m))).ToList(), log, brand, plan.IsSuccess ? plan.Value : null);
     }
 }
 

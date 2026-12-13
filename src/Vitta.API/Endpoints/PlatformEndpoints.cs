@@ -13,7 +13,8 @@ namespace Vitta.API.Endpoints;
 /// <summary>Area da Vitta (superadmin): corretoras, IA, e-mail, redes, modelos, seguradoras, saude, equipe, comunicados.</summary>
 internal static class PlatformEndpoints
 {
-    public sealed record TenantInput(string Name, string Slug, string AdminName, string AdminEmail, string AdminPassword, TenantStatus? Status = null, string? BrandColor = null);
+    public sealed record TenantInput(string Name, string Slug, string AdminName, string AdminEmail, string AdminPassword, TenantStatus? Status = null, string? BrandColor = null, Domain.Platform.PlanTier? Plan = null);
+    public sealed record TenantPlanInput(Domain.Platform.PlanTier Tier, Domain.Platform.BillingCycle Cycle, DateTimeOffset? TrialEndsAt, decimal? Founder, DateOnly? FounderUntil, bool? ApplyModules);
     public sealed record BrandInput(string Color);
     public sealed record TenantUpdateInput(string Name, string Slug, TenantStatus Status, string? Domain, Guid? PrimaryAdminUserId, IReadOnlyList<TenantModule>? Modules);
     public sealed record PasswordInput(string TemporaryPassword);
@@ -39,10 +40,13 @@ internal static class PlatformEndpoints
         p.MapGet("/audit", async (Guid? tenantId, ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetAuditLogQuery(tenantId), ct)));
 
         // ---- Corretoras ----
+        p.MapGet("/plans", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetPlanCatalogQuery(), ct)));
+        p.MapPut("/plans", async (Domain.Platform.PlanCatalog i, ISender s, CancellationToken ct) => (await s.Send(new SavePlanCatalogCommand(i), ct)).ToNoContent());
+
         var t = p.MapGroup("/tenants");
         t.MapGet("/", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetTenantsQuery(), ct)));
         t.MapPost("/", async (TenantInput i, ISender s, CancellationToken ct) =>
-            (await s.Send(new CreateTenantCommand(i.Name, i.Slug, i.AdminName, i.AdminEmail, i.AdminPassword, i.Status, i.BrandColor), ct)).ToCreated("/api/platform/tenants"));
+            (await s.Send(new CreateTenantCommand(i.Name, i.Slug, i.AdminName, i.AdminEmail, i.AdminPassword, i.Status, i.BrandColor, i.Plan), ct)).ToCreated("/api/platform/tenants"));
         t.MapGet("/{id:guid}", async (Guid id, ISender s, CancellationToken ct) => (await s.Send(new GetTenantDetailQuery(id), ct)).ToOk());
         t.MapPut("/{id:guid}", async (Guid id, TenantUpdateInput i, ISender s, CancellationToken ct) =>
             (await s.Send(new UpdateTenantCommand(id, i.Name, i.Slug, i.Status, i.Domain, i.PrimaryAdminUserId, i.Modules), ct)).ToNoContent());
@@ -58,6 +62,9 @@ internal static class PlatformEndpoints
             (await s.Send(new SetTenantUserActiveCommand(id, userId, true), ct)).ToNoContent());
         t.MapPost("/{id:guid}/users/{userId:guid}/deactivate", async (Guid id, Guid userId, ISender s, CancellationToken ct) =>
             (await s.Send(new SetTenantUserActiveCommand(id, userId, false), ct)).ToNoContent());
+        t.MapGet("/{id:guid}/plan", async (Guid id, ISender s, CancellationToken ct) => (await s.Send(new GetTenantPlanQuery(id), ct)).ToOk());
+        t.MapPut("/{id:guid}/plan", async (Guid id, TenantPlanInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new UpdateTenantPlanCommand(id, i.Tier, i.Cycle, i.TrialEndsAt, i.Founder, i.FounderUntil, i.ApplyModules ?? true), ct)).ToNoContent());
         t.MapPut("/{id:guid}/brand", async (Guid id, BrandInput i, ISender s, CancellationToken ct) =>
             (await s.Send(new Application.Features.Settings.SetTenantBrandCommand(id, i.Color), ct)).ToNoContent());
         t.MapPut("/{id:guid}/logo", async (Guid id, IFormFile file, ISender s, CancellationToken ct) =>
@@ -160,6 +167,10 @@ internal static class PlatformEndpoints
             .WithTags("Area da Vitta").RequireAuthorization();
         app.MapGet("/announcements", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetVisibleAnnouncementsQuery(), ct)))
             .WithTags("Area da Vitta").RequireAuthorization(AuthPolicies.TenantMember);
+        // Meu plano (#18): plano, uso, limites e precos para a corretora.
+        app.MapGet("/my-plan", async (ISender s, CancellationToken ct) => (await s.Send(new GetMyPlanQuery(), ct)).ToOk())
+            .WithTags("Configuracoes").RequireAuthorization(AuthPolicies.Admin);
+
         // Marca da corretora (#23): todo usuario ve a cor e o logo no topo do menu.
         app.MapGet("/brand", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new Application.Features.Settings.GetBrandQuery(), ct)))
             .WithTags("Configuracoes").RequireAuthorization(AuthPolicies.TenantMember);

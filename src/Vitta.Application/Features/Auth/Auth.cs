@@ -17,11 +17,11 @@ public sealed record UserDto(
     IReadOnlyList<TenantModule>? Modules = null, bool Support = false, string? TenantSlug = null, TenantStatus? TenantStatus = null)
 {
     public static UserDto From(User u, Tenant? tenant) => new(u.Id, u.Name, u.Email, u.Role, u.MustChangePassword, tenant?.Name,
-        tenant is null ? [] : Platform.ModuleGate.Enabled(tenant), false, tenant?.Slug, tenant?.Status);
+        tenant is null ? [] : Platform.ModuleGate.Enabled(tenant, DateTimeOffset.UtcNow), false, tenant?.Slug, tenant?.Status);
 
     /// <summary>Superadmin agindo como administrador da corretora.</summary>
     public static UserDto ForSupport(User superAdmin, Tenant tenant) => new(superAdmin.Id, superAdmin.Name, superAdmin.Email, UserRole.Admin, false,
-        tenant.Name, Platform.ModuleGate.Enabled(tenant), true, tenant.Slug, tenant.Status);
+        tenant.Name, Platform.ModuleGate.Enabled(tenant, DateTimeOffset.UtcNow), true, tenant.Slug, tenant.Status);
 }
 
 public sealed record LoginResponse(string AccessToken, DateTimeOffset ExpiresAt, UserDto User);

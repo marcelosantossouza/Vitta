@@ -16,6 +16,9 @@ internal sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         b.HasIndex(x => x.Slug).IsUnique();
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20).HasDefaultValue(TenantStatus.Active);
         b.Ignore(x => x.IsActive);
+        b.Property(x => x.Plan).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.BillingCycle).HasConversion<string>().HasMaxLength(20).HasDefaultValue(Domain.Platform.BillingCycle.Monthly);
+        b.Property(x => x.FounderPrice).HasPrecision(10, 2);
         b.Ignore(x => x.DomainEvents);
 
         // Modulos como texto ("PortfolioAi,SocialAi"): igual no SQLite e no Postgres.

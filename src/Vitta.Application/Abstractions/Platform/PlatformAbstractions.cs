@@ -34,6 +34,14 @@ public interface ILibraryTemplateRepository
     void Remove(LibraryTemplate template);
 }
 
+/// <summary>Retrato mensal do porte (apolices ativas e usuarios) de cada corretora.</summary>
+public interface IPlanUsageRepository
+{
+    Task<PlanUsage?> GetAsync(Guid tenantId, DateOnly month, CancellationToken ct = default);
+    Task<IReadOnlyList<PlanUsage>> ListAsync(Guid? tenantId, DateOnly fromMonth, CancellationToken ct = default);
+    void Add(PlanUsage usage);
+}
+
 /// <summary>
 /// Conta o uso por corretora (IA e e-mail) num contexto proprio: grava na hora, mesmo que o caso de uso nao salve
 /// nada, e nunca derruba o caso de uso (erro so vai para o log).
@@ -61,6 +69,9 @@ public interface IPlatformQueries
     Task<IReadOnlyList<TenantAdminContact>> AdminContactsAsync(CancellationToken ct = default);
 
     Task<TenantBookNumbers> BookNumbersAsync(Guid tenantId, CancellationToken ct = default);
+
+    /// <summary>Apolices ativas e usuarios ativos de cada corretora (porte para o plano).</summary>
+    Task<IReadOnlyDictionary<Guid, PlanCounts>> PlanCountsAsync(Guid? tenantId = null, CancellationToken ct = default);
     Task<TenantSetupStatus> SetupAsync(Guid tenantId, CancellationToken ct = default);
 }
 
@@ -69,6 +80,8 @@ public interface IPlatformQueries
 /// <param name="Analyses">Analises da carteira no periodo.</param>
 /// <param name="AiPosts">Posts escritos pela IA no periodo.</param>
 public sealed record TenantActivity(int Imports, int PoliciesCreated, int Analyses, int AiPosts);
+
+public sealed record PlanCounts(int ActivePolicies, int Users);
 
 public sealed record TenantAdminContact(Guid TenantId, Guid UserId, string Name, string Email, string? Phone, bool IsPrimary);
 

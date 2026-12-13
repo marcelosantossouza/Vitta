@@ -12,3 +12,4 @@
   }
 }
 .page > section + vt-notification-settings { display: block; margin-top: 1rem; }
+.locked { display: flex; gap: 0.75rem; align-items: flex-start; p { margin: 0.25rem 0 0; } }

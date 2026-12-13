@@ -123,7 +123,7 @@ public class AiSettingsTests
     {
         var context = new TenantContext();
         context.Use(tenant.Id);
-        return new ModuleGate(context, new SingleTenantRepository(tenant));
+        return new ModuleGate(context, new SingleTenantRepository(tenant), TimeProvider.System);
     }
 
     internal static AuditLog NewAuditLog(FakeAuditRepository audit) => new(audit, new FakeActor(), TimeProvider.System);
@@ -171,7 +171,7 @@ internal static class TestPlatform
         var tenant = Tenant.Create("Corretora", "corretora-testes").Value;
         var context = new TenantContext();
         context.Use(tenant.Id);
-        return new ModuleGate(context, new SingleTenantRepository(tenant));
+        return new ModuleGate(context, new SingleTenantRepository(tenant), TimeProvider.System);
     }
 
     public static ImportTemplateSource Source(IImportTemplateRepository templates) => new(templates, new EmptyLibrary());

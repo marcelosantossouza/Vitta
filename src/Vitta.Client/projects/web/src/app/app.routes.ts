@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { moduleGuard } from './shared/module-guard';
 import { adminGuard, authGuard, guestGuard, superAdminGuard, tenantMemberGuard } from '@vitta/core';
 import { siteHostMatch } from './features/broker-home/site-host';
 import { Shell } from './layout/shell';
@@ -62,6 +63,7 @@ export const routes: Routes = [
           { path: 'modelos', title: 'Modelos de planilha — Vitta', loadComponent: () => import('./features/vitta/vitta-templates').then(m => m.VittaTemplates) },
           { path: 'modelos/novo', title: 'Novo modelo — Vitta', data: { library: true }, loadComponent: () => import('./features/import-templates/template-wizard').then(m => m.TemplateWizard) },
           { path: 'modelos/:id', title: 'Editar modelo — Vitta', data: { library: true }, loadComponent: () => import('./features/import-templates/template-wizard').then(m => m.TemplateWizard) },
+          { path: 'planos', title: 'Planos — Vitta', loadComponent: () => import('./features/vitta/vitta-plans').then(m => m.VittaPlans) },
           { path: 'ia', title: 'IA — Vitta', loadComponent: () => import('./features/vitta/vitta-ai').then(m => m.VittaAi) },
           { path: 'email', title: 'E-mail — Vitta', loadComponent: () => import('./features/vitta/vitta-services').then(m => m.VittaEmail) },
           { path: 'redes', title: 'Redes sociais — Vitta', loadComponent: () => import('./features/vitta/vitta-services').then(m => m.VittaSocial) },
@@ -79,11 +81,11 @@ export const routes: Routes = [
       { path: 'clientes/:id', title: 'Cliente — Vitta', loadComponent: () => import('./features/clients/client-detail').then(m => m.ClientDetail) },
       { path: 'clientes/:id/editar', title: 'Editar cliente — Vitta', loadComponent: () => import('./features/clients/client-form').then(m => m.ClientForm) },
       { path: 'apolices', title: 'Apólices — Vitta', loadComponent: () => import('./features/policies/policy-list').then(m => m.PolicyList) },
-      { path: 'prospeccao', title: 'Prospecção — Vitta', loadComponent: () => import('./features/prospects/prospect-board').then(m => m.ProspectBoard) },
-      { path: 'prospeccao/lista', title: 'Prospecção · Lista — Vitta', loadComponent: () => import('./features/prospects/prospect-list').then(m => m.ProspectList) },
-      { path: 'prospeccao/importacoes', title: 'Prospecção · Importações — Vitta', loadComponent: () => import('./features/prospects/prospect-imports').then(m => m.ProspectImports) },
-      { path: 'indicacoes', title: 'Indicações — Vitta', canActivate: [adminGuard], loadComponent: () => import('./features/referrals/referral-list').then(m => m.ReferralList) },
-      { path: 'indicacoes/:id', title: 'Indicação — Vitta', canActivate: [adminGuard], loadComponent: () => import('./features/referrals/referral-report').then(m => m.ReferralReport) },
+      { path: 'prospeccao', canActivate: [moduleGuard('Growth')], title: 'Prospecção — Vitta', loadComponent: () => import('./features/prospects/prospect-board').then(m => m.ProspectBoard) },
+      { path: 'prospeccao/lista', canActivate: [moduleGuard('Growth')], title: 'Prospecção · Lista — Vitta', loadComponent: () => import('./features/prospects/prospect-list').then(m => m.ProspectList) },
+      { path: 'prospeccao/importacoes', canActivate: [moduleGuard('Growth')], title: 'Prospecção · Importações — Vitta', loadComponent: () => import('./features/prospects/prospect-imports').then(m => m.ProspectImports) },
+      { path: 'indicacoes', title: 'Indicações — Vitta', canActivate: [adminGuard, moduleGuard('Growth')], loadComponent: () => import('./features/referrals/referral-list').then(m => m.ReferralList) },
+      { path: 'indicacoes/:id', title: 'Indicação — Vitta', canActivate: [adminGuard, moduleGuard('Growth')], loadComponent: () => import('./features/referrals/referral-report').then(m => m.ReferralReport) },
       { path: 'redes', title: 'Redes sociais — Vitta', loadComponent: () => import('./features/social/social-page').then(m => m.SocialPage) },
       { path: 'carteira', title: 'Carteira — Vitta', loadComponent: () => import('./features/portfolio/portfolio-page').then(m => m.PortfolioPage) },
       { path: 'analises', title: 'Análises da carteira — Vitta', canActivate: [adminGuard], loadComponent: () => import('./features/portfolio/analyses-page').then(m => m.AnalysesPage) },
@@ -94,6 +96,7 @@ export const routes: Routes = [
       { path: 'modelos/:id', title: 'Editar modelo — Vitta', loadComponent: () => import('./features/import-templates/template-wizard').then(m => m.TemplateWizard) },
       { path: 'seguradoras', title: 'Seguradoras — Vitta', loadComponent: () => import('./features/insurers/insurers').then(m => m.Insurers) },
       { path: 'configuracoes', title: 'Configurações — Vitta', canActivate: [adminGuard], loadComponent: () => import('./features/settings/settings-page').then(m => m.SettingsPage) },
+      { path: 'meu-plano', title: 'Meu plano — Vitta', canActivate: [adminGuard], loadComponent: () => import('./features/plan/my-plan').then(m => m.MyPlan) },
       { path: 'usuarios', title: 'Usuários — Vitta', canActivate: [adminGuard], loadComponent: () => import('./features/users/users-page').then(m => m.UsersPage) },
     ],
   },

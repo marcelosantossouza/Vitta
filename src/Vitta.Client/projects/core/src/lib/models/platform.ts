@@ -2,19 +2,21 @@ import { ColumnMapping, ImportTemplateKind } from './import-template';
 import { UserRole } from './auth';
 import { AiProviderEnum, AiProviderInfo } from './settings';
 import { BrandDto } from './brand';
+import type { PlanTier, TenantPlanDto } from './plan';
 
 /** Situação da corretora: teste grátis libera todos os módulos; suspensa não entra (nenhum dado é apagado). */
 export type TenantStatus = 'Active' | 'Trial' | 'Suspended';
 export const TENANT_STATUS_LABELS: Record<TenantStatus, string> = { Active: 'Ativa', Trial: 'Teste grátis', Suspended: 'Suspensa' };
 
 /** Módulos de IA vendidos por plano (#11). */
-export type TenantModule = 'PortfolioAi' | 'SocialAi' | 'SpreadsheetAi';
+export type TenantModule = 'PortfolioAi' | 'SocialAi' | 'SpreadsheetAi' | 'Growth';
 export const TENANT_MODULE_LABELS: Record<TenantModule, string> = {
   PortfolioAi: 'Análise da carteira com IA',
   SocialAi: 'Redes sociais com IA',
   SpreadsheetAi: 'Leitura de planilhas com IA',
+  Growth: 'Prospecção, indicações e captação',
 };
-export const ALL_TENANT_MODULES: TenantModule[] = ['PortfolioAi', 'SocialAi', 'SpreadsheetAi'];
+export const ALL_TENANT_MODULES: TenantModule[] = ['PortfolioAi', 'SpreadsheetAi', 'Growth', 'SocialAi'];
 
 /** Corretora (tela da equipe da Vitta). */
 export interface TenantListItemDto {
@@ -35,6 +37,13 @@ export interface TenantListItemDto {
   adminEmail: string | null;
   adminPhone: string | null;
   modules: TenantModule[];
+  plan: PlanTier | null;
+  planName: string | null;
+  trialEndsAt: string | null;
+  trialDaysLeft: number | null;
+  /** Acima do limite de apólices pelos meses das regras. */
+  planWarning: boolean;
+  activePolicies: number;
 }
 
 /** Nova corretora + primeiro administrador (senha provisória). */
@@ -47,6 +56,7 @@ export interface CreateTenantRequest {
   status?: TenantStatus;
   /** Cor da marca escolhida no cadastro (vazia = o administrador escolhe no primeiro acesso). */
   brandColor?: string | null;
+  plan?: PlanTier;
 }
 
 export interface UpdateTenantRequest {
@@ -145,6 +155,7 @@ export interface TenantDetailDto {
   allModules: { module: TenantModule; label: string }[];
   audit: AuditEntryDto[];
   brand: BrandDto | null;
+  plan: TenantPlanDto | null;
 }
 
 export interface TenantActivity {
@@ -320,6 +331,8 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   'tenant.activate': 'Corretora reativada',
   'tenant.suspend': 'Corretora suspensa',
   'tenant.brand': 'Cor da marca alterada',
+  'tenant.plan': 'Plano alterado',
+  'plans.update': 'Planos e preços alterados',
   'tenant.logo': 'Logo da corretora alterado',
   'ai.tenant': 'IA da corretora alterada',
   'user.reset-password': 'Senha de usuário redefinida',

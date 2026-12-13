@@ -36,16 +36,16 @@ public sealed class AiChoiceResolver(IAiSettingsRepository tenantOverride, IPlat
 }
 
 /// <summary>Recursos pagos: a API confere aqui antes de usar (nao basta esconder o botao).</summary>
-public sealed class ModuleGate(ITenantContext tenant, ITenantRepository tenants)
+public sealed class ModuleGate(ITenantContext tenant, ITenantRepository tenants, TimeProvider time)
 {
     public async Task<bool> HasAsync(TenantModule module, CancellationToken ct = default) =>
-        tenant.TenantId is { } id && await tenants.GetByIdAsync(id, ct) is { } t && Allows(t, module);
+        tenant.TenantId is { } id && await tenants.GetByIdAsync(id, ct) is { } t && Allows(t, module, time.GetUtcNow());
 
     public async Task<Result> EnsureAsync(TenantModule module, CancellationToken ct = default) =>
         await HasAsync(module, ct) ? Result.Success() : TenantModules.NotEnabled(module);
 
-    /// <summary>Em teste gratis tudo fica liberado.</summary>
-    public static bool Allows(Tenant tenant, TenantModule module) => tenant.Status == TenantStatus.Trial || tenant.HasModule(module);
+    /// <summary>Em teste gratis (dentro do prazo) tudo fica liberado; depois valem os modulos do plano.</summary>
+    public static bool Allows(Tenant tenant, TenantModule module, DateTimeOffset now) => tenant.InTrial(now) || tenant.HasModule(module);
 
-    public static IReadOnlyList<TenantModule> Enabled(Tenant tenant) => TenantModules.All.Where(m => Allows(tenant, m)).ToList();
+    public static IReadOnlyList<TenantModule> Enabled(Tenant tenant, DateTimeOffset now) => TenantModules.All.Where(m => Allows(tenant, m, now)).ToList();
 }

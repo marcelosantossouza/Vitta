@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { AnnouncementDto, AuthService, PlatformSharedApi, SUPER_ADMIN_HOME, USER_ROLE_LABELS } from '@vitta/core';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { filter, map, startWith } from 'rxjs';
+import { AnnouncementDto, AuthService, PlanApi, TenantPlanDto, PlatformSharedApi, SUPER_ADMIN_HOME, TenantModule, USER_ROLE_LABELS } from '@vitta/core';
 import { Icon, IconName } from '../shared/icon';
 import { BrandStore } from '../shared/brand-store';
 import { BrandWelcome } from './brand-welcome';
@@ -14,6 +16,8 @@ interface NavItem {
   adminOnly?: boolean;
   /** Ativo so na rota exata (o Painel da Vitta nao fica aceso nas subpaginas). */
   exact?: boolean;
+  /** Recurso do plano: sem ele, o item mostra um cadeado e leva ao "Meu plano". */
+  module?: TenantModule;
 }
 
 interface NavGroup {
@@ -65,8 +69,8 @@ export class Shell {
     {
       title: 'Vendas',
       items: [
-        { path: '/prospeccao', label: 'Prospecção', icon: 'target' },
-        { path: '/indicacoes', label: 'Indicações', icon: 'link', adminOnly: true },
+        { path: '/prospeccao', label: 'Prospecção', icon: 'target', module: 'Growth' },
+        { path: '/indicacoes', label: 'Indicações', icon: 'link', adminOnly: true, module: 'Growth' },
         { path: '/redes', label: 'Redes sociais', icon: 'megaphone' },
       ],
     },
@@ -80,6 +84,7 @@ export class Shell {
   ];
   /** Rodape: so para administradores (a API tambem exige o perfil). */
   protected readonly adminItems: NavItem[] = [
+    { path: '/meu-plano', label: 'Meu plano', icon: 'money' },
     { path: '/usuarios', label: 'Usuários', icon: 'shield' },
     { path: '/configuracoes', label: 'Configurações', icon: 'settings' },
   ];
@@ -93,6 +98,7 @@ export class Shell {
       title: 'Clientes da Vitta',
       items: [
         { path: '/vitta/corretoras', label: 'Corretoras', icon: 'building' },
+        { path: '/vitta/planos', label: 'Planos e preços', icon: 'money' },
         { path: '/vitta/comunicados', label: 'Comunicados', icon: 'megaphone' },
       ],
     },
@@ -122,8 +128,29 @@ export class Shell {
   protected readonly isSupport = this.auth.isSupport;
   private readonly shared = inject(PlatformSharedApi);
   private readonly router = inject(Router);
+  private readonly url = toSignal(this.router.events.pipe(filter(e => e instanceof NavigationEnd), map(() => this.router.url), startWith(this.router.url)),
+    { initialValue: '' });
+  protected readonly onPlanPage = computed(() => this.url().startsWith('/meu-plano'));
+  /** Aviso do plano para administradores: teste acabando ou vencido, ou acima do limite (sem bloquear). */
+  private readonly plan = signal<TenantPlanDto | null>(null);
+  protected readonly planNotice = computed<{ icon: IconName; title: string; text: string } | null>(() => {
+    const p = this.plan();
+    if (!p || this.auth.isSupport() || this.onPlanPage()) return null;
+    if (p.inTrial && p.trialDaysLeft !== null && p.trialDaysLeft <= 3)
+      return { icon: 'clock', title: `Seu teste grátis termina em ${p.trialDaysLeft} dia(s)`, text: `Depois vale o plano ${p.name}. Fale com a Vitta para continuar sem interrupção.` };
+    if (p.trialExpired) return { icon: 'alert', title: 'Seu teste grátis terminou', text: `Agora valem os recursos do plano ${p.name}.` };
+    if (p.warning)
+      return { icon: 'trending-up', title: `Sua carteira passou do limite do plano ${p.name}`, text: `Há ${p.overLimitMonths} meses acima do limite. Sugestão: plano ${p.suggestedName}. Nada foi bloqueado.` };
+    return null;
+  });
+
+  protected locked(item: NavItem): boolean {
+    return !!item.module && !this.auth.hasModule(item.module);
+  }
+
   /** Marca da corretora (cor e logo no topo do menu). */
   protected readonly brandStore = inject(BrandStore);
+  private readonly planApi = inject(PlanApi);
   protected readonly brandColor = computed(() => this.brandStore.brand()?.color ?? null);
   /** Primeiro acesso do administrador: pergunta cor e logo (nao no modo suporte). */
   protected readonly askBrand = computed(() =>
@@ -149,6 +176,7 @@ export class Shell {
     this.auth.refreshUser();
     if (!this.auth.isSuperAdmin()) {
       this.brandStore.load();
+      if (this.auth.isAdmin()) this.planApi.mine().subscribe({ next: d => this.plan.set(d.status), error: () => undefined });
       this.shared.announcements().subscribe({
         next: list => this.announcements.set(list.filter(a => !this.dismissed().includes(a.id))),
         error: () => undefined,

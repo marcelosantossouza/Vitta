@@ -47,12 +47,21 @@ public static class PortfolioAnalysisSchedule
     /// <param name="lastChange">Ultima alteracao da carteira (nula = sem importacao: nao analisa).</param>
     /// <param name="lastAnalysisAt">Quando saiu a ultima analise.</param>
     /// <param name="lastAnalysisDataAt">Ultima alteracao que a ultima analise ja considerou.</param>
+    /// <param name="frequency">Do plano: mensal = so no dia 1 (sem envio por mudancas); semanal = segunda + mudancas.</param>
     public static AnalysisTrigger? Decide(
-        DateTimeOffset now, DateTime localNow, DateTimeOffset? lastChange, DateTimeOffset? lastAnalysisAt, DateTimeOffset? lastAnalysisDataAt)
+        DateTimeOffset now, DateTime localNow, DateTimeOffset? lastChange, DateTimeOffset? lastAnalysisAt, DateTimeOffset? lastAnalysisDataAt,
+        Domain.Platform.AnalysisFrequency frequency = Domain.Platform.AnalysisFrequency.Weekly)
     {
         if (lastChange is not { } changed)
         {
             return null;
+        }
+
+        if (frequency == Domain.Platform.AnalysisFrequency.Monthly)
+        {
+            var firstAt = new DateTime(localNow.Year, localNow.Month, 1).Add(WeeklyAt.ToTimeSpan());
+            var monthStartUtc = now - (localNow - firstAt);
+            return localNow >= firstAt && (lastAnalysisAt is null || lastAnalysisAt < monthStartUtc) ? AnalysisTrigger.Monthly : null;
         }
 
         var daysSinceMonday = ((int)localNow.DayOfWeek + 6) % 7;
@@ -143,6 +152,7 @@ public sealed class GeneratePortfolioAnalysisHandler(
     INotificationSettingsRepository notificationSettings,
     Platform.AiChoiceResolver aiChoice,
     Platform.ModuleGate modules,
+    Platform.PlanGate plans,
     IEmailSender email,
     IUserRepository users,
     ITenantRepository tenants,
@@ -160,6 +170,19 @@ public sealed class GeneratePortfolioAnalysisHandler(
         if (await modules.EnsureAsync(Domain.Tenants.TenantModule.PortfolioAi, ct) is { IsFailure: true } gate)
         {
             return gate.Error;
+        }
+
+        // Plano com analise mensal: uma por mes (a automatica do dia 1 ou uma manual).
+        if (c.Trigger == AnalysisTrigger.Manual && await plans.AnalysisFrequencyAsync(ct) == Domain.Platform.AnalysisFrequency.Monthly
+            && await analyses.LatestAsync(ct) is { } previous)
+        {
+            var local = time.LocalNow();
+            var prevLocal = Common.AppClock.ToBrazil(previous.CreatedAt);
+            if (prevLocal.Year == local.Year && prevLocal.Month == local.Month)
+            {
+                return Error.Forbidden("Plan.MonthlyAnalysis",
+                    $"Seu plano inclui uma análise por mês e a deste mês já foi feita. A próxima sai em 01/{local.AddMonths(1):MM/yyyy}. Para análises semanais, passe para um plano maior em Meu plano.");
+            }
         }
 
         var today = time.Today();
@@ -290,7 +313,7 @@ public sealed record RunScheduledPortfolioAnalysisCommand : ICommand<Result<bool
 
 public sealed class RunScheduledPortfolioAnalysisHandler(
     INotificationSettingsRepository settings, IPortfolioChangeClock changes, IPortfolioAnalysisRepository analyses, ISender sender, TimeProvider time,
-    Platform.ModuleGate modules)
+    Platform.ModuleGate modules, Platform.PlanGate plans)
     : ICommandHandler<RunScheduledPortfolioAnalysisCommand, Result<bool>>
 {
     public async ValueTask<Result<bool>> Handle(RunScheduledPortfolioAnalysisCommand c, CancellationToken ct)
@@ -302,7 +325,8 @@ public sealed class RunScheduledPortfolioAnalysisHandler(
         }
 
         var last = await analyses.LatestAsync(ct);
-        var trigger = PortfolioAnalysisSchedule.Decide(time.GetUtcNow(), time.LocalNow(), await changes.LastChangeAsync(ct), last?.CreatedAt, last?.DataChangedAt);
+        var trigger = PortfolioAnalysisSchedule.Decide(time.GetUtcNow(), time.LocalNow(), await changes.LastChangeAsync(ct), last?.CreatedAt, last?.DataChangedAt,
+            await plans.AnalysisFrequencyAsync(ct));
         if (trigger is null)
         {
             return false;

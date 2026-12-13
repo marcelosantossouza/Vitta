@@ -31,6 +31,7 @@
           <a [routerLink]="item.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: !!item.exact }" ariaCurrentWhenActive="page" (click)="closeMenu()">
             <vt-icon [name]="item.icon" [size]="18" />
             <span>{{ item.label }}</span>
+            @if (locked(item)) { <vt-icon class="lock" name="key" [size]="13" title="Fora do seu plano" /> }
           </a>
         }
       </div>
@@ -89,6 +90,13 @@
       <vt-icon name="key" [size]="16" />
       <span><strong>Modo suporte:</strong> você está dentro de {{ tenantName() }} como administrador. Tudo fica registrado na auditoria.</span>
       <button class="btn btn--sm" type="button" (click)="exitSupport()">Sair do suporte</button>
+    </div>
+  }
+  @if (planNotice(); as n) {
+    <div class="announcement announcement--plan" role="note">
+      <vt-icon [name]="n.icon" [size]="16" />
+      <div><strong>{{ n.title }}</strong><p>{{ n.text }}</p></div>
+      <a class="btn btn--sm" routerLink="/meu-plano">Ver meu plano</a>
     </div>
   }
   @for (a of announcements(); track a.id) {

@@ -35,7 +35,7 @@ public sealed class ApiOccurrenceTests(ApiTenancyTests.Api api) : IClassFixture<
         var slug = "occ-" + Guid.NewGuid().ToString("N")[..8];
         var super = Client(await LoginAsync("equipe@vitta.test"));
         var res = await super.PostAsJsonAsync("/api/platform/tenants",
-            new { name = "Corretora " + slug, slug, adminName = "Marina", adminEmail = $"admin@{slug}.test", adminPassword = Password });
+            new { name = "Corretora " + slug, slug, adminName = "Marina", adminEmail = $"admin@{slug}.test", adminPassword = Password, plan = "Large" });
         Assert.Equal(HttpStatusCode.Created, res.StatusCode);
         return Client(await LoginAsync($"admin@{slug}.test"));
     }
