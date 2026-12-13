@@ -84,6 +84,11 @@ export class PostEditor implements OnInit {
 
   private readonly artRequests = new Subject<void>();
 
+  /** Banco de onde veio a foto, pelo link da página (crédito no editor). */
+  protected photoSource(url: string | null | undefined): string {
+    return url?.includes('pixabay.com') ? 'Pixabay' : 'Pexels';
+  }
+
   constructor() {
     // A prévia da arte acompanha título/subtítulo/assunto (com pausa para não pedir a cada tecla).
     this.artRequests.pipe(

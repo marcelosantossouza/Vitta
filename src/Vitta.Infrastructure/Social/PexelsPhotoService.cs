@@ -22,6 +22,8 @@ internal sealed class PexelsPhotoService(HttpClient http, SocialOptions options)
 
     public bool IsEnabled => Key is not null;
 
+    public string? ProviderName => IsEnabled ? "Pexels" : null;
+
     public async Task<IReadOnlyList<StockPhoto>> SearchAsync(string query, int page, int perPage, string? locale, CancellationToken ct = default)
     {
         var q = query.Trim();

@@ -120,7 +120,7 @@ NAO coloque hashtags nem o registro SUSEP na legenda: a Vitta acrescenta no fina
 - google_summary: versao para o Google Meu Negocio, ate {GOOGLE_MAX} caracteres, sem hashtags e sem emojis.
 - hashtags: de 3 a 6 hashtags em portugues, sem repetir as fixas da corretora.
 - compliance_notes: avisos para o corretor conferir antes de aprovar (vazio se nao houver).
-- photo_query: busca EM INGLES para um banco de fotos gratuito (Pexels), de 2 a 5 palavras, descrevendo uma cena \
+- photo_query: busca EM INGLES para um banco de fotos gratuito (Pixabay), de 2 a 5 palavras, descrevendo uma cena \
 real e positiva que combine com o post. Ex.: seguro de vida -> "family picnic park"; acidentes pessoais -> \
 "woman running park"; previdencia ou renda -> "couple planning finances home"; doencas graves -> "senior couple walking beach".
 

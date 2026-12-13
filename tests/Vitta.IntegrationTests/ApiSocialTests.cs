@@ -458,6 +458,7 @@ public sealed class ApiSocialTests : IClassFixture<ApiSocialTests.Api>
 
         public bool Enabled { get; set; } = true;
         public bool IsEnabled => Enabled;
+        public string? ProviderName => Enabled ? "Pexels" : null;
         public string? LastQuery { get; private set; }
         public int LastPage { get; private set; }
         public string? LastLocale { get; private set; }

@@ -69,7 +69,10 @@ public static class DependencyInjection
         {
             services.AddSingleton<Application.Features.Platform.IPaymentGateway, Billing.DisabledPaymentGateway>();
         }
-        services.AddHttpClient<IStockPhotoService, PexelsPhotoService>(http => http.Timeout = TimeSpan.FromSeconds(30));
+        // Banco de fotos: Pixabay (principal) ou Pexels, conforme a chave no .env.
+        services.AddHttpClient<PixabayPhotoService>(http => http.Timeout = TimeSpan.FromSeconds(30));
+        services.AddHttpClient<PexelsPhotoService>(http => http.Timeout = TimeSpan.FromSeconds(30));
+        services.AddScoped<IStockPhotoService, StockPhotoRouter>();
         // Os dois modos ficam registrados: a area da Vitta liga/desliga o simulado na hora (SocialOptions.EffectiveDryRun).
         services.AddSingleton<DryRunMetaClient>();
         services.AddSingleton<DryRunGoogleClient>();

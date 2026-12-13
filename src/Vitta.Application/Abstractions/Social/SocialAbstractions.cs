@@ -42,10 +42,18 @@ public sealed class SocialOptions
         public string? ClientSecret { get; init; }
     }
 
-    /// <summary>Banco de fotos gratuito (Pexels: uso comercial liberado, sem atribuicao obrigatoria). Uma chave para todas as corretoras.</summary>
+    /// <summary>Banco de fotos gratuito (uso comercial liberado). Uma chave para todas as corretoras; com as duas, vale o Pixabay.</summary>
     public sealed class PhotoOptions
     {
+        public string? PixabayApiKey { get; init; }
+
+        /// <summary>Alternativa (o Pexels pausou chaves novas em dez/2026); tambem baixa fotos de posts antigos.</summary>
         public string? PexelsApiKey { get; init; }
+
+        public bool IsConfigured => !string.IsNullOrWhiteSpace(PixabayApiKey) || !string.IsNullOrWhiteSpace(PexelsApiKey);
+
+        /// <summary>Nome do banco em uso, para a area da Vitta (nulo = sem chave).</summary>
+        public string? Provider => !string.IsNullOrWhiteSpace(PixabayApiKey) ? "Pixabay" : !string.IsNullOrWhiteSpace(PexelsApiKey) ? "Pexels" : null;
     }
 
     public bool IsConfigured(SocialNetwork network) =>
@@ -87,7 +95,7 @@ public interface IPostArtRenderer
 
 // ---------- Banco de fotos ----------
 
-/// <param name="Ref">Identificador estavel ("pexels:12345").</param>
+/// <param name="Ref">Identificador estavel ("pixabay:12345" ou "pexels:12345").</param>
 /// <param name="ThumbUrl">Miniatura para escolher no editor.</param>
 /// <param name="PageUrl">Pagina da foto no banco (credito).</param>
 public sealed record StockPhoto(string Ref, string ThumbUrl, string Photographer, string? PhotographerUrl, string PageUrl, string? Alt,
@@ -100,6 +108,9 @@ public interface IStockPhotoService
 {
     /// <summary>Falso = sem chave no servidor: posts so com a arte de cor.</summary>
     bool IsEnabled { get; }
+
+    /// <summary>"Pixabay" ou "Pexels" (nulo = desligado).</summary>
+    string? ProviderName { get; }
 
     /// <param name="locale">"pt-BR" para buscas digitadas pelo corretor; nulo = ingles (buscas da IA).</param>
     Task<IReadOnlyList<StockPhoto>> SearchAsync(string query, int page, int perPage, string? locale, CancellationToken ct = default);

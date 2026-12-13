@@ -17,7 +17,7 @@
             @if (p.hasPhoto) {
               <span class="small">de
                 @if (p.photoPageUrl) { <a [href]="p.photoPageUrl" target="_blank" rel="noopener">{{ p.photoCredit }}</a> } @else { {{ p.photoCredit }} }
-                no Pexels</span>
+                no {{ photoSource(p.photoPageUrl) }}</span>
             } @else {
               <span class="small">Sem foto: arte com a cor da marca.</span>
             }

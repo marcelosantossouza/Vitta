@@ -74,6 +74,7 @@ services:
       Social__Google__ClientId: ${GOOGLE_CLIENT_ID:-}
       Social__Google__ClientSecret: ${GOOGLE_CLIENT_SECRET:-}
       # Fotos dos posts (gratis em https://www.pexels.com/api/). Vazio = arte so com a cor da marca.
+      Social__Photos__PixabayApiKey: ${PIXABAY_API_KEY:-}
       Social__Photos__PexelsApiKey: ${PEXELS_API_KEY:-}
       # Cobranca (Asaas). Sem ASAAS_API_KEY nada e cobrado. Comece em sandbox; webhook: https://<dominio>/api/billing/webhook
       Billing__Asaas__ApiKey: ${ASAAS_API_KEY:-}

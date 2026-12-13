@@ -108,7 +108,7 @@ export class VittaEmail {
               <li><span class="grow">App do Google</span>@if (d.googleConfigured) { <span class="badge badge--success">Chaves no .env</span> } @else { <span class="badge badge--warning">Falta GOOGLE_CLIENT_ID / SECRET</span> }</li>
               <li><span class="grow">Cifra dos tokens</span>@if (d.tokenKey) { <span class="badge badge--success">SOCIAL_TOKEN_KEY ok</span> } @else { <span class="badge badge--warning">Falta SOCIAL_TOKEN_KEY</span> }</li>
               <li><span class="grow">Endereço público</span>@if (d.publicUrl) { <span class="badge badge--success mono">{{ d.publicBaseUrl }}</span> } @else { <span class="badge badge--warning">Sem endereço público</span> }</li>
-              <li><span class="grow">Banco de fotos (Pexels)</span>@if (d.photosConfigured) { <span class="badge badge--success">Ligado</span> } @else { <span class="badge">Desligado</span> }</li>
+              <li><span class="grow">Banco de fotos</span>@if (d.photosConfigured) { <span class="badge badge--success">Ligado · {{ d.photosProvider ?? 'Pixabay' }}</span> } @else { <span class="badge">Desligado (PIXABAY_API_KEY no .env)</span> }</li>
             </ul>
             <dl class="facts">
               <div><dt>Retorno Meta (cadastre no app)</dt><dd class="mono small">{{ d.callbackMeta }}</dd></div>

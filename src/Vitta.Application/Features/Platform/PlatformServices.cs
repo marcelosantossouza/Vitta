@@ -117,7 +117,7 @@ public sealed class SendTestEmailHandler(IEmailSender email, AuditLog audit, IUn
 public sealed record PlatformSocialDto(
     bool TokenKey, bool PublicUrl, string? PublicBaseUrl, string CallbackMeta, string CallbackGoogle, bool MetaConfigured, bool GoogleConfigured,
     bool PhotosConfigured, bool ConfigDryRun, bool? SimulatedOverride, bool Simulated, string? MetaAppMode, string? Notes,
-    IReadOnlyDictionary<string, int> ConnectedAccounts);
+    IReadOnlyDictionary<string, int> ConnectedAccounts, string? PhotosProvider = null);
 
 public sealed record GetPlatformSocialQuery : IQuery<PlatformSocialDto>;
 
@@ -131,8 +131,8 @@ public sealed class GetPlatformSocialHandler(SocialOptions options, ISecretProte
         var googleOk = !string.IsNullOrWhiteSpace(options.Google.ClientId) && !string.IsNullOrWhiteSpace(options.Google.ClientSecret);
         return new PlatformSocialDto(protector.IsConfigured, !string.IsNullOrWhiteSpace(options.PublicBaseUrl), options.PublicBaseUrl,
             options.CallbackUrl(SocialNetwork.Meta), options.CallbackUrl(SocialNetwork.Google), metaOk, googleOk,
-            !string.IsNullOrWhiteSpace(options.Photos.PexelsApiKey), options.DryRun, s?.SocialSimulated, options.EffectiveDryRun,
-            s?.MetaAppMode, s?.SocialNotes, await social.ConnectedByChannelAsync(ct));
+            options.Photos.IsConfigured, options.DryRun, s?.SocialSimulated, options.EffectiveDryRun,
+            s?.MetaAppMode, s?.SocialNotes, await social.ConnectedByChannelAsync(ct), options.Photos.Provider);
     }
 }
 

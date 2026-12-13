@@ -86,18 +86,22 @@ Por isso o domínio precisa ter HTTPS válido (o Caddy já cuida disso). No `doc
    - *URIs de redirecionamento autorizados*: `https://{VITTA_DOMAIN}/api/social/oauth/google/callback`
 6. Copie o **ID do cliente** e a **Chave secreta** para o `.env`: `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`.
 
-### 1.5 Banco de fotos (Pexels)
+### 1.5 Banco de fotos (Pixabay)
 
 A arte pode ter uma foto real ao fundo, combinando com o assunto (ex.: família no parque para
-seguro de vida). As fotos vêm do [Pexels](https://www.pexels.com/api/), que é grátis e libera uso
-comercial.
+seguro de vida). As fotos vêm do [Pixabay](https://pixabay.com/api/docs/), que é grátis, libera uso
+comercial e não exige crédito ao autor (o Vitta mostra o crédito no editor mesmo assim).
 
-1. Crie uma conta em pexels.com e peça a chave em <https://www.pexels.com/api/> (sai na hora).
-2. Coloque a chave em `PEXELS_API_KEY` no `.env`.
+1. Crie uma conta em pixabay.com e, logado, abra <https://pixabay.com/api/docs/>: a chave aparece na seção *Parameters* (`key`).
+2. Coloque a chave em `PIXABAY_API_KEY` no `.env` do servidor e reinicie a API.
+   No computador (dev): `dotnet user-secrets set "Social:Photos:PixabayApiKey" "SUA_CHAVE" --project src/Vitta.API`.
 
-O limite grátis é de 200 buscas por hora e 20.000 por mês. Gerar 14 posts gasta umas 28 chamadas.
-A foto escolhida é baixada e guardada no banco da Vitta, então a arte não depende do link do Pexels.
-Sem a chave, os posts usam a arte só com a cor da marca.
+O limite grátis é de 100 buscas por minuto. O Pixabay pede que a imagem seja guardada e não usada pelo link
+dele: o Vitta já baixa a foto escolhida e guarda no banco, então a arte não depende do Pixabay.
+
+**Pexels** continua como alternativa (`PEXELS_API_KEY`), mas pausou a emissão de chaves novas em dezembro de 2026.
+Com as duas chaves, as buscas usam o Pixabay; posts antigos com foto do Pexels continuam funcionando enquanto a chave dele existir.
+Sem nenhuma chave, os posts usam a arte só com a cor da marca.
 
 > Não usamos o Unsplash porque as regras dele exigem mostrar a foto pelo link deles (*hotlink*), e a
 > Vitta precisa guardar a imagem para o Instagram baixar.

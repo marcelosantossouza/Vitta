@@ -405,3 +405,105 @@ public class SocialHttpClientTests
         Assert.Equal(("accounts/1", "locations/2", "ARG", "Rua A, 1 · Rio"), (l.AccountName, l.LocationName, l.Title, l.Address));
     }
 }
+
+public class PixabayPhotoServiceTests
+{
+    private sealed class FakeHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
+    {
+        public List<HttpRequestMessage> Calls { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Calls.Add(request);
+            return Task.FromResult(respond(request));
+        }
+    }
+
+    private const string HitJson = """
+        {"id": 195893, "pageURL": "https://pixabay.com/en/blossom-bloom-flower-195893/", "tags": "família, parque",
+         "previewURL": "https://cdn.pixabay.com/photo/2013/10/15/09/12/flower-195893_150.jpg",
+         "webformatURL": "https://pixabay.com/get/35bbf209e13e39d2_640.jpg",
+         "largeImageURL": "https://pixabay.com/get/ed6a99fd0a76647_1280.jpg",
+         "imageWidth": 4000, "imageHeight": 2250, "user_id": 48777, "user": "Josch13"}
+        """;
+
+    private static readonly SocialOptions WithKey = new() { Photos = new SocialOptions.PhotoOptions { PixabayApiKey = "chave-pixabay" } };
+
+    private static HttpResponseMessage Json(string body, System.Net.HttpStatusCode status = System.Net.HttpStatusCode.OK) =>
+        new(status) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") };
+
+    [Fact]
+    public async Task Search_SendsKeyAndLanguage_AndMapsPhotos()
+    {
+        var handler = new FakeHandler(_ => Json($$"""{"total": 2, "totalHits": 2, "hits": [{{HitJson}}, {"id": 0}]}"""));
+        var service = new PixabayPhotoService(new HttpClient(handler), WithKey);
+
+        var photos = await service.SearchAsync("família no parque", 1, 6, "pt-BR");
+
+        var photo = Assert.Single(photos);
+        Assert.Equal("pixabay:195893", photo.Ref);
+        Assert.Equal("Josch13", photo.Photographer);
+        Assert.Equal("https://pixabay.com/users/Josch13-48777/", photo.PhotographerUrl);
+        Assert.EndsWith("_640.jpg", photo.ThumbUrl);
+        var query = Assert.Single(handler.Calls).RequestUri!.Query;
+        Assert.Contains("key=chave-pixabay", query);
+        Assert.Contains("lang=pt", query);
+        Assert.Contains("safesearch=true", query);
+        Assert.Contains("per_page=6", query);
+    }
+
+    [Fact]
+    public async Task Download_FetchesByIdThenTheLargeImage_AndRejectsOtherHosts()
+    {
+        var handler = new FakeHandler(r => r.RequestUri!.Host == "pixabay.com" && r.RequestUri.AbsolutePath == "/api/"
+            ? Json($$"""{"totalHits": 1, "hits": [{{HitJson}}]}""")
+            : new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent([1, 2, 3]) });
+        var service = new PixabayPhotoService(new HttpClient(handler), WithKey);
+
+        var file = await service.DownloadAsync("pixabay:195893");
+
+        Assert.NotNull(file);
+        Assert.Equal([1, 2, 3], file!.Data);
+        Assert.Contains("id=195893", handler.Calls[0].RequestUri!.Query);
+        Assert.EndsWith("_1280.jpg", handler.Calls[1].RequestUri!.AbsoluteUri);
+        Assert.Null(await service.DownloadAsync("pexels:1"));
+        Assert.Null(await service.DownloadAsync("pixabay:abc"));
+        Assert.False(PixabayPhotoService.IsPixabayImage("https://evil.com/pixabay.com.jpg"));
+        Assert.False(PixabayPhotoService.IsPixabayImage("http://pixabay.com/get/x.jpg"));
+    }
+
+    [Fact]
+    public async Task InvalidKey_Throws_MissingPhoto_ReturnsNull()
+    {
+        var bad = new PixabayPhotoService(new HttpClient(new FakeHandler(_ =>
+            new HttpResponseMessage(System.Net.HttpStatusCode.BadRequest) { Content = new StringContent("[ERROR 400] Invalid or missing API key") })), WithKey);
+        var ex = await Assert.ThrowsAsync<Vitta.Application.Abstractions.Social.StockPhotoException>(() => bad.SearchAsync("vida", 1, 6, null));
+        Assert.Contains("chave", ex.Message);
+
+        var gone = new PixabayPhotoService(new HttpClient(new FakeHandler(_ =>
+            new HttpResponseMessage(System.Net.HttpStatusCode.BadRequest) { Content = new StringContent("[ERROR 400] \"id\" is out of valid range.") })), WithKey);
+        Assert.Null(await gone.DownloadAsync("pixabay:999"));
+    }
+
+    [Fact]
+    public async Task Router_PrefersPixabay_ButDownloadsOldPexelsPhotos()
+    {
+        var both = new SocialOptions { Photos = new SocialOptions.PhotoOptions { PixabayApiKey = "a", PexelsApiKey = "b" } };
+        var handler = new FakeHandler(r => r.RequestUri!.Host == "pixabay.com" ? Json("""{"totalHits": 0, "hits": []}""") : Json("""{"photos": []}"""));
+        var http = new HttpClient(handler);
+        var router = new StockPhotoRouter(new PixabayPhotoService(http, both), new PexelsPhotoService(http, both));
+
+        Assert.Equal("Pixabay", router.ProviderName);
+        Assert.Equal("Pixabay", both.Photos.Provider);
+        await router.SearchAsync("vida", 1, 6, null);
+        Assert.Equal("pixabay.com", handler.Calls[^1].RequestUri!.Host);
+        await router.DownloadAsync("pexels:5");
+        Assert.Equal("api.pexels.com", handler.Calls[^1].RequestUri!.Host);
+
+        var none = new SocialOptions();
+        var off = new StockPhotoRouter(new PixabayPhotoService(http, none), new PexelsPhotoService(http, none));
+        Assert.False(off.IsEnabled);
+        Assert.Null(off.ProviderName);
+        Assert.Empty(await off.SearchAsync("vida", 1, 6, null));
+    }
+}

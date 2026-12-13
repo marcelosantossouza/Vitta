@@ -263,6 +263,8 @@ export interface PlatformSocialDto {
   metaConfigured: boolean;
   googleConfigured: boolean;
   photosConfigured: boolean;
+  /** "Pixabay" ou "Pexels" (nulo = sem chave). */
+  photosProvider?: string | null;
   configDryRun: boolean;
   simulatedOverride: boolean | null;
   simulated: boolean;

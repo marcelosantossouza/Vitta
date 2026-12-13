@@ -138,9 +138,9 @@ export interface SocialPostDto {
   photoPageUrl: string | null;
 }
 
-/** Foto do banco de imagens (Pexels). */
+/** Foto do banco de imagens (Pixabay ou Pexels). */
 export interface StockPhotoDto {
-  /** "pexels:12345". */
+  /** "pixabay:12345" ou "pexels:12345". */
   ref: string;
   thumbUrl: string;
   photographer: string;
