@@ -21,7 +21,7 @@ public sealed record TenantListItemDto(
     Guid Id, string Name, string Slug, TenantStatus Status, bool IsActive, DateTimeOffset CreatedAt, int UserCount,
     DateTimeOffset? LastAccessAt, int? IdleDays, string? Domain, string? AdminName, string? AdminEmail, string? AdminPhone,
     IReadOnlyList<TenantModule> Modules, Domain.Platform.PlanTier? Plan = null, string? PlanName = null, DateTimeOffset? TrialEndsAt = null,
-    int? TrialDaysLeft = null, bool PlanWarning = false, int ActivePolicies = 0);
+    int? TrialDaysLeft = null, bool PlanWarning = false, int ActivePolicies = 0, DateTimeOffset? CanceledAt = null, string? CancelReason = null);
 
 public sealed record GetTenantsQuery : IQuery<IReadOnlyList<TenantListItemDto>>;
 
@@ -47,7 +47,7 @@ public sealed class GetTenantsHandler(
             list.Add(new TenantListItemDto(t.Id, t.Name, t.Slug, t.Status, t.Status != TenantStatus.Suspended, t.CreatedAt, t.UserCount,
                 t.LastAccessAt, t.LastAccessAt is { } at ? (int)(now - at).TotalDays : null, hosts.GetValueOrDefault(t.Id),
                 admin?.Name, admin?.Email, admin?.Phone, entity?.Modules ?? [], plan?.Tier, plan?.Name, plan?.TrialEndsAt, plan?.TrialDaysLeft,
-                plan?.Warning ?? false, plan?.ActivePolicies ?? 0));
+                plan?.Warning ?? false, plan?.ActivePolicies ?? 0, entity?.CanceledAt, entity?.CancelReason));
         }
 
         return list;

@@ -88,6 +88,23 @@ internal sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
     }
 }
 
+internal sealed class LegalAcceptanceConfiguration : IEntityTypeConfiguration<LegalAcceptance>
+{
+    public void Configure(EntityTypeBuilder<LegalAcceptance> b)
+    {
+        b.ToTable("legal_acceptances");
+        b.HasKey(x => x.Id);
+        b.HasIndex(x => x.TenantId);
+        b.Property(x => x.Email).HasMaxLength(200);
+        b.Property(x => x.Version).HasMaxLength(20);
+        b.Property(x => x.Documents).HasMaxLength(100);
+        b.Property(x => x.Source).HasMaxLength(20);
+        b.Property(x => x.Ip).HasMaxLength(64);
+        b.Property(x => x.UserAgent).HasMaxLength(300);
+        // Sem chave estrangeira: o aceite e prova e fica mesmo se a corretora for removida.
+    }
+}
+
 internal static class PlanJson
 {
     public static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)

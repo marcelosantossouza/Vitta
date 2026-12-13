@@ -44,6 +44,9 @@ export interface TenantListItemDto {
   /** Acima do limite de apólices pelos meses das regras. */
   planWarning: boolean;
   activePolicies: number;
+  /** Conta cancelada pela própria corretora (#20): só leitura, nada apagado. */
+  canceledAt?: string | null;
+  cancelReason?: string | null;
 }
 
 /** Nova corretora + primeiro administrador (senha provisória). */
@@ -347,6 +350,11 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   'billing.nf': 'Nota fiscal emitida',
   'billing.nf_error': 'Nota fiscal não emitida',
   'billing.settings': 'Regras da cobrança alteradas',
+  'tenant.signup': 'Cadastro pelo site',
+  'legal.accept': 'Termos aceitos',
+  'account.export': 'Dados exportados',
+  'account.cancel': 'Conta cancelada pela corretora',
+  'account.reactivate': 'Conta reativada',
   'tenant.logo': 'Logo da corretora alterado',
   'ai.tenant': 'IA da corretora alterada',
   'user.reset-password': 'Senha de usuário redefinida',

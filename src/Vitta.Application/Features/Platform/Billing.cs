@@ -103,11 +103,21 @@ public sealed class BillingSettingsProvider(IPlatformSettingsRepository settings
 }
 
 /// <summary>Situacao da cobranca da corretora atual (API recusa escrita quando so leitura).</summary>
-public sealed class BillingGate(ITenantContext tenant, IBillingRepository billing, BillingSettingsProvider settings, TimeProvider time)
+public sealed class BillingGate(ITenantContext tenant, ITenantRepository tenants, IBillingRepository billing, BillingSettingsProvider settings, TimeProvider time)
 {
     public async Task<BillingState> StateAsync(CancellationToken ct = default)
     {
-        if (tenant.TenantId is not { } id || await billing.GetSubscriptionAsync(id, ct) is not { } sub)
+        if (tenant.TenantId is not { } id)
+        {
+            return BillingState.None;
+        }
+
+        if (await tenants.GetByIdAsync(id, ct) is { IsCanceled: true })
+        {
+            return BillingState.Canceled; // conta cancelada pela corretora (#20)
+        }
+
+        if (await billing.GetSubscriptionAsync(id, ct) is not { } sub)
         {
             return BillingState.None;
         }
@@ -115,12 +125,20 @@ public sealed class BillingGate(ITenantContext tenant, IBillingRepository billin
         return sub.State(DateOnly.FromDateTime(time.GetUtcNow().Date), (await settings.GetAsync(ct)).ReadOnlyAfterDays);
     }
 
-    public async Task<Result> EnsureWritableAsync(CancellationToken ct = default) => await StateAsync(ct) switch
+    public async Task<Result> EnsureWritableAsync(CancellationToken ct = default)
     {
-        BillingState.ReadOnly => BillingErrors.ReadOnly,
-        BillingState.Canceled => BillingErrors.CanceledReadOnly,
-        _ => Result.Success(),
-    };
+        if (tenant.TenantId is { } id && await tenants.GetByIdAsync(id, ct) is { IsCanceled: true })
+        {
+            return BillingErrors.AccountCanceled;
+        }
+
+        return await StateAsync(ct) switch
+        {
+            BillingState.ReadOnly => BillingErrors.ReadOnly,
+            BillingState.Canceled => BillingErrors.CanceledReadOnly,
+            _ => Result.Success(),
+        };
+    }
 }
 
 public static class BillingMath

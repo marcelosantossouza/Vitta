@@ -69,6 +69,13 @@
         </section>
       </div>
 
+      @if (open() && !declined()) {
+        <label class="check terms">
+          <input type="checkbox" [checked]="terms()" (change)="terms.set($any($event.target).checked)" [disabled]="preview" />
+          <span>Li e aceito os <a routerLink="/termos" target="_blank">Termos de uso</a>, a <a routerLink="/privacidade" target="_blank">Política de privacidade</a>
+            e o <a routerLink="/tratamento-de-dados" target="_blank">Acordo de tratamento de dados (LGPD)</a>.</span>
+        </label>
+      }
       @if (error(); as e) { <div class="alert alert--danger"><vt-icon name="alert" [size]="18" /><span>{{ e }}</span></div> }
       <div class="actions">
         <a class="btn" [href]="pdfUrl" target="_blank" rel="noopener"><vt-icon name="upload" [size]="16" /> Baixar PDF</a>

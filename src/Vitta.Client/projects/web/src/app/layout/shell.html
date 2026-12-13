@@ -83,6 +83,9 @@
 @if (askBrand()) {
   <vt-brand-welcome (done)="brandAsked.set(true)" />
 }
+@if (askLegal() && !askBrand()) {
+  <vt-legal-consent (done)="legalAccepted()" (later)="legalLater.set(true)" />
+}
 
 <main class="content">
   @if (isSupport()) {
@@ -96,7 +99,7 @@
     <div class="announcement announcement--plan" [class.announcement--danger]="n.danger" role="alert">
       <vt-icon [name]="n.icon" [size]="16" />
       <div><strong>{{ n.title }}</strong><p>{{ n.text }}</p></div>
-      @if (isAdmin()) { <a class="btn btn--sm" routerLink="/meu-plano">Ver faturas</a> }
+      @if (isAdmin()) { <a class="btn btn--sm" routerLink="/meu-plano">{{ n.action ?? 'Ver faturas' }}</a> }
     </div>
   } @else if (planNotice(); as n) {
     <div class="announcement announcement--plan" role="note">

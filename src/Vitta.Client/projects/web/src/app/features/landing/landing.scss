@@ -127,3 +127,11 @@ h1 {
   .auth { order: 1; min-height: auto; padding-top: 2rem; padding-bottom: 2rem; }
   .auth__mobile-brand { display: block; margin-bottom: 0.25rem; }
 }
+
+/* Cadastro e precos (#20) */
+.cta { display: flex; align-items: center; gap: 1.1rem; flex-wrap: wrap; margin-top: 1.6rem; }
+.btn--light { background: #fff; color: var(--vt-primary); border-color: #fff; font-weight: 700; gap: 0.45rem; &:hover { background: #f1f7f5; } }
+.cta__link { color: rgba(255, 255, 255, 0.88); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.legal-links { margin-left: 0.6rem; a { color: inherit; } }
+.signup-hint { text-align: center; margin: 1rem 0 0; color: var(--vt-muted); font-size: 0.9rem; a { color: var(--vt-primary); font-weight: 650; } }
+.hero__footer { flex-wrap: wrap; }

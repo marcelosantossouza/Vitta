@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ANALYSIS_FREQUENCY_LABELS, formatBrl, problemMessage, ProposalAcceptedDto, PublicProposalApi, PublicProposalDto } from '@vitta/core';
 import { Icon } from '../../shared/icon';
 import { Logo } from '../../shared/logo';
@@ -7,7 +7,7 @@ import { Logo } from '../../shared/logo';
 /** Proposta da Vitta para uma corretora (pública, pelo link): condições, PDF, aceitar ou recusar. */
 @Component({
   selector: 'vt-proposal-page',
-  imports: [Icon, Logo],
+  imports: [Icon, Logo, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './proposal-page.html',
   styleUrl: './proposal-page.scss',
@@ -39,11 +39,18 @@ export class ProposalPage {
     this.api.get(this.token, this.preview).subscribe({ next: d => this.data.set(d), error: () => this.notFound.set(true) });
   }
 
+  /** Aceite dos termos, da privacidade e do acordo de dados (LGPD), registrado com a proposta. */
+  protected readonly terms = signal(false);
+
   protected accept(): void {
     if (this.preview) return;
+    if (!this.terms()) {
+      this.error.set('Para aceitar, marque que leu e aceita os termos de uso, a política de privacidade e o acordo de tratamento de dados.');
+      return;
+    }
     this.busy.set(true);
     this.error.set(null);
-    this.api.accept(this.token).subscribe({
+    this.api.accept(this.token, true).subscribe({
       next: r => { this.busy.set(false); this.accepted.set(r); },
       error: err => { this.busy.set(false); this.error.set(problemMessage(err, 'Não foi possível aceitar agora. Tente de novo em instantes.')); },
     });

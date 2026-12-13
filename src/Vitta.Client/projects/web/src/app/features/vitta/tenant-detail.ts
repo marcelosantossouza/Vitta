@@ -3,8 +3,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   AiProviderInfo, AiSettingsInput, ANALYSIS_FREQUENCY_LABELS, AUDIT_ACTION_LABELS, AuthService, BillingCycle, formatBrl, MIN_PASSWORD_LENGTH,
   PlanCatalog, PlanTier, PlatformApi, problemMessage,
-  TENANT_STATUS_LABELS, TenantDetailDto, TenantModule, TenantStatus, TenantUserDto, USER_ROLE_LABELS,
-} from '@vitta/core';
+  TENANT_STATUS_LABELS, TenantDetailDto, TenantModule, TenantStatus, TenantUserDto, USER_ROLE_LABELS, AccountApi } from '@vitta/core';
 import { BillingPanel } from '../../shared/billing-panel';
 import { BrandPicker } from '../../shared/brand-picker';
 import { Icon } from '../../shared/icon';
@@ -230,6 +229,18 @@ export class TenantDetail {
 
   protected passwordMessage(i: { user: TenantUserDto; password: string }): string {
     return `Olá, ${i.user.name.split(' ')[0]}! Sua senha provisória da Vitta: ${i.password} (login ${i.user.email}). Você troca no próximo acesso.`;
+  }
+
+  /** Desfaz o cancelamento feito pela corretora (#20). */
+  private readonly accountApi = inject(AccountApi);
+  protected readonly reactivating = signal(false);
+
+  protected reactivate(): void {
+    this.reactivating.set(true);
+    this.accountApi.reactivateTenant(this.id).subscribe({
+      next: () => { this.reactivating.set(false); this.toast.success('Conta reativada.'); this.load(); },
+      error: err => { this.reactivating.set(false); this.toast.error(err, 'Não foi possível reativar.'); },
+    });
   }
 
   protected openSupport(): void {

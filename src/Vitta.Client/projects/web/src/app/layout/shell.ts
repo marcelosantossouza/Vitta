@@ -2,10 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, startWith } from 'rxjs';
-import { AnnouncementDto, AuthService, BillingApi, BillingDto, PlanApi, TenantPlanDto, PlatformSharedApi, SUPER_ADMIN_HOME, TenantModule, USER_ROLE_LABELS } from '@vitta/core';
+import { AccountApi, AnnouncementDto, AuthService, BillingApi, LegalStatusDto, BillingDto, PlanApi, TenantPlanDto, PlatformSharedApi, SUPER_ADMIN_HOME, TenantModule, USER_ROLE_LABELS } from '@vitta/core';
 import { Icon, IconName } from '../shared/icon';
 import { BrandStore } from '../shared/brand-store';
 import { BrandWelcome } from './brand-welcome';
+import { LegalConsent } from './legal-consent';
 import { Logo } from '../shared/logo';
 
 interface NavItem {
@@ -28,7 +29,7 @@ interface NavGroup {
 
 @Component({
   selector: 'vt-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, Logo, BrandWelcome],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, Logo, BrandWelcome, LegalConsent],
   host: { '[style.--vt-brand]': 'brandColor()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shell.html',
@@ -148,8 +149,11 @@ export class Shell {
 
   /** Aviso da cobranca (#19) para todos da corretora: atraso, so leitura ou assinatura cancelada. */
   private readonly billing = signal<BillingDto | null>(null);
-  protected readonly billingNotice = computed<{ icon: IconName; title: string; text: string; danger: boolean } | null>(() => {
+  protected readonly billingNotice = computed<{ icon: IconName; title: string; text: string; danger: boolean; action?: string } | null>(() => {
     const s = this.billing()?.subscription;
+    if (this.legal()?.canceledAt && !this.auth.isSupport() && !this.onPlanPage())
+      return { icon: 'info', danger: true, action: 'Exportar dados', title: 'Conta cancelada: sistema só leitura',
+        text: 'Seus dados continuam guardados e dá para consultar e exportar tudo. Para voltar a usar, fale com a Vitta.' };
     if (!s || this.auth.isSupport() || this.onPlanPage()) return null;
     const who = this.auth.isAdmin() ? 'Regularize em Meu plano.' : 'Avise o administrador da corretora.';
     if (s.state === 'Warning')
@@ -161,6 +165,17 @@ export class Shell {
       return { icon: 'info', danger: true, title: 'Assinatura cancelada: sistema só leitura', text: `Seus dados estão guardados. ${who}` };
     return null;
   });
+
+  /** Termos (LGPD, #20): o administrador aceita a versao vigente em nome da corretora. */
+  private readonly accountApi = inject(AccountApi);
+  protected readonly legal = signal<LegalStatusDto | null>(null);
+  protected readonly legalLater = signal(false);
+  protected readonly askLegal = computed(() =>
+    this.auth.isAdmin() && !this.auth.isSupport() && !!this.legal()?.needsAcceptance && !this.legalLater());
+
+  protected legalAccepted(): void {
+    this.legal.update(l => (l ? { ...l, needsAcceptance: false } : l));
+  }
 
   protected locked(item: NavItem): boolean {
     return !!item.module && !this.auth.hasModule(item.module);
@@ -197,6 +212,7 @@ export class Shell {
       this.brandStore.load();
       if (this.auth.isAdmin()) this.planApi.mine().subscribe({ next: d => this.plan.set(d.status), error: () => undefined });
       this.billingApi.mine().subscribe({ next: d => this.billing.set(d), error: () => undefined });
+      this.accountApi.legalStatus().subscribe({ next: d => this.legal.set(d), error: () => undefined });
       this.shared.announcements().subscribe({
         next: list => this.announcements.set(list.filter(a => !this.dismissed().includes(a.id))),
         error: () => undefined,

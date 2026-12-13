@@ -80,6 +80,8 @@ public static class DependencyInjection
         services.AddScoped<Vitta.Application.Abstractions.Platform.IPlanUsageRepository, PlanUsageRepository>();
         services.AddScoped<Vitta.Application.Features.Platform.IProposalRepository, ProposalRepository>();
         services.AddScoped<Application.Features.Platform.IBillingRepository, Repositories.BillingRepository>();
+        services.AddScoped<Application.Features.Platform.ILegalAcceptanceRepository, Repositories.LegalAcceptanceRepository>();
+        services.AddScoped<Application.Features.Platform.IAccountExporter, Repositories.AccountExporter>();
         services.AddScoped<PlatformQueries>();
         services.AddScoped<Vitta.Application.Abstractions.Platform.IPlatformQueries>(sp => sp.GetRequiredService<PlatformQueries>());
         services.AddScoped<Vitta.Application.Features.Platform.IPlatformAiQueries>(sp => sp.GetRequiredService<PlatformQueries>());

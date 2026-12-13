@@ -103,6 +103,8 @@ public static class BillingErrors
         "Billing.ReadOnly", "Pagamento em atraso: o sistema está só leitura. Seus dados estão guardados; regularize em Meu plano para voltar a editar.");
     public static readonly Error CanceledReadOnly = Error.Forbidden(
         "Billing.Canceled", "Assinatura cancelada: o sistema está só leitura. Seus dados estão guardados; reative em Meu plano.");
+    public static readonly Error AccountCanceled = Error.Forbidden(
+        "Account.Canceled", "Conta cancelada: o sistema está só leitura. Seus dados estão guardados e dá para exportar; para voltar a usar, fale com a Vitta.");
     public static Error Gateway(string message) => Error.Conflict("Billing.Gateway", $"O gateway de pagamento recusou: {message}");
 }
 

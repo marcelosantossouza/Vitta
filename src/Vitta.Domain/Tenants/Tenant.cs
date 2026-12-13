@@ -45,6 +45,33 @@ public sealed partial class Tenant : AggregateRoot
 
     public DateOnly? FounderUntil { get; private set; }
 
+    /// <summary>Conta cancelada pela corretora (ou pela Vitta): fica so leitura; os dados nunca sao apagados.</summary>
+    public DateTimeOffset? CanceledAt { get; private set; }
+
+    public string? CancelReason { get; private set; }
+
+    public bool IsCanceled => CanceledAt is not null;
+
+    public void Cancel(string? reason, DateTimeOffset now)
+    {
+        if (CanceledAt is not null)
+        {
+            return;
+        }
+
+        CanceledAt = now;
+        var r = (reason ?? string.Empty).Trim();
+        CancelReason = r.Length == 0 ? null : r[..Math.Min(r.Length, 500)];
+        Touch();
+    }
+
+    public void Reactivate()
+    {
+        CanceledAt = null;
+        CancelReason = null;
+        Touch();
+    }
+
     /// <summary>Em teste gratis valendo (tudo liberado).</summary>
     public bool InTrial(DateTimeOffset now) => Status == TenantStatus.Trial && (TrialEndsAt is null || TrialEndsAt > now);
 

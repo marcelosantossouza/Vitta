@@ -6,7 +6,8 @@
     <div class="page-header">
       <div>
         <a class="back-link" routerLink="/vitta/corretoras"><vt-icon name="chevron-left" [size]="16" /> Corretoras</a>
-        <h1>{{ d.tenant.name }} <span [class]="'badge ' + statusBadge(d.tenant.status)">{{ statusLabels[d.tenant.status] }}</span></h1>
+        <h1>{{ d.tenant.name }} <span [class]="'badge ' + statusBadge(d.tenant.status)">{{ statusLabels[d.tenant.status] }}</span>
+          @if (d.tenant.canceledAt) { <span class="badge badge--danger">Conta cancelada</span> }</h1>
         <p class="subtitle">
           @if (d.defaultHost) { <a class="mono" [href]="'https://' + d.defaultHost" target="_blank" rel="noopener">{{ d.defaultHost }}</a> }
           @if (d.tenant.domain) { · <a class="mono" [href]="'https://' + d.tenant.domain" target="_blank" rel="noopener">{{ d.tenant.domain }}</a> }
@@ -18,6 +19,15 @@
         <vt-icon name="key" [size]="16" /> Entrar como a corretora
       </button>
     </div>
+
+    @if (d.tenant.canceledAt) {
+      <div class="alert alert--danger canceled">
+        <vt-icon name="info" [size]="18" />
+        <span><strong>A corretora cancelou a conta em {{ dateTime(d.tenant.canceledAt).slice(0, 10) }}.</strong>
+          {{ d.tenant.cancelReason ? 'Motivo: ' + d.tenant.cancelReason + '.' : 'Sem motivo informado.' }} O sistema está só leitura e nada foi apagado.</span>
+        <button class="btn btn--sm" type="button" (click)="reactivate()" [disabled]="reactivating()">{{ reactivating() ? 'Reativando…' : 'Reativar conta' }}</button>
+      </div>
+    }
 
     <div class="kpis">
       <div class="card kpi"><span class="kpi__icon"><vt-icon name="users" /></span><div><span class="kpi__label">Clientes</span><strong class="kpi__value">{{ num(d.book.clients) }}</strong></div></div>

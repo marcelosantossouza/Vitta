@@ -406,7 +406,8 @@ public sealed class ApiProposalTests(ApiTenancyTests.Api api) : IClassFixture<Ap
         Assert.StartsWith("%PDF", System.Text.Encoding.ASCII.GetString((await pdf.Content.ReadAsByteArrayAsync())[..4]));
 
         // A corretora aceita pelo link: vira corretora em teste gratis, plano Media com preco de fundador.
-        var accepted = await anon.PostAsync($"/api/public/proposals/{token}/accept", null);
+        Assert.Equal(HttpStatusCode.BadRequest, (await anon.PostAsJsonAsync($"/api/public/proposals/{token}/accept", new { acceptTerms = false })).StatusCode);
+        var accepted = await anon.PostAsJsonAsync($"/api/public/proposals/{token}/accept", new { acceptTerms = true });
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
         var a = await accepted.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("corretora-aria-filhos", a.GetProperty("slug").GetString());
@@ -416,7 +417,7 @@ public sealed class ApiProposalTests(ApiTenancyTests.Api api) : IClassFixture<Ap
         Assert.True(plan.GetProperty("inTrial").GetBoolean());
         Assert.Equal(117m, plan.GetProperty("founderPrice").GetDecimal());
 
-        Assert.Equal(HttpStatusCode.Conflict, (await anon.PostAsync($"/api/public/proposals/{token}/accept", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await anon.PostAsJsonAsync($"/api/public/proposals/{token}/accept", new { acceptTerms = true })).StatusCode);
         var list = await super.GetFromJsonAsync<JsonElement>("/api/platform/proposals");
         Assert.Contains(list.EnumerateArray(), p => p.GetProperty("id").GetGuid() == id && p.GetProperty("status").GetString() == "Accepted");
     }
@@ -584,5 +585,106 @@ public sealed class ApiBillingTests(ApiTenancyTests.Api api) : IClassFixture<Api
         Assert.Equal(15, (await super.GetFromJsonAsync<JsonElement>("/api/platform/finance")).GetProperty("settings").GetProperty("readOnlyAfterDays").GetInt32());
         Assert.Equal(HttpStatusCode.BadRequest, (await super.PutAsJsonAsync("/api/platform/finance/settings", rules with { readOnlyAfterDays = 0 })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync("/api/platform/finance")).StatusCode);
+    }
+}
+
+/// <summary>Pronto para vender (#20): cadastro pelo site, termos (LGPD), precos, exportar e cancelar.</summary>
+public sealed class ApiAccountTests(ApiTenancyTests.Api api) : IClassFixture<ApiTenancyTests.Api>
+{
+    private const string Password = "Senha@forte1";
+
+    private HttpClient Client(string? token = null)
+    {
+        var http = api.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://vitta.test") });
+        if (token is not null)
+        {
+            http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+
+        return http;
+    }
+
+    private async Task<string> LoginAsync(string email)
+    {
+        var res = await Client().PostAsJsonAsync("/api/auth/login", new { email, password = Password });
+        return (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString()!;
+    }
+
+    private static object Signup(string email, bool accept = true, string? website = null) => new
+    {
+        brokerName = "Corretora Sol & Mar", adminName = "Bia Souza", email, phone = "(21) 98888-7777", password = Password, activePolicies = 2000, users = 8,
+        acceptTerms = accept, website,
+    };
+
+    [Fact]
+    public async Task Signup_CreatesTrialTenant_LogsIn_RecordsTerms()
+    {
+        var email = $"bia{Guid.NewGuid():N}"[..12] + "@solmar.test";
+        var anon = Client();
+        Assert.Equal(HttpStatusCode.BadRequest, (await anon.PostAsJsonAsync("/api/public/signup", Signup(email, accept: false))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await anon.PostAsJsonAsync("/api/public/signup", Signup(email, website: "http://spam"))).StatusCode);
+
+        var res = await anon.PostAsJsonAsync("/api/public/signup", Signup(email));
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var login = await res.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(login.GetProperty("user").GetProperty("mustChangePassword").GetBoolean());
+        var admin = Client(login.GetProperty("accessToken").GetString());
+
+        var plan = await admin.GetFromJsonAsync<JsonElement>("/api/my-plan");
+        Assert.True(plan.GetProperty("status").GetProperty("inTrial").GetBoolean());
+        Assert.Equal("Large", plan.GetProperty("status").GetProperty("tier").GetString()); // 2.000 apolices
+        Assert.False((await admin.GetFromJsonAsync<JsonElement>("/api/legal/status")).GetProperty("needsAcceptance").GetBoolean());
+
+        Assert.Equal(HttpStatusCode.Conflict, (await anon.PostAsJsonAsync("/api/public/signup", Signup(email))).StatusCode);
+        var plans = await anon.GetFromJsonAsync<JsonElement>("/api/public/plans");
+        Assert.Equal(3, plans.GetProperty("plans").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task TenantCreatedByVitta_AcceptsTerms_Exports_Cancels_AndVittaReactivates()
+    {
+        var super = Client(await LoginAsync("equipe@vitta.test"));
+        var slug = "conta-" + Guid.NewGuid().ToString("N")[..6];
+        var created = await super.PostAsJsonAsync("/api/platform/tenants",
+            new { name = "Conta " + slug, slug, adminName = "Admin", adminEmail = $"a@{slug}.test", adminPassword = Password, plan = "Large" });
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var admin = Client(await LoginAsync($"a@{slug}.test"));
+
+        Assert.True((await admin.GetFromJsonAsync<JsonElement>("/api/legal/status")).GetProperty("needsAcceptance").GetBoolean());
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync("/api/legal/accept", null)).StatusCode);
+        Assert.False((await admin.GetFromJsonAsync<JsonElement>("/api/legal/status")).GetProperty("needsAcceptance").GetBoolean());
+
+        Assert.Equal(HttpStatusCode.Created, (await admin.PostAsJsonAsync("/api/clients", new { fullName = "Cliente Exportado", cpf = "529.982.247-25" })).StatusCode);
+        await AssertExportAsync(admin);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/account/cancel", new { reason = "x", confirmName = "outra" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync("/api/account/cancel", new { reason = "Fechamos a corretora", confirmName = $"conta {slug}" })).StatusCode);
+
+        // Cancelada: so leitura, mas ainda le e exporta (nada e apagado).
+        var blocked = await admin.PostAsJsonAsync("/api/clients", new { fullName = "Outro", cpf = "111.444.777-35" });
+        Assert.Equal(HttpStatusCode.Forbidden, blocked.StatusCode);
+        Assert.Contains("cancelada", await blocked.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync("/api/clients")).StatusCode);
+        await AssertExportAsync(admin);
+        var detail = await super.GetFromJsonAsync<JsonElement>($"/api/platform/tenants/{id}");
+        Assert.Equal("Fechamos a corretora", detail.GetProperty("tenant").GetProperty("cancelReason").GetString());
+
+        Assert.Equal(HttpStatusCode.NoContent, (await super.PostAsync($"/api/platform/tenants/{id}/reactivate", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await admin.PostAsJsonAsync("/api/clients", new { fullName = "Voltou", cpf = "111.444.777-35" })).StatusCode);
+    }
+
+    private static async Task AssertExportAsync(HttpClient admin)
+    {
+        var res = await admin.GetAsync("/api/account/export");
+        Assert.Equal("application/zip", res.Content.Headers.ContentType!.MediaType);
+        using var zip = new System.IO.Compression.ZipArchive(await res.Content.ReadAsStreamAsync());
+        var names = zip.Entries.Select(e => e.FullName).ToList();
+        Assert.Contains("LEIA-ME.txt", names);
+        Assert.Contains("users.json", names);
+        var clientsCsv = names.Single(n => n.EndsWith(".csv", StringComparison.Ordinal) && n.Contains("client", StringComparison.OrdinalIgnoreCase));
+        using var reader = new StreamReader(zip.GetEntry(clientsCsv)!.Open());
+        Assert.Contains("Cliente Exportado", await reader.ReadToEndAsync());
+        using var users = new StreamReader(zip.GetEntry("users.json")!.Open());
+        Assert.DoesNotContain("PasswordHash", await users.ReadToEndAsync());
     }
 }

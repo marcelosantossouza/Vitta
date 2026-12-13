@@ -22,6 +22,13 @@ internal static class PlatformEndpoints
     public sealed record SimulateInput(Domain.Platform.InvoiceStatus Status);
     public sealed record StartBillingInput(Domain.Platform.PaymentMethod Method, string TaxId, decimal? SetupFee, DateOnly? FirstDueDate);
     public sealed record CancelBillingInput(string? Reason);
+    public sealed record AcceptTermsInput(bool AcceptTerms);
+    public sealed record SignupInput(
+        string BrokerName, string AdminName, string Email, string? Phone, string Password, int ActivePolicies, int Users, bool AcceptTerms, string? Website);
+    public sealed record CancelAccountInput(string? Reason, string ConfirmName);
+
+    private static string? Ip(HttpContext http) => http.Connection.RemoteIpAddress?.ToString();
+    private static string? UserAgent(HttpContext http) => http.Request.Headers.UserAgent.FirstOrDefault();
     public sealed record TenantUpdateInput(string Name, string Slug, TenantStatus Status, string? Domain, Guid? PrimaryAdminUserId, IReadOnlyList<TenantModule>? Modules);
     public sealed record PasswordInput(string TemporaryPassword);
     public sealed record SupportInput(string Reason);
@@ -72,6 +79,7 @@ internal static class PlatformEndpoints
             (await s.Send(new SimulateInvoiceCommand(id, i.Status), ct)).ToNoContent());
 
         var t = p.MapGroup("/tenants");
+        t.MapPost("/{id:guid}/reactivate", async (Guid id, ISender s, CancellationToken ct) => (await s.Send(new ReactivateTenantCommand(id), ct)).ToNoContent());
         t.MapGet("/{id:guid}/billing", async (Guid id, ISender s, CancellationToken ct) => (await s.Send(new GetBillingQuery(id), ct)).ToOk());
         t.MapPost("/{id:guid}/billing/start", async (Guid id, StartBillingInput i, ISender s, CancellationToken ct) =>
             (await s.Send(new StartSubscriptionCommand(id, i.Method, i.TaxId, i.SetupFee, i.FirstDueDate), ct)).ToOk());
@@ -206,8 +214,27 @@ internal static class PlatformEndpoints
             await s.Send(new GetPublicProposalQuery(token, preview ?? false), ct) is { } p ? Results.Ok(p) : Results.NotFound());
         pub.MapGet("/{token}/pdf", async (string token, ISender s, CancellationToken ct) =>
             await s.Send(new GetProposalPdfQuery(null, token), ct) is { } pdf ? Results.File(pdf.Data, "application/pdf", pdf.FileName) : Results.NotFound());
-        pub.MapPost("/{token}/accept", async (string token, ISender s, CancellationToken ct) =>
-            (await s.Send(new AcceptProposalCommand(null, token, true), ct)).ToOk()).RequireRateLimiting(PublicEndpoints.RateLimitPolicy);
+        pub.MapPost("/{token}/accept", async (string token, AcceptTermsInput? i, HttpContext http, ISender s, CancellationToken ct) =>
+            (await s.Send(new AcceptProposalCommand(null, token, true, i?.AcceptTerms == true, Ip(http), UserAgent(http)), ct)).ToOk())
+            .RequireRateLimiting(PublicEndpoints.RateLimitPolicy);
+
+        // Pronto para vender (#20): precos e cadastro pelo site (sem login, com limite por IP).
+        var site = app.MapGroup("/public").WithTags("Publico").AllowAnonymous();
+        site.MapGet("/plans", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetPublicPlansQuery(), ct)));
+        site.MapPost("/signup", async (SignupInput i, HttpContext http, ISender s, CancellationToken ct) =>
+            (await s.Send(new SignupCommand(i.BrokerName, i.AdminName, i.Email, i.Phone, i.Password, i.ActivePolicies, i.Users, i.AcceptTerms, i.Website,
+                Ip(http), UserAgent(http)), ct)).ToOk()).RequireRateLimiting(PublicEndpoints.RateLimitPolicy);
+
+        // Termos (LGPD) e conta da corretora: fora do filtro de so leitura (cancelada ainda exporta e aceita os termos).
+        app.MapGet("/legal/status", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetLegalStatusQuery(), ct)))
+            .WithTags("Configuracoes").RequireAuthorization(AuthPolicies.TenantMember);
+        app.MapPost("/legal/accept", async (HttpContext http, ISender s, CancellationToken ct) =>
+            (await s.Send(new AcceptLegalCommand(Ip(http), UserAgent(http)), ct)).ToNoContent()).WithTags("Configuracoes").RequireAuthorization(AuthPolicies.Admin);
+        app.MapGet("/account/export", async (ISender s, CancellationToken ct) =>
+            await s.Send(new ExportAccountQuery(), ct) is { IsSuccess: true } r ? Results.File(r.Value.Data, "application/zip", r.Value.FileName) : Results.NotFound())
+            .WithTags("Configuracoes").RequireAuthorization(AuthPolicies.Admin);
+        app.MapPost("/account/cancel", async (CancelAccountInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new CancelAccountCommand(i.Reason, i.ConfirmName), ct)).ToNoContent()).WithTags("Configuracoes").RequireAuthorization(AuthPolicies.Admin);
         pub.MapPost("/{token}/decline", async (string token, DeclineInput i, ISender s, CancellationToken ct) =>
             (await s.Send(new DeclineProposalCommand(null, token, i.Reason), ct)).ToNoContent()).RequireRateLimiting(PublicEndpoints.RateLimitPolicy);
 

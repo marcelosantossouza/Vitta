@@ -39,7 +39,7 @@ public sealed class TenantIsolationTests : IDisposable
         // Area da Vitta: dados da plataforma (sem corretora), so o superadmin acessa.
         typeof(Domain.Platform.PlatformSettings), typeof(Domain.Platform.AuditEntry), typeof(Domain.Platform.Announcement),
         typeof(Domain.Platform.UsageCounter), typeof(Domain.Platform.LibraryTemplate), typeof(Domain.Platform.PlanUsage), typeof(Domain.Platform.Proposal),
-        typeof(Domain.Platform.Subscription), typeof(Domain.Platform.Invoice),
+        typeof(Domain.Platform.Subscription), typeof(Domain.Platform.Invoice), typeof(Domain.Platform.LegalAcceptance),
     ];
 
     [Fact]

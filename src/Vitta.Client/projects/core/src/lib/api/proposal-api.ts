@@ -65,8 +65,8 @@ export class PublicProposalApi {
     return `${this.root}/public/proposals/${token}/pdf`;
   }
 
-  accept(token: string): Observable<ProposalAcceptedDto> {
-    return this.http.post<ProposalAcceptedDto>(`${this.root}/public/proposals/${token}/accept`, {});
+  accept(token: string, acceptTerms: boolean): Observable<ProposalAcceptedDto> {
+    return this.http.post<ProposalAcceptedDto>(`${this.root}/public/proposals/${token}/accept`, { acceptTerms });
   }
 
   decline(token: string, reason: string | null): Observable<void> {

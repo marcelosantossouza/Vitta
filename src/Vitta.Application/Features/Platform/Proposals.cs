@@ -342,11 +342,13 @@ public sealed class SendProposalHandler(
 public sealed record ProposalAcceptedDto(Guid TenantId, string Slug, string AdminEmail, string? TemporaryPassword, bool Emailed);
 
 /// <param name="ByClient">Aceite pela pagina publica (nao devolve a senha; o acesso vai por e-mail).</param>
-public sealed record AcceptProposalCommand(Guid? Id, string? Token, bool ByClient) : ICommand<Result<ProposalAcceptedDto>>;
+/// <param name="AcceptTerms">No aceite pelo link: a corretora marcou que aceita os termos (registrado com IP e navegador).</param>
+public sealed record AcceptProposalCommand(Guid? Id, string? Token, bool ByClient, bool AcceptTerms = false, string? Ip = null, string? UserAgent = null)
+    : ICommand<Result<ProposalAcceptedDto>>;
 
 public sealed class AcceptProposalHandler(
-    IProposalRepository proposals, ITenantRepository tenants, ISender sender, IEmailSender email, AuditLog audit, TimeProvider time, IUnitOfWork uow)
-    : ICommandHandler<AcceptProposalCommand, Result<ProposalAcceptedDto>>
+    IProposalRepository proposals, ITenantRepository tenants, ISender sender, IEmailSender email, AuditLog audit, TimeProvider time, IUnitOfWork uow,
+    ILegalAcceptanceRepository legal) : ICommandHandler<AcceptProposalCommand, Result<ProposalAcceptedDto>>
 {
     public async ValueTask<Result<ProposalAcceptedDto>> Handle(AcceptProposalCommand c, CancellationToken ct)
     {
@@ -366,16 +368,15 @@ public sealed class AcceptProposalHandler(
             return ProposalErrors.Expired;
         }
 
-        // Endereco livre a partir do nome da corretora.
-        var baseSlug = ProposalMath.Slugify(p.Lead.BrokerName);
-        var slug = baseSlug;
-        for (var i = 2; await tenants.GetBySlugAsync(slug, ct) is not null || !Tenant.IsValidSlug(slug); i++)
+        if (c.ByClient && !c.AcceptTerms)
         {
-            slug = $"{baseSlug}-{i}";
-            if (i > 50)
-            {
-                return Error.Conflict("Proposal.SlugTaken", "Não foi possível escolher um endereço para a corretora. Crie pela tela de corretoras.");
-            }
+            return Error.Validation("Proposal.Terms", "Para aceitar, marque que leu e aceita os termos de uso, a política de privacidade e o acordo de tratamento de dados.");
+        }
+
+        // Endereco livre a partir do nome da corretora.
+        if (await TenantSlugs.UniqueAsync(tenants, p.Lead.BrokerName, ct) is not { } slug)
+        {
+            return Error.Conflict("Proposal.SlugTaken", "Não foi possível escolher um endereço para a corretora. Crie pela tela de corretoras.");
         }
 
         var password = TemporaryPassword();
@@ -395,6 +396,11 @@ public sealed class AcceptProposalHandler(
         }
 
         p.Accept(tenant.Id, time.GetUtcNow());
+        if (c.ByClient)
+        {
+            legal.Add(LegalAcceptance.Create(tenant.Id, tenant.PrimaryAdminUserId, p.Lead.Email, "proposta", time.GetUtcNow(), c.Ip, c.UserAgent));
+        }
+
         audit.Write("proposal.accept", tenant.Id, $"{p.Number} {p.Lead.BrokerName}{(c.ByClient ? " (aceita pela corretora no link)" : string.Empty)}");
         await uow.SaveChangesAsync(ct);
 

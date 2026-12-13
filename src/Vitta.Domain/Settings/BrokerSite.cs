@@ -71,7 +71,7 @@ public sealed partial class BrokerSite : AggregateRoot, ITenantOwned
     public static BrokerSite CreateDefault() => new();
 
     private static readonly Error InvalidHost =
-        Error.Validation("Site.InvalidHost", "Endereço inválido. Use só o domínio, ex.: corretora.usevitta.duckdns.org");
+        Error.Validation("Site.InvalidHost", "Endereço inválido. Use só o domínio, ex.: corretora.seudominio.com.br");
 
     public static string? NormalizeHost(string? host) =>
         Clean(host, 120)?.ToLowerInvariant().Replace("https://", "").Replace("http://", "").TrimEnd('/');

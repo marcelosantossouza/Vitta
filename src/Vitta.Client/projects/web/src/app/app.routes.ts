@@ -31,6 +31,22 @@ export const routes: Routes = [
     path: 'corretora',
     loadComponent: () => import('./features/broker-home/broker-home').then(m => m.BrokerHome),
   },
+  // Publicas do site da Vitta (#20): cadastro com teste gratis, precos e documentos legais.
+  {
+    path: 'cadastro',
+    canActivate: [guestGuard],
+    title: 'Criar conta grátis — Vitta',
+    loadComponent: () => import('./features/public-site/signup-page').then(m => m.SignupPage),
+  },
+  { path: 'precos', title: 'Planos e preços — Vitta', loadComponent: () => import('./features/public-site/pricing-page').then(m => m.PricingPage) },
+  { path: 'termos', title: 'Termos de uso — Vitta', data: { doc: 'termos' }, loadComponent: () => import('./features/public-site/legal-page').then(m => m.LegalPage) },
+  { path: 'privacidade', title: 'Privacidade — Vitta', data: { doc: 'privacidade' }, loadComponent: () => import('./features/public-site/legal-page').then(m => m.LegalPage) },
+  {
+    path: 'tratamento-de-dados',
+    title: 'Tratamento de dados (LGPD) — Vitta',
+    data: { doc: 'tratamento-de-dados' },
+    loadComponent: () => import('./features/public-site/legal-page').then(m => m.LegalPage),
+  },
   // Publica (sem login): proposta da Vitta para uma corretora (link aleatorio). ?previa=1 = equipe conferindo.
   {
     path: 'proposta/:token',

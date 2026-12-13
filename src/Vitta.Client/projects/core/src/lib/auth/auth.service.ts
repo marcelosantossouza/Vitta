@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { Observable, tap } from 'rxjs';
 import { AuthApi } from '../api/auth-api';
 import { AUTH_ROUTES } from '../config/api-config';
+import { SignupInput } from '../models/account';
 import { ChangePasswordRequest, LoginRequest, LoginResponse, UserDto, UserRole } from '../models/auth';
 import { TenantModule } from '../models/platform';
 
@@ -80,6 +81,11 @@ export class AuthService {
       return null;
     }
     return s.accessToken;
+  }
+
+  /** Cadastro da corretora pelo site (#20): cria com teste grátis e já entra. */
+  signup(input: SignupInput): Observable<LoginResponse> {
+    return this.api.signup(input).pipe(tap(response => this.store(response)));
   }
 
   login(request: LoginRequest): Observable<LoginResponse> {

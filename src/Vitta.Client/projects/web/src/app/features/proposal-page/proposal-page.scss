@@ -25,3 +25,5 @@
 .center { text-align: center; display: grid; gap: 0.6rem; justify-items: center; padding: 2.5rem 1.5rem; h1 { margin: 0; } p { margin: 0; } }
 .done__icon { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--vt-success-soft); color: var(--vt-success); }
 @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } .actions { justify-content: stretch; .btn { flex: 1; justify-content: center; } } .base { text-align: left; } }
+.terms { justify-content: flex-end; font-size: 0.9rem; line-height: 1.45; align-items: flex-start; a { color: var(--vt-primary); } input { margin-top: 3px; } }
+@media (max-width: 760px) { .terms { justify-content: flex-start; } }

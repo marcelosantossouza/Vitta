@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService, problemMessage } from '@vitta/core';
 import { Icon, IconName } from '../../shared/icon';
 import { Logo } from '../../shared/logo';
@@ -13,7 +13,7 @@ interface Feature {
 
 @Component({
   selector: 'vt-landing',
-  imports: [ReactiveFormsModule, Logo, Icon],
+  imports: [ReactiveFormsModule, Logo, Icon, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './landing.html',
   styleUrl: './landing.scss',

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { ANALYSIS_FREQUENCY_LABELS, BILLING_CYCLE_LABELS, TENANT_MODULE_LABELS, TenantModule, formatBrl, MyPlanDto, PlanApi, PlanMonthDto, policyLimitLabel } from '@vitta/core';
+import { AccountCard } from '../../shared/account-card';
 import { BillingPanel } from '../../shared/billing-panel';
 import { Icon } from '../../shared/icon';
 import { ToastService } from '../../shared/toast.service';
@@ -10,7 +11,7 @@ const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', '
 /** Meu plano (#18): plano atual, uso contra os limites, preço e os planos disponíveis. */
 @Component({
   selector: 'vt-my-plan',
-  imports: [Icon, BillingPanel],
+  imports: [Icon, BillingPanel, AccountCard],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './my-plan.html',
   styleUrl: './my-plan.scss',

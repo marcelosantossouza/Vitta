@@ -321,3 +321,9 @@ a.kpi__hint { color: var(--vt-primary); font-weight: 550; }
   body { background: #fff !important; }
   @page { margin: 14mm 12mm; }
 }
+
+/* Caixa de marcar com texto ao lado (aceite dos termos, #20). */
+.check {
+  display: flex; gap: 0.55rem; align-items: center; cursor: pointer;
+  input[type='checkbox'] { width: 18px; height: 18px; min-height: 0; padding: 0; margin: 0; flex-shrink: 0; accent-color: var(--vt-primary); cursor: pointer; }
+}

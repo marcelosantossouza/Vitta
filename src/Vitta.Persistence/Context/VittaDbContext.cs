@@ -65,6 +65,7 @@ public abstract class VittaDbContext(DbContextOptions options, ITenantContext te
     public DbSet<Domain.Platform.Proposal> Proposals => Set<Domain.Platform.Proposal>();
     public DbSet<Domain.Platform.Subscription> Subscriptions => Set<Domain.Platform.Subscription>();
     public DbSet<Domain.Platform.Invoice> Invoices => Set<Domain.Platform.Invoice>();
+    public DbSet<Domain.Platform.LegalAcceptance> LegalAcceptances => Set<Domain.Platform.LegalAcceptance>();
 
     /// <summary>Lido pelo filtro global a cada consulta (o EF parametriza a propriedade do contexto).</summary>
     public Guid? CurrentTenantId => tenant.TenantId;

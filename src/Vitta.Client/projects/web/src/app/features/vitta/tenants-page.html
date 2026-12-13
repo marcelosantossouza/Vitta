@@ -34,6 +34,7 @@
           <header>
             <a class="tenant__name" [routerLink]="['/vitta/corretoras', t.id]">{{ t.name }}</a>
             <span class="badge" [class]="'badge ' + statusBadge(t.status)">{{ statusLabels[t.status] }}</span>
+            @if (t.canceledAt) { <span class="badge badge--danger">Cancelada</span> }
           </header>
           <a class="mono small address" [href]="'https://' + address(t)" target="_blank" rel="noopener">{{ address(t) }} <vt-icon name="external" [size]="12" /></a>
 
