@@ -50,7 +50,9 @@ public sealed class GetTenantsHandler(ITenantRepository tenants, IPlatformQuerie
 // ---------- Criar corretora + primeiro administrador ----------
 
 /// <param name="AdminPassword">Senha provisoria: o administrador troca no primeiro acesso.</param>
-public sealed record CreateTenantCommand(string Name, string Slug, string AdminName, string AdminEmail, string AdminPassword, TenantStatus? Status = null)
+/// <param name="BrandColor">Cor da marca escolhida no cadastro (nula = o administrador escolhe no primeiro acesso).</param>
+public sealed record CreateTenantCommand(
+    string Name, string Slug, string AdminName, string AdminEmail, string AdminPassword, TenantStatus? Status = null, string? BrandColor = null)
     : ICommand<Result<Guid>>;
 
 internal sealed class CreateTenantValidator : AbstractValidator<CreateTenantCommand>
@@ -64,7 +66,9 @@ internal sealed class CreateTenantValidator : AbstractValidator<CreateTenantComm
     }
 }
 
-public sealed class CreateTenantHandler(ITenantRepository tenants, IUserRepository users, IPasswordHasher hasher, AuditLog audit, IUnitOfWork uow)
+public sealed class CreateTenantHandler(
+    ITenantRepository tenants, IUserRepository users, IPasswordHasher hasher, AuditLog audit, ITenantContext context, IBrokerSiteRepository sites,
+    TimeProvider time, IUnitOfWork uow)
     : ICommandHandler<CreateTenantCommand, Result<Guid>>
 {
     public async ValueTask<Result<Guid>> Handle(CreateTenantCommand c, CancellationToken ct)
@@ -103,12 +107,30 @@ public sealed class CreateTenantHandler(ITenantRepository tenants, IUserReposito
             return UserErrors.EmailAlreadyExists;
         }
 
+        BrokerSite? site = null;
+        if (!string.IsNullOrWhiteSpace(c.BrandColor))
+        {
+            site = BrokerSite.CreateDefault();
+            if (site.SetBrand(c.BrandColor, time.GetUtcNow()) is { IsFailure: true } badColor)
+            {
+                return badColor.Error;
+            }
+        }
+
         admin.Value.SetPasswordHash(hasher.Hash(admin.Value, c.AdminPassword), temporary: true);
         tenant.SetPrimaryAdmin(admin.Value.Id);
         tenants.Add(tenant);
         users.Add(admin.Value);
         audit.Write("tenant.create", tenant.Id, $"{tenant.Name} ({tenant.Slug}), admin {admin.Value.Email}");
+        if (site is not null)
+        {
+            // O site (cor da marca) pertence a corretora nova: carimba com o id dela ao salvar.
+            context.Use(tenant.Id);
+            sites.Add(site);
+        }
+
         await uow.SaveChangesAsync(ct);
+        context.Use(null);
         return tenant.Id;
     }
 }
@@ -269,7 +291,8 @@ public sealed record AuditEntryDto(Guid Id, DateTimeOffset At, string ActorEmail
 /// <param name="Usage">Uso do mes atual.</param>
 public sealed record TenantDetailDto(
     TenantListItemDto Tenant, string? DefaultHost, IReadOnlyList<TenantUserDto> Users, TenantBookNumbers Book, TenantSetupStatus Setup,
-    TenantUsageDto Usage, AiChoiceDto? Ai, IReadOnlyList<TenantModuleInfo> AllModules, IReadOnlyList<AuditEntryDto> Audit);
+    TenantUsageDto Usage, AiChoiceDto? Ai, IReadOnlyList<TenantModuleInfo> AllModules, IReadOnlyList<AuditEntryDto> Audit,
+    Settings.BrandDto? Brand = null);
 
 public sealed record TenantModuleInfo(TenantModule Module, string Label);
 
@@ -302,10 +325,11 @@ public sealed class GetTenantDetailHandler(
             .ToList();
         var own = await ai.GetAsync(ct);
         var choice = own is null ? null : new AiChoiceDto(Settings.AiSettingsMapping.ToId(own.Provider), own.Model, own.Effort);
+        var brand = await sender.Send(new Settings.GetBrandQuery(), ct);
         tenant.Use(null);
 
         return new TenantDetailDto(item, resolver.DefaultHostFor(t.Slug), list, book, setup, usage, choice,
-            TenantModules.All.Select(m => new TenantModuleInfo(m, TenantModules.Label(m))).ToList(), log);
+            TenantModules.All.Select(m => new TenantModuleInfo(m, TenantModules.Label(m))).ToList(), log, brand);
     }
 }
 

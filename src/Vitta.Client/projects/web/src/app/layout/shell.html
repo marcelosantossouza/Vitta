@@ -15,7 +15,10 @@
   </div>
 
   @if (tenantName(); as tenant) {
-    <div class="tenant" [title]="tenant"><vt-icon name="building" [size]="15" /><span>{{ tenant }}</span></div>
+    <div class="tenant" [class.tenant--brand]="!!brandColor()" [title]="tenant">
+      @if (brandStore.logoUrl(); as logo) { <img class="tenant__logo" [src]="logo" alt="" /> } @else { <vt-icon name="building" [size]="15" /> }
+      <span>{{ tenant }}</span>
+    </div>
   } @else if (isSuperAdmin()) {
     <div class="tenant tenant--vitta"><vt-icon name="award" [size]="15" /><span>Área da Vitta</span></div>
   }
@@ -74,6 +77,10 @@
 
 @if (menuOpen()) {
   <div class="backdrop" (click)="closeMenu()"></div>
+}
+
+@if (askBrand()) {
+  <vt-brand-welcome (done)="brandAsked.set(true)" />
 }
 
 <main class="content">

@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import {
   MIN_PASSWORD_LENGTH, PlatformApi, problemMessage, TENANT_MODULE_LABELS, TENANT_STATUS_LABELS, TenantListItemDto, TenantStatus,
 } from '@vitta/core';
+import { BrandPicker } from '../../shared/brand-picker';
 import { EmptyState } from '../../shared/empty-state';
 import { Icon } from '../../shared/icon';
 import { ToastService } from '../../shared/toast.service';
@@ -21,7 +22,7 @@ type Filter = 'all' | TenantStatus | 'idle';
 /** Area da Vitta: corretoras em cards (situacao, contato do administrador, ultimo acesso, modulos). */
 @Component({
   selector: 'vt-tenants-page',
-  imports: [Icon, EmptyState, RouterLink],
+  imports: [Icon, EmptyState, RouterLink, BrandPicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tenants-page.html',
   styleUrl: './tenants-page.scss',
@@ -57,6 +58,8 @@ export class TenantsPage {
   protected readonly adminEmail = signal('');
   protected readonly password = signal('');
   protected readonly status = signal<TenantStatus>('Trial');
+  /** Cor da marca no cadastro (nula = o administrador escolhe no primeiro acesso). */
+  protected readonly brandColor = signal<string | null>(null);
 
   protected readonly counts = computed(() => {
     const list = this.tenants();
@@ -123,6 +126,7 @@ export class TenantsPage {
     this.adminName.set('');
     this.adminEmail.set('');
     this.status.set('Trial');
+    this.brandColor.set(null);
     this.password.set(generatePassword());
     this.dialogError.set(null);
     this.issued.set(null);
@@ -166,6 +170,8 @@ export class TenantsPage {
     if (this.slug().length < 3) return fail('O endereço precisa ter ao menos 3 caracteres.');
     if (!this.adminName().trim() || !this.adminEmail().trim()) return fail('Informe o nome e o e-mail do administrador da corretora.');
     if (this.password().length < MIN_PASSWORD_LENGTH) return fail(`A senha provisória precisa ter ao menos ${MIN_PASSWORD_LENGTH} caracteres.`);
+    const color = this.brandColor();
+    if (color && !BrandPicker.readable(color)) return fail('Cor clara demais para o texto branco. Escolha um tom mais escuro.');
 
     this.busy.set(true);
     this.dialogError.set(null);
@@ -176,6 +182,7 @@ export class TenantsPage {
       adminEmail: this.adminEmail().trim(),
       adminPassword: this.password(),
       status: this.status(),
+      brandColor: this.brandColor(),
     };
     this.api.create(request).subscribe({
       next: () => {

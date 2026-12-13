@@ -173,3 +173,69 @@ public sealed class ApiPlatformTests(ApiTenancyTests.Api api) : IClassFixture<Ap
         Assert.Equal(HttpStatusCode.BadRequest, (await t.Super.PostAsync($"/api/platform/tenants/{t.Id}/users/{userId}/deactivate", null)).StatusCode);
     }
 }
+
+/// <summary>Marca da corretora (#23): cor no cadastro, primeiro acesso, area da Vitta.</summary>
+public sealed class ApiBrandTests(ApiTenancyTests.Api api) : IClassFixture<ApiTenancyTests.Api>
+{
+    private const string Password = "Senha@forte1";
+
+    private HttpClient Client(string? token = null)
+    {
+        var http = api.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://vitta.test") });
+        if (token is not null)
+        {
+            http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+
+        return http;
+    }
+
+    private async Task<string> LoginAsync(string email)
+    {
+        var res = await Client().PostAsJsonAsync("/api/auth/login", new { email, password = Password });
+        return (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString()!;
+    }
+
+    [Fact]
+    public async Task Brand_FromSignupToFirstAccess_AndByVitta()
+    {
+        var super = Client(await LoginAsync("equipe@vitta.test"));
+        var slug = "marca-" + Guid.NewGuid().ToString("N")[..6];
+
+        // Sem cor no cadastro: o administrador escolhe no primeiro acesso.
+        var res = await super.PostAsJsonAsync("/api/platform/tenants",
+            new { name = "Marca " + slug, slug, adminName = "Admin", adminEmail = $"a@{slug}.test", adminPassword = Password });
+        var id = (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var admin = Client(await LoginAsync($"a@{slug}.test"));
+        var brand = await admin.GetFromJsonAsync<JsonElement>("/api/brand");
+        Assert.False(brand.GetProperty("chosen").GetBoolean());
+        Assert.NotEqual("#0f6e5c", brand.GetProperty("color").GetString());
+        Assert.True(brand.GetProperty("suggestions").GetArrayLength() >= 6);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync("/api/settings/brand", new { color = "#fefefe" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync("/api/settings/brand", new { color = "#9F1239" })).StatusCode);
+        brand = await admin.GetFromJsonAsync<JsonElement>("/api/brand");
+        Assert.True(brand.GetProperty("chosen").GetBoolean());
+        Assert.Equal("#9f1239", brand.GetProperty("color").GetString());
+        Assert.Equal("#9f1239", (await admin.GetFromJsonAsync<JsonElement>("/api/settings/site")).GetProperty("accentColor").GetString());
+
+        // A equipe da Vitta tambem define (e fica na auditoria).
+        Assert.Equal(HttpStatusCode.NoContent, (await super.PutAsJsonAsync($"/api/platform/tenants/{id}/brand", new { color = "#334155" })).StatusCode);
+        var detail = await super.GetFromJsonAsync<JsonElement>($"/api/platform/tenants/{id}");
+        Assert.Equal("#334155", detail.GetProperty("brand").GetProperty("color").GetString());
+        Assert.Contains(detail.GetProperty("audit").EnumerateArray(), a => a.GetProperty("action").GetString() == "tenant.brand");
+    }
+
+    [Fact]
+    public async Task Brand_ChosenAtSignup_DoesNotAskAgain()
+    {
+        var super = Client(await LoginAsync("equipe@vitta.test"));
+        var slug = "cor-" + Guid.NewGuid().ToString("N")[..6];
+        await super.PostAsJsonAsync("/api/platform/tenants",
+            new { name = "Cor " + slug, slug, adminName = "Admin", adminEmail = $"a@{slug}.test", adminPassword = Password, brandColor = "#6d28d9" });
+
+        var brand = await Client(await LoginAsync($"a@{slug}.test")).GetFromJsonAsync<JsonElement>("/api/brand");
+        Assert.True(brand.GetProperty("chosen").GetBoolean());
+        Assert.Equal("#6d28d9", brand.GetProperty("color").GetString());
+    }
+}

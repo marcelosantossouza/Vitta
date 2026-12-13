@@ -27,3 +27,4 @@ tr.inactive td { opacity: 0.6; }
 }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .form-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
+.form-actions label { cursor: pointer; }

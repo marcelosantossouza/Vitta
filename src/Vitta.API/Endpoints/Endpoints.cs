@@ -320,6 +320,7 @@ internal static class ImportTemplateEndpoints
 internal static class SettingsEndpoints
 {
     public sealed record NotificationsInput(bool DailyEmailEnabled, IReadOnlyList<string>? Recipients, string SendAt, bool? AnalysisEmailEnabled = null, string? ReplyTo = null);
+    public sealed record BrandInput(string? Color, bool? Keep);
     public sealed record LeadPageInput(bool Enabled, string? BrokerName, string? Headline, string? WhatsApp);
     public sealed record SiteInput(
         bool Enabled, string? Host, string? About, string? Address, string? Phone, string? Email, string? Hours,
@@ -351,6 +352,9 @@ internal static class SettingsEndpoints
         }).DisableAntiforgery();
         g.MapDelete("/site/images/{kind}", async (string kind, ISender s, CancellationToken ct) =>
             (await s.Send(new SaveSiteImageCommand(kind, null), ct)).ToNoContent());
+
+        g.MapPut("/brand", async (BrandInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new SaveBrandCommand(i.Color, i.Keep ?? false), ct)).ToNoContent());
 
         g.MapGet("/notifications", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetNotificationSettingsQuery(), ct)));
         g.MapPut("/notifications", async (NotificationsInput i, ISender s, CancellationToken ct) =>

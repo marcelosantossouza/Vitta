@@ -14,7 +14,8 @@ public sealed partial class BrokerSite : AggregateRoot, ITenantOwned
     /// <summary>Corretora dona do registro (preenchida pelo banco ao salvar).</summary>
     public Guid TenantId { get; private set; }
 
-    public const string DefaultAccent = "#0f6e5c";
+    /// <summary>Cor padrao de quem ainda nao escolheu (nao e o verde do Vitta).</summary>
+    public const string DefaultAccent = BrandColors.Default;
 
     private BrokerSite() { } // EF
 
@@ -38,6 +39,31 @@ public sealed partial class BrokerSite : AggregateRoot, ITenantOwned
     public string? ProductsText { get; private set; }
 
     public string AccentColor { get; private set; } = DefaultAccent;
+
+    /// <summary>Quando a corretora escolheu a cor (nulo = ainda nao escolheu: o primeiro acesso pergunta).</summary>
+    public DateTimeOffset? BrandChosenAt { get; private set; }
+
+    /// <summary>Cor da marca escolhida no primeiro acesso, no cadastro ou pela equipe da Vitta.</summary>
+    public Result SetBrand(string? color, DateTimeOffset now)
+    {
+        var normalized = BrandColors.Normalize(color);
+        if (normalized.IsFailure)
+        {
+            return normalized.Error;
+        }
+
+        AccentColor = normalized.Value;
+        BrandChosenAt = now;
+        Touch();
+        return Result.Success();
+    }
+
+    /// <summary>"Agora nao": mantem a cor atual e para de perguntar.</summary>
+    public void KeepBrand(DateTimeOffset now)
+    {
+        BrandChosenAt ??= now;
+        Touch();
+    }
 
     public IReadOnlyList<string> Products =>
         (ProductsText ?? string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -79,9 +105,15 @@ public sealed partial class BrokerSite : AggregateRoot, ITenantOwned
         }
 
         var color = Clean(d.AccentColor, 7);
-        if (color is not null && !ColorPattern().IsMatch(color))
+        if (color is not null)
         {
-            return Error.Validation("Site.InvalidColor", "Cor inválida (use o formato #RRGGBB).");
+            var normalized = BrandColors.Normalize(color);
+            if (normalized.IsFailure)
+            {
+                return normalized.Error;
+            }
+
+            color = normalized.Value;
         }
 
         Enabled = d.Enabled;
@@ -98,7 +130,12 @@ public sealed partial class BrokerSite : AggregateRoot, ITenantOwned
         Cnpj = Clean(d.Cnpj, 20);
         var products = (d.Products ?? []).Select(p => p.Trim()).Where(p => p.Length > 0).Take(12).Select(p => p.Length > 80 ? p[..80] : p);
         ProductsText = Clean(string.Join('\n', products), 1100);
-        AccentColor = color ?? DefaultAccent;
+        if (color is not null && color != AccentColor)
+        {
+            BrandChosenAt ??= DateTimeOffset.UtcNow;
+        }
+
+        AccentColor = color ?? AccentColor;
         Touch();
         return Result.Success();
     }
@@ -123,9 +160,6 @@ public sealed partial class BrokerSite : AggregateRoot, ITenantOwned
 
     [GeneratedRegex(@"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$")]
     private static partial Regex HostPattern();
-
-    [GeneratedRegex("^#[0-9a-fA-F]{6}$")]
-    private static partial Regex ColorPattern();
 }
 
 /// <summary>Imagem da home (logo ou capa), guardada no banco: entra no backup sem configurar nada.</summary>

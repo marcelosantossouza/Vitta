@@ -4,7 +4,9 @@ import {
   AiProviderInfo, AiSettingsInput, AUDIT_ACTION_LABELS, AuthService, MIN_PASSWORD_LENGTH, PlatformApi, problemMessage,
   TENANT_STATUS_LABELS, TenantDetailDto, TenantModule, TenantStatus, TenantUserDto, USER_ROLE_LABELS,
 } from '@vitta/core';
+import { BrandPicker } from '../../shared/brand-picker';
 import { Icon } from '../../shared/icon';
+import { resizeImage } from '../../shared/image-resize';
 import { ToastService } from '../../shared/toast.service';
 import { AiChoicePicker } from './ai-choice-picker';
 import { ago, compact, dateTime, generatePassword, num, slugify, statusBadge, whatsApp } from './vitta-shared';
@@ -12,7 +14,7 @@ import { ago, compact, dateTime, generatePassword, num, slugify, statusBadge, wh
 /** Detalhe da corretora na area da Vitta: dados editaveis, numeros, usuarios, IA, suporte e auditoria. */
 @Component({
   selector: 'vt-tenant-detail',
-  imports: [Icon, RouterLink, AiChoicePicker],
+  imports: [Icon, RouterLink, AiChoicePicker, BrandPicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tenant-detail.html',
   styleUrl: './tenant-detail.scss',
@@ -55,6 +57,11 @@ export class TenantDetail {
   protected readonly aiChoice = signal<AiSettingsInput | null>(null);
   protected readonly savingAi = signal(false);
 
+  // Marca
+  protected readonly brandColor = signal('#1d4ed8');
+  protected readonly logoUrl = signal<string | null>(null);
+  protected readonly savingBrand = signal(false);
+
   // Suporte
   protected readonly supportOpen = signal(false);
   protected readonly reason = signal('');
@@ -94,6 +101,8 @@ export class TenantDetail {
         this.primaryAdmin.set(d.users.find(u => u.isPrimary)?.id ?? '');
         this.modules.set([...d.tenant.modules]);
         this.customAi.set(!!d.ai);
+        this.brandColor.set(d.brand?.color ?? '#1d4ed8');
+        this.loadLogo(d.brand?.logoVersion ?? null);
         this.loading.set(false);
       },
       error: err => {
@@ -214,4 +223,47 @@ export class TenantDetail {
   }
 
   protected readonly min = MIN_PASSWORD_LENGTH;
+
+  private loadLogo(version: string | null): void {
+    const old = this.logoUrl();
+    if (old) URL.revokeObjectURL(old);
+    this.logoUrl.set(null);
+    if (version) this.api.tenantLogo(this.id).subscribe({ next: b => this.logoUrl.set(URL.createObjectURL(b)), error: () => undefined });
+  }
+
+  protected saveBrand(): void {
+    if (!BrandPicker.readable(this.brandColor())) {
+      this.toast.error('Cor clara demais para o texto branco. Escolha um tom mais escuro.');
+      return;
+    }
+    this.savingBrand.set(true);
+    this.api.setBrand(this.id, this.brandColor()).subscribe({
+      next: () => { this.savingBrand.set(false); this.toast.success('Cor da marca salva.'); this.load(); },
+      error: err => { this.savingBrand.set(false); this.toast.error(err, 'Não foi possível salvar a cor.'); },
+    });
+  }
+
+  protected async uploadLogo(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    try {
+      const blob = await resizeImage(file, 400);
+      this.api.uploadTenantLogo(this.id, blob).subscribe({
+        next: () => { this.toast.success('Logo enviado.'); this.load(); },
+        error: err => this.toast.error(err, 'Não foi possível enviar o logo.'),
+      });
+    } catch {
+      this.toast.error('Não foi possível ler a imagem.');
+    }
+  }
+
+  protected removeLogo(): void {
+    if (!confirm('Remover o logo da corretora?')) return;
+    this.api.deleteTenantLogo(this.id).subscribe({
+      next: () => { this.toast.success('Logo removido.'); this.load(); },
+      error: err => this.toast.error(err, 'Não foi possível remover.'),
+    });
+  }
 }

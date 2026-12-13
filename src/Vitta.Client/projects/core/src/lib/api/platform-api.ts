@@ -74,6 +74,24 @@ export class PlatformApi {
     return this.http.post<void>(`${this.baseUrl}/tenants/${tenantId}/users/${userId}/${active ? 'activate' : 'deactivate'}`, {});
   }
 
+  setBrand(id: string, color: string): Observable<void> {
+    return this.http.put<void>(`${this.baseUrl}/tenants/${id}/brand`, { color });
+  }
+
+  tenantLogo(id: string): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/tenants/${id}/logo`, { responseType: 'blob' });
+  }
+
+  uploadTenantLogo(id: string, file: Blob): Observable<void> {
+    const form = new FormData();
+    form.append('file', file, 'logo.img');
+    return this.http.put<void>(`${this.baseUrl}/tenants/${id}/logo`, form);
+  }
+
+  deleteTenantLogo(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/tenants/${id}/logo`);
+  }
+
   /** Entrar como a corretora (suporte): sessão curta de administrador, com motivo registrado. */
   enterSupport(id: string, reason: string): Observable<LoginResponse> {
     return this.http.post<LoginResponse>(`${this.baseUrl}/tenants/${id}/support`, { reason });

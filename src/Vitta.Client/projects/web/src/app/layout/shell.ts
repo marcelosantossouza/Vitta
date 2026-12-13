@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AnnouncementDto, AuthService, PlatformSharedApi, SUPER_ADMIN_HOME, USER_ROLE_LABELS } from '@vitta/core';
 import { Icon, IconName } from '../shared/icon';
+import { BrandStore } from '../shared/brand-store';
+import { BrandWelcome } from './brand-welcome';
 import { Logo } from '../shared/logo';
 
 interface NavItem {
@@ -22,7 +24,8 @@ interface NavGroup {
 
 @Component({
   selector: 'vt-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, Logo],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, Logo, BrandWelcome],
+  host: { '[style.--vt-brand]': 'brandColor()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shell.html',
   styleUrl: './shell.scss',
@@ -119,6 +122,13 @@ export class Shell {
   protected readonly isSupport = this.auth.isSupport;
   private readonly shared = inject(PlatformSharedApi);
   private readonly router = inject(Router);
+  /** Marca da corretora (cor e logo no topo do menu). */
+  protected readonly brandStore = inject(BrandStore);
+  protected readonly brandColor = computed(() => this.brandStore.brand()?.color ?? null);
+  /** Primeiro acesso do administrador: pergunta cor e logo (nao no modo suporte). */
+  protected readonly askBrand = computed(() =>
+    this.auth.isAdmin() && !this.auth.isSupport() && this.brandStore.brand()?.chosen === false && !this.brandAsked());
+  protected readonly brandAsked = signal(false);
   /** Comunicados da Vitta no topo (cada um some ao ser fechado, lembrando no navegador). */
   protected readonly announcements = signal<AnnouncementDto[]>([]);
   protected readonly isAdmin = this.auth.isAdmin;
@@ -138,6 +148,7 @@ export class Shell {
     // O perfil pode ter mudado desde o login (outro admin editou): busca o atual.
     this.auth.refreshUser();
     if (!this.auth.isSuperAdmin()) {
+      this.brandStore.load();
       this.shared.announcements().subscribe({
         next: list => this.announcements.set(list.filter(a => !this.dismissed().includes(a.id))),
         error: () => undefined,
@@ -165,6 +176,7 @@ export class Shell {
   /** Sai do suporte: registra na auditoria e volta para a area da Vitta. */
   protected exitSupport(): void {
     const back = () => {
+      this.brandStore.clear();
       this.auth.endSupport();
       void this.router.navigateByUrl(SUPER_ADMIN_HOME);
     };

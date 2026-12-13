@@ -1060,6 +1060,9 @@ namespace Vitta.Persistence.Migrations.Postgres
                         .HasMaxLength(250)
                         .HasColumnType("character varying(250)");
 
+                    b.Property<DateTimeOffset?>("BrandChosenAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Cnpj")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");

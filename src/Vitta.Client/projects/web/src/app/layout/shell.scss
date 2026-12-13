@@ -132,3 +132,9 @@ a.icon-btn { color: inherit; text-decoration: none; }
   p { margin: 0.2rem 0 0; white-space: pre-line; }
   vt-icon { margin-top: 2px; }
 }
+
+/* Marca da corretora: o nome no topo do menu leva a cor e o logo dela (o Vitta fica como marca de fundo). */
+.tenant--brand { background: var(--vt-brand); color: #fff; }
+.tenant__logo { width: 20px; height: 20px; object-fit: contain; background: #fff; border-radius: 5px; padding: 1px; flex-shrink: 0; }
+/* No celular, uma faixa com a cor da corretora embaixo da barra do topo. */
+.topbar { border-bottom: 3px solid var(--vt-brand, transparent); }

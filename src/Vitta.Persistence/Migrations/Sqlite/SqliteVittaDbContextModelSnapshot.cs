@@ -1054,6 +1054,9 @@ namespace Vitta.Persistence.Migrations.Sqlite
                         .HasMaxLength(250)
                         .HasColumnType("TEXT");
 
+                    b.Property<long?>("BrandChosenAt")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Cnpj")
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");

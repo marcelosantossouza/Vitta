@@ -1,6 +1,7 @@
 import { ColumnMapping, ImportTemplateKind } from './import-template';
 import { UserRole } from './auth';
 import { AiProviderEnum, AiProviderInfo } from './settings';
+import { BrandDto } from './brand';
 
 /** Situação da corretora: teste grátis libera todos os módulos; suspensa não entra (nenhum dado é apagado). */
 export type TenantStatus = 'Active' | 'Trial' | 'Suspended';
@@ -44,6 +45,8 @@ export interface CreateTenantRequest {
   adminEmail: string;
   adminPassword: string;
   status?: TenantStatus;
+  /** Cor da marca escolhida no cadastro (vazia = o administrador escolhe no primeiro acesso). */
+  brandColor?: string | null;
 }
 
 export interface UpdateTenantRequest {
@@ -141,6 +144,7 @@ export interface TenantDetailDto {
   ai: AiChoiceDto | null;
   allModules: { module: TenantModule; label: string }[];
   audit: AuditEntryDto[];
+  brand: BrandDto | null;
 }
 
 export interface TenantActivity {
@@ -315,6 +319,8 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   'tenant.update': 'Corretora alterada',
   'tenant.activate': 'Corretora reativada',
   'tenant.suspend': 'Corretora suspensa',
+  'tenant.brand': 'Cor da marca alterada',
+  'tenant.logo': 'Logo da corretora alterado',
   'ai.tenant': 'IA da corretora alterada',
   'user.reset-password': 'Senha de usuário redefinida',
   'user.activate': 'Usuário reativado',

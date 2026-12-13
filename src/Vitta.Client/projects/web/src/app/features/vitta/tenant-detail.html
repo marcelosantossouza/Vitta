@@ -84,6 +84,19 @@
         </section>
 
         <section class="card block">
+          <h2><vt-icon name="image" [size]="18" /> Marca da corretora
+            @if (d.brand && !d.brand.chosen) { <span class="badge badge--warning">Ainda não escolhida</span> }</h2>
+          <vt-brand-picker [value]="brandColor()" [suggestions]="d.brand?.suggestions ?? []" [name]="d.tenant.name" [logoUrl]="logoUrl()"
+            (colorChange)="brandColor.set($event)" />
+          <div class="form-actions">
+            <label class="btn btn--sm btn--ghost"><vt-icon name="image" [size]="14" /> {{ logoUrl() ? 'Trocar logo' : 'Enviar logo' }}
+              <input type="file" accept="image/png,image/jpeg,image/webp" hidden (change)="uploadLogo($event)" /></label>
+            @if (logoUrl()) { <button class="btn btn--sm btn--ghost" type="button" (click)="removeLogo()">Remover logo</button> }
+            <button class="btn" type="button" (click)="saveBrand()" [disabled]="savingBrand()">{{ savingBrand() ? 'Salvando…' : 'Salvar cor' }}</button>
+          </div>
+        </section>
+
+        <section class="card block">
           <h2><vt-icon name="sparkles" [size]="18" /> IA desta corretora</h2>
           <p class="muted small">Consumo neste mês: <strong>{{ num(d.usage.aiCalls) }}</strong> chamada(s) de IA,
             {{ compact(d.usage.inputTokens + d.usage.outputTokens) }} tokens e <strong>{{ num(d.usage.emails) }}</strong> e-mail(s).</p>

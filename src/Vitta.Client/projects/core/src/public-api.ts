@@ -20,6 +20,7 @@ export * from './lib/models/site';
 export * from './lib/models/contact';
 export * from './lib/models/platform';
 export * from './lib/models/social';
+export * from './lib/models/brand';
 
 export * from './lib/api/auth-api';
 export * from './lib/api/dashboard-api';
@@ -36,6 +37,7 @@ export * from './lib/api/referrals-api';
 export * from './lib/api/contacts-api';
 export * from './lib/api/platform-api';
 export * from './lib/api/social-api';
+export * from './lib/api/brand-api';
 
 export * from './lib/auth/auth.service';
 export * from './lib/auth/auth.interceptor';

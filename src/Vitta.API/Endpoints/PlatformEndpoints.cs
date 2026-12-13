@@ -13,7 +13,8 @@ namespace Vitta.API.Endpoints;
 /// <summary>Area da Vitta (superadmin): corretoras, IA, e-mail, redes, modelos, seguradoras, saude, equipe, comunicados.</summary>
 internal static class PlatformEndpoints
 {
-    public sealed record TenantInput(string Name, string Slug, string AdminName, string AdminEmail, string AdminPassword, TenantStatus? Status = null);
+    public sealed record TenantInput(string Name, string Slug, string AdminName, string AdminEmail, string AdminPassword, TenantStatus? Status = null, string? BrandColor = null);
+    public sealed record BrandInput(string Color);
     public sealed record TenantUpdateInput(string Name, string Slug, TenantStatus Status, string? Domain, Guid? PrimaryAdminUserId, IReadOnlyList<TenantModule>? Modules);
     public sealed record PasswordInput(string TemporaryPassword);
     public sealed record SupportInput(string Reason);
@@ -41,7 +42,7 @@ internal static class PlatformEndpoints
         var t = p.MapGroup("/tenants");
         t.MapGet("/", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetTenantsQuery(), ct)));
         t.MapPost("/", async (TenantInput i, ISender s, CancellationToken ct) =>
-            (await s.Send(new CreateTenantCommand(i.Name, i.Slug, i.AdminName, i.AdminEmail, i.AdminPassword, i.Status), ct)).ToCreated("/api/platform/tenants"));
+            (await s.Send(new CreateTenantCommand(i.Name, i.Slug, i.AdminName, i.AdminEmail, i.AdminPassword, i.Status, i.BrandColor), ct)).ToCreated("/api/platform/tenants"));
         t.MapGet("/{id:guid}", async (Guid id, ISender s, CancellationToken ct) => (await s.Send(new GetTenantDetailQuery(id), ct)).ToOk());
         t.MapPut("/{id:guid}", async (Guid id, TenantUpdateInput i, ISender s, CancellationToken ct) =>
             (await s.Send(new UpdateTenantCommand(id, i.Name, i.Slug, i.Status, i.Domain, i.PrimaryAdminUserId, i.Modules), ct)).ToNoContent());
@@ -57,6 +58,24 @@ internal static class PlatformEndpoints
             (await s.Send(new SetTenantUserActiveCommand(id, userId, true), ct)).ToNoContent());
         t.MapPost("/{id:guid}/users/{userId:guid}/deactivate", async (Guid id, Guid userId, ISender s, CancellationToken ct) =>
             (await s.Send(new SetTenantUserActiveCommand(id, userId, false), ct)).ToNoContent());
+        t.MapPut("/{id:guid}/brand", async (Guid id, BrandInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new Application.Features.Settings.SetTenantBrandCommand(id, i.Color), ct)).ToNoContent());
+        t.MapPut("/{id:guid}/logo", async (Guid id, IFormFile file, ISender s, CancellationToken ct) =>
+        {
+            if (file is null || file.Length is 0 or > Domain.Settings.SiteImage.MaxBytes)
+            {
+                return Results.Problem(title: "Site.ImageSize", detail: "Imagem muito grande (máximo 1,5 MB).", statusCode: 400);
+            }
+
+            using var ms = new MemoryStream();
+            await file.CopyToAsync(ms, ct);
+            return (await s.Send(new Application.Features.Settings.SetTenantLogoCommand(id, ms.ToArray()), ct)).ToNoContent();
+        }).DisableAntiforgery();
+        t.MapDelete("/{id:guid}/logo", async (Guid id, ISender s, CancellationToken ct) =>
+            (await s.Send(new Application.Features.Settings.SetTenantLogoCommand(id, null), ct)).ToNoContent());
+        t.MapGet("/{id:guid}/logo", async (Guid id, ISender s, CancellationToken ct) =>
+            await s.Send(new Application.Features.Settings.GetTenantLogoQuery(id), ct) is { } image
+                ? Results.File(image.Data, image.ContentType) : Results.NotFound());
         t.MapPost("/{id:guid}/support", async (Guid id, SupportInput i, ISender s, CancellationToken ct) =>
             (await s.Send(new EnterSupportCommand(id, i.Reason), ct)).ToOk());
 
@@ -141,6 +160,19 @@ internal static class PlatformEndpoints
             .WithTags("Area da Vitta").RequireAuthorization();
         app.MapGet("/announcements", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetVisibleAnnouncementsQuery(), ct)))
             .WithTags("Area da Vitta").RequireAuthorization(AuthPolicies.TenantMember);
+        // Marca da corretora (#23): todo usuario ve a cor e o logo no topo do menu.
+        app.MapGet("/brand", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new Application.Features.Settings.GetBrandQuery(), ct)))
+            .WithTags("Configuracoes").RequireAuthorization(AuthPolicies.TenantMember);
+        app.MapGet("/brand/logo", async (HttpContext http, ISender s, CancellationToken ct) =>
+        {
+            if (await s.Send(new Application.Features.Site.GetSiteImageQuery("logo"), ct) is not { } image)
+            {
+                return Results.NotFound();
+            }
+
+            http.Response.Headers.CacheControl = "private, max-age=31536000, immutable";
+            return Results.File(image.Data, image.ContentType);
+        }).WithTags("Configuracoes").RequireAuthorization(AuthPolicies.TenantMember);
         app.MapGet("/public/insurers/{id:guid}/logo", async (Guid id, HttpContext http, ISender s, CancellationToken ct) =>
         {
             if (await s.Send(new GetInsurerLogoQuery(id), ct) is not { } logo)

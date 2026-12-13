@@ -118,6 +118,17 @@
             </div>
           </div>
 
+          <div class="field span-all">
+            Cor da marca
+            <label class="check-line">
+              <input type="checkbox" [checked]="brandColor() === null" (change)="brandColor.set($any($event.target).checked ? null : '#1d4ed8')" />
+              Deixar o administrador escolher no primeiro acesso
+            </label>
+            @if (brandColor(); as c) {
+              <vt-brand-picker [value]="c" [name]="name()" (colorChange)="brandColor.set($event)" />
+            }
+          </div>
+
           <h3 class="span-all section">Primeiro administrador</h3>
           <label class="field span-all">
             Nome

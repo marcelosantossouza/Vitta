@@ -1,32 +1,16 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { problemMessage, PublicApi, SettingsApi, SiteDto, SiteImageKind } from '@vitta/core';
+import { AuthService, DEFAULT_BRAND_SUGGESTIONS, problemMessage, PublicApi, SettingsApi, SiteDto, SiteImageKind } from '@vitta/core';
 import { Icon } from '../../shared/icon';
 import { ToastService } from '../../shared/toast.service';
-
-/** Reduz a imagem no navegador antes de enviar (capa ate 1600px, logo ate 400px). */
-function resize(file: File, maxSide: number): Promise<Blob> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => {
-      const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.round(img.width * scale);
-      canvas.height = Math.round(img.height * scale);
-      canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height);
-      URL.revokeObjectURL(img.src);
-      // Logo em PNG (mantem fundo transparente); capa em JPEG (bem menor).
-      canvas.toBlob(b => (b ? resolve(b) : reject(new Error('blob'))), maxSide <= 400 ? 'image/png' : 'image/jpeg', 0.85);
-    };
-    img.onerror = () => reject(new Error('Imagem inválida.'));
-    img.src = URL.createObjectURL(file);
-  });
-}
+import { resizeImage as resize } from '../../shared/image-resize';
+import { BrandPicker } from '../../shared/brand-picker';
+import { BrandStore } from '../../shared/brand-store';
 
 /** Seção "Site da corretora": a home page pública (logo, capa, sobre, contato, redes, SUSEP). */
 @Component({
   selector: 'vt-site-settings',
-  imports: [ReactiveFormsModule, Icon],
+  imports: [ReactiveFormsModule, Icon, BrandPicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="card block">
@@ -64,6 +48,12 @@ function resize(file: File, maxSide: number): Promise<Blob> {
             }
           </div>
 
+          <div class="field brand">
+            Cor da marca (site e topo do menu)
+            <vt-brand-picker [value]="form.controls.accentColor.value" [suggestions]="brand.brand()?.suggestions ?? suggestionsFallback"
+              [name]="tenantName()" [logoUrl]="brand.logoUrl()" (colorChange)="form.controls.accentColor.setValue($event)" />
+          </div>
+
           <div class="form-grid">
             <label class="field span-all">Sobre a corretora
               <textarea formControlName="about" rows="4" maxlength="2000" placeholder="Quem é você, há quanto tempo atua, como é o atendimento…"></textarea>
@@ -75,9 +65,6 @@ function resize(file: File, maxSide: number): Promise<Blob> {
             <label class="field">E-mail<input formControlName="email" type="email" /></label>
             <label class="field span-all">Endereço<input formControlName="address" placeholder="Rua, número, bairro, cidade/UF" /></label>
             <label class="field">Horário de atendimento<input formControlName="hours" placeholder="Seg a sex, 9h às 18h" /></label>
-            <label class="field">Cor principal
-              <span class="color"><input type="color" formControlName="accentColor" /> <code>{{ form.controls.accentColor.value }}</code></span>
-            </label>
             <label class="field">Instagram<input formControlName="instagram" placeholder="@corretora" /></label>
             <label class="field">Facebook<input formControlName="facebook" placeholder="corretora ou link" /></label>
             <label class="field">LinkedIn<input formControlName="linkedIn" placeholder="seu-perfil ou link" /></label>
@@ -133,6 +120,10 @@ export class SiteSettings {
   private readonly api = inject(SettingsApi);
   private readonly publicApi = inject(PublicApi);
   private readonly toast = inject(ToastService);
+  protected readonly brand = inject(BrandStore);
+  protected readonly suggestionsFallback = DEFAULT_BRAND_SUGGESTIONS;
+  private readonly auth = inject(AuthService);
+  protected readonly tenantName = computed(() => this.auth.currentUser()?.tenantName ?? null);
 
   protected readonly kinds: { kind: SiteImageKind; label: string; hint: string }[] = [
     { kind: 'logo', label: 'Logo', hint: 'PNG com fundo transparente fica melhor.' },
@@ -157,7 +148,7 @@ export class SiteSettings {
     linkedIn: [''],
     susep: [''],
     cnpj: [''],
-    accentColor: ['#0f6e5c'],
+    accentColor: ['#1d4ed8'],
   });
 
   constructor() {
@@ -197,6 +188,7 @@ export class SiteSettings {
         this.saving.set(false);
         this.toast.success(v.enabled ? 'Site salvo e no ar.' : 'Site salvo (desligado).');
         this.load();
+        this.brand.load(); // a cor do topo do menu acompanha
       },
       error: err => {
         this.saving.set(false);
@@ -216,6 +208,7 @@ export class SiteSettings {
         next: () => {
           this.toast.success('Imagem atualizada.');
           this.load();
+          this.brand.load();
         },
         error: err => this.toast.error(err, 'Não foi possível enviar a imagem.'),
       });
@@ -226,7 +219,7 @@ export class SiteSettings {
 
   protected removeImage(kind: SiteImageKind): void {
     this.api.deleteSiteImage(kind).subscribe({
-      next: () => this.load(),
+      next: () => { this.load(); this.brand.load(); },
       error: err => this.toast.error(err, 'Não foi possível remover.'),
     });
   }

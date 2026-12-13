@@ -1,6 +1,6 @@
 // --accent (cor da corretora) substitui a cor principal nesta pagina.
 :host {
-  --accent: #0f6e5c;
+  --accent: #1d4ed8;
   --accent-dark: color-mix(in srgb, var(--accent) 55%, black);
   --accent-soft: color-mix(in srgb, var(--accent) 10%, white);
   --vt-primary: var(--accent);
