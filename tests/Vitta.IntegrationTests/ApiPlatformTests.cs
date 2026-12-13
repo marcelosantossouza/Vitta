@@ -681,7 +681,7 @@ public sealed class ApiAccountTests(ApiTenancyTests.Api api) : IClassFixture<Api
         var names = zip.Entries.Select(e => e.FullName).ToList();
         Assert.Contains("LEIA-ME.txt", names);
         Assert.Contains("users.json", names);
-        var clientsCsv = names.Single(n => n.EndsWith(".csv", StringComparison.Ordinal) && n.Contains("client", StringComparison.OrdinalIgnoreCase));
+        var clientsCsv = names.Single(n => n == "clients.csv");
         using var reader = new StreamReader(zip.GetEntry(clientsCsv)!.Open());
         Assert.Contains("Cliente Exportado", await reader.ReadToEndAsync());
         using var users = new StreamReader(zip.GetEntry("users.json")!.Open());

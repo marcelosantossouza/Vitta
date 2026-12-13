@@ -2,13 +2,17 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
-  AuthService, SOCIAL_CHANNEL_LABELS, SOCIAL_STATUS_LABELS, SocialAccountsDto, SocialApi, SocialChannel, SocialPostDto,
-  SocialPostStatus, problemMessage,
+  AuthService, BirthdayDto, SOCIAL_CHANNEL_LABELS, SOCIAL_STATUS_LABELS, SocialAccountsDto, SocialApi, SocialChannel, SocialPostDto,
+  SocialPostStatus, WhatsAppAgendaDto, problemMessage, whatsAppPending,
 } from '@vitta/core';
 import { Icon } from '../../shared/icon';
 import { Sheet } from '../../shared/sheet';
 import { ToastService } from '../../shared/toast.service';
+import { shareOnWhatsApp, whatsAppPostText } from '../../shared/whatsapp';
+import { BirthdaySheet } from './birthday-sheet';
 import { PostEditor, toLocalInput } from './post-editor';
+import { SpecialDate, specialDates } from './special-dates';
+import { WhatsAppHelp } from './whatsapp-help';
 
 interface Day {
   date: Date;
@@ -16,6 +20,8 @@ interface Day {
   inMonth: boolean;
   isToday: boolean;
   posts: SocialPostDto[];
+  birthdays: BirthdayDto[];
+  specials: SpecialDate[];
 }
 
 function dayKey(d: Date): string {
@@ -25,7 +31,7 @@ function dayKey(d: Date): string {
 /** Calendário dos posts das redes sociais: gerar com IA, revisar, aprovar e acompanhar a publicação. */
 @Component({
   selector: 'vt-social-page',
-  imports: [Icon, Sheet, RouterLink, DatePipe, PostEditor],
+  imports: [Icon, Sheet, RouterLink, DatePipe, PostEditor, BirthdaySheet, WhatsAppHelp],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './social-page.html',
   styleUrl: './social-page.scss',
@@ -51,7 +57,18 @@ export class SocialPage implements OnInit {
   protected readonly showDiscarded = signal(false);
   protected readonly helpOpen = signal(false);
 
-  protected readonly editing = signal<{ post: SocialPostDto | null; date: string | null } | null>(null);
+  protected readonly editing = signal<{ post: SocialPostDto | null; date: string | null; headline?: string; topic?: string } | null>(null);
+
+  /** WhatsApp do corretor (#25): aniversariantes do período, datas especiais e o que mandar hoje. */
+  protected readonly agenda = signal<WhatsAppAgendaDto | null>(null);
+  protected readonly birthday = signal<BirthdayDto | null>(null);
+  protected readonly sendingPost = signal<string | null>(null);
+  protected readonly todayKey = signal(dayKey(new Date()));
+  protected readonly todayBirthdays = computed(() =>
+    (this.agenda()?.birthdays ?? []).filter(b => b.date === this.todayKey()));
+  protected readonly postsToSend = computed(() => this.posts().filter(p => whatsAppPending(p)));
+  protected readonly toSendCount = computed(() =>
+    this.postsToSend().length + this.todayBirthdays().filter(b => b.acceptsMessages && !b.sentAt).length);
 
   protected readonly generateOpen = signal(false);
   protected readonly generateDays = signal(14);
@@ -76,20 +93,30 @@ export class SocialPage implements OnInit {
       const key = dayKey(new Date(p.scheduledFor));
       byDay.set(key, [...(byDay.get(key) ?? []), p]);
     }
+    const birthdays = new Map<string, BirthdayDto[]>();
+    for (const b of this.agenda()?.birthdays ?? []) {
+      birthdays.set(b.date, [...(birthdays.get(b.date) ?? []), b]);
+    }
+    const specials = new Map<string, SpecialDate[]>();
+    for (const s of [...specialDates(first.getFullYear() - 1), ...specialDates(first.getFullYear()), ...specialDates(first.getFullYear() + 1)]) {
+      specials.set(s.key, [...(specials.get(s.key) ?? []), s]);
+    }
 
     const days: Day[] = [];
     for (let i = 0; i < 42; i++) {
       const d = new Date(start);
       d.setDate(start.getDate() + i);
       const key = dayKey(d);
-      days.push({ date: d, key, inMonth: d.getMonth() === first.getMonth(), isToday: key === today, posts: byDay.get(key) ?? [] });
+      days.push({ date: d, key, inMonth: d.getMonth() === first.getMonth(), isToday: key === today, posts: byDay.get(key) ?? [],
+        birthdays: birthdays.get(key) ?? [], specials: specials.get(key) ?? [] });
     }
 
     // Esconde a ultima semana se ela for toda do mes seguinte.
     return days.slice(35).every(d => !d.inMonth) ? days.slice(0, 35) : days;
   });
 
-  protected readonly listDays = computed(() => this.days().filter(d => d.posts.length > 0 && d.inMonth));
+  protected readonly listDays = computed(() =>
+    this.days().filter(d => (d.posts.length > 0 || d.birthdays.length > 0 || d.specials.length > 0) && d.inMonth));
 
   ngOnInit(): void {
     this.load();
@@ -102,6 +129,7 @@ export class SocialPage implements OnInit {
     const from = new Date(first.getFullYear(), first.getMonth(), 1 - 7);
     const to = new Date(first.getFullYear(), first.getMonth() + 1, 1 + 14);
     this.loading.set(true);
+    this.loadAgenda();
     this.api.getPosts(from.toISOString(), to.toISOString()).subscribe({
       next: list => {
         this.posts.set(list);
@@ -111,6 +139,42 @@ export class SocialPage implements OnInit {
         this.loading.set(false);
         this.toast.error(err, 'Não foi possível carregar os posts.');
       },
+    });
+  }
+
+  /** Aniversariantes das 6 semanas do calendário (e de hoje, para o "Para enviar hoje"). */
+  protected loadAgenda(): void {
+    const days = this.days();
+    const today = dayKey(new Date());
+    const from = [days[0].key, today].sort()[0];
+    const to = [days[days.length - 1].key, today].sort()[1];
+    this.todayKey.set(today);
+    this.api.whatsAppAgenda(from, to).subscribe({ next: a => this.agenda.set(a), error: () => undefined });
+  }
+
+  protected openBirthday(b: BirthdayDto): void {
+    this.birthday.set(b);
+  }
+
+  /** Nova postagem para a data especial (título sugerido; WhatsApp já marcado junto com as redes padrão). */
+  protected newSpecial(day: Day, s: SpecialDate): void {
+    const d = new Date(day.date);
+    d.setHours(9, 0, 0, 0);
+    this.editing.set({ post: null, date: toLocalInput(d.toISOString()), headline: s.headline, topic: s.label });
+  }
+
+  /** Envia direto da lista "Para enviar hoje". */
+  protected sendPost(p: SocialPostDto): void {
+    this.sendingPost.set(p.id);
+    this.api.art(p.id, 'Feed').subscribe({
+      next: async blob => {
+        const result = await shareOnWhatsApp({ image: blob, fileName: 'post.png', text: whatsAppPostText(p.caption, p.hashtags) });
+        this.sendingPost.set(null);
+        if (result === 'cancelled') return;
+        if (result === 'fallback') this.toast.success('Arte baixada e texto copiado. Anexe a imagem e cole o texto no WhatsApp.');
+        this.api.markWhatsAppSent(p.id).subscribe({ next: () => this.load(), error: err => this.toast.error(err) });
+      },
+      error: err => { this.sendingPost.set(null); this.toast.error(err, 'Não foi possível preparar a arte.'); },
     });
   }
 
@@ -159,7 +223,11 @@ export class SocialPage implements OnInit {
     });
   }
 
+  protected hasWhatsApp(post: SocialPostDto): boolean {
+    return post.targets.some(t => t.channel === 'WhatsApp');
+  }
+
   protected channelInitials(post: SocialPostDto): string {
-    return post.targets.map(t => (t.channel === 'GoogleBusiness' ? 'G' : t.channel === 'Instagram' ? 'IG' : 'FB')).join(' · ');
+    return post.targets.map(t => (t.channel === 'GoogleBusiness' ? 'G' : t.channel === 'Instagram' ? 'IG' : t.channel === 'WhatsApp' ? 'WhatsApp' : 'FB')).join(' · ');
   }
 }

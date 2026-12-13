@@ -258,7 +258,7 @@ public sealed class SocialPost : AggregateRoot, ITenantOwned
             return SocialErrors.SusepRequired;
         }
 
-        if (_targets.Any(t => !connected.Contains(t.Channel)))
+        if (_targets.Any(t => !t.Channel.IsManual() && !connected.Contains(t.Channel)))
         {
             return SocialErrors.ChannelNotConnected;
         }
@@ -318,7 +318,7 @@ public sealed class SocialPost : AggregateRoot, ITenantOwned
     /// <summary>Redes deste post que devem ser tentadas agora.</summary>
     public IReadOnlyList<SocialPostTarget> DueTargets(DateTimeOffset now) =>
         Status is SocialPostStatus.Approved or SocialPostStatus.Publishing && ScheduledFor <= now
-            ? _targets.Where(t => t.Status == SocialTargetStatus.Pending && (t.NextAttemptAt is null || t.NextAttemptAt <= now)).ToList()
+            ? _targets.Where(t => !t.Channel.IsManual() && t.Status == SocialTargetStatus.Pending && (t.NextAttemptAt is null || t.NextAttemptAt <= now)).ToList()
             : [];
 
     /// <summary>Marca a rede como "publicando" ANTES de chamar a API externa (salvo no banco), para nao duplicar.</summary>
@@ -391,19 +391,59 @@ public sealed class SocialPost : AggregateRoot, ITenantOwned
         return Result.Success();
     }
 
+    /// <summary>WhatsApp deste post ainda nao enviado pelo corretor (aprovado e na data ou depois).</summary>
+    public bool WhatsAppPending(DateTimeOffset now) =>
+        Status is not (SocialPostStatus.Draft or SocialPostStatus.Discarded or SocialPostStatus.Expired) && ScheduledFor <= now
+        && _targets.Any(t => t.Channel == SocialChannel.WhatsApp && t.Status == SocialTargetStatus.Pending);
+
+    /// <summary>O corretor mandou o post pelo proprio WhatsApp (#25). So depois de aprovado (SUSEP conferido).</summary>
+    public Result MarkWhatsAppSent(DateTimeOffset now)
+    {
+        if (Status is SocialPostStatus.Draft or SocialPostStatus.Discarded or SocialPostStatus.Expired)
+        {
+            return SocialErrors.NotApproved;
+        }
+
+        if (_targets.FirstOrDefault(t => t.Channel == SocialChannel.WhatsApp) is not { } target)
+        {
+            return Result.Success(); // compartilhado sem o canal marcado: nada a registrar
+        }
+
+        if (target.Status != SocialTargetStatus.Published)
+        {
+            target.Published(null, null, now);
+            RefreshStatus();
+        }
+
+        return Result.Success();
+    }
+
+    /// <summary>Situacao a partir das redes automaticas; o WhatsApp (manual) so conta quando o post e so dele.</summary>
     private void RefreshStatus()
     {
-        if (_targets.Any(t => t.Status is SocialTargetStatus.Pending or SocialTargetStatus.Publishing))
+        var auto = _targets.Where(t => !t.Channel.IsManual()).ToList();
+        if (auto.Count == 0)
+        {
+            if (_targets.All(t => t.Status == SocialTargetStatus.Published))
+            {
+                Status = SocialPostStatus.Published;
+                Touch();
+            }
+
+            return;
+        }
+
+        if (auto.Any(t => t.Status is SocialTargetStatus.Pending or SocialTargetStatus.Publishing))
         {
             Status = SocialPostStatus.Publishing;
         }
-        else if (_targets.All(t => t.Status == SocialTargetStatus.Published))
+        else if (auto.All(t => t.Status == SocialTargetStatus.Published))
         {
             Status = SocialPostStatus.Published;
         }
         else
         {
-            Status = _targets.Any(t => t.Status == SocialTargetStatus.Published) ? SocialPostStatus.PartiallyPublished : SocialPostStatus.Failed;
+            Status = auto.Any(t => t.Status == SocialTargetStatus.Published) ? SocialPostStatus.PartiallyPublished : SocialPostStatus.Failed;
         }
 
         Touch();

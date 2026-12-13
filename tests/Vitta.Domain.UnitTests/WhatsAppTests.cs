@@ -1,0 +1,78 @@
+using Vitta.Domain.Clients;
+using Vitta.Domain.Social;
+
+namespace Vitta.Domain.UnitTests;
+
+/// <summary>WhatsApp do proprio corretor (#25): canal manual nos posts e aniversarios.</summary>
+public class WhatsAppTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 3, 12, 0, 0, TimeSpan.Zero);
+    private static readonly SocialBrand Brand = new("ARG Corretora", "202012345", "#1d4ed8", null, null);
+
+    private static SocialPost Post(params SocialChannel[] channels) =>
+        SocialPost.Create(new SocialPostContent(SocialTopicKind.General, "Vida", null, "Título", null, "Legenda.", null, null), Now.AddHours(1), channels).Value;
+
+    [Fact]
+    public void WhatsAppOnly_ApprovesWithoutConnectedAccount_IsNeverPublishedByTheRobot_AndPublishesWhenSent()
+    {
+        var post = Post(SocialChannel.WhatsApp);
+        Assert.True(post.Approve(null, Now, Brand, []).IsSuccess);
+        Assert.Empty(post.DueTargets(Now.AddHours(2)));
+        Assert.False(post.WhatsAppPending(Now));            // ainda nao e o dia/hora
+        Assert.True(post.WhatsAppPending(Now.AddHours(2)));
+
+        Assert.True(post.MarkWhatsAppSent(Now.AddHours(2)).IsSuccess);
+        Assert.Equal(SocialPostStatus.Published, post.Status);
+        Assert.False(post.WhatsAppPending(Now.AddHours(3)));
+    }
+
+    [Fact]
+    public void Mixed_AutomaticChannelsDecideStatus_WhatsAppStaysPendingUntilSent()
+    {
+        var post = Post(SocialChannel.Facebook, SocialChannel.WhatsApp);
+        Assert.Equal(SocialErrors.ChannelNotConnected, post.Approve(null, Now, Brand, []).Error);
+        Assert.True(post.Approve(null, Now, Brand, [SocialChannel.Facebook]).IsSuccess);
+
+        var due = Assert.Single(post.DueTargets(Now.AddHours(2)));
+        Assert.Equal(SocialChannel.Facebook, due.Channel);
+        post.StartPublishing(SocialChannel.Facebook, Now.AddHours(2));
+        post.MarkPublished(SocialChannel.Facebook, "1", null, Now.AddHours(2));
+
+        Assert.Equal(SocialPostStatus.Published, post.Status);
+        Assert.True(post.WhatsAppPending(Now.AddHours(2)));
+        Assert.True(post.MarkWhatsAppSent(Now.AddHours(3)).IsSuccess);
+        Assert.False(post.WhatsAppPending(Now.AddHours(3)));
+    }
+
+    [Fact]
+    public void Draft_CannotBeSent()
+    {
+        var post = Post(SocialChannel.WhatsApp);
+        Assert.Equal(SocialErrors.NotApproved, post.MarkWhatsAppSent(Now).Error);
+    }
+
+    [Fact]
+    public void Birthdays_InRange_Age_LeapDay_AndMessage()
+    {
+        var birth = new DateOnly(1980, 2, 29);
+        Assert.Equal(new DateOnly(2027, 2, 28), Birthdays.InYear(birth, 2027));
+        Assert.Equal([new DateOnly(2026, 12, 20)], Birthdays.Between(new DateOnly(1990, 12, 20), new DateOnly(2026, 12, 1), new DateOnly(2027, 1, 10)));
+        Assert.Equal([new DateOnly(2027, 1, 5)], Birthdays.Between(new DateOnly(1990, 1, 5), new DateOnly(2026, 12, 1), new DateOnly(2027, 1, 10)));
+        Assert.Equal(36, Birthdays.AgeOn(new DateOnly(1990, 12, 20), new DateOnly(2026, 12, 20)));
+        Assert.Equal(35, Birthdays.AgeOn(new DateOnly(1990, 12, 20), new DateOnly(2026, 12, 19)));
+        Assert.Equal("Maria", Birthdays.FirstName("  MARIA da silva "));
+        Assert.Equal("Oi Maria, 36 anos! ARG", Birthdays.Fill("Oi {nome}, {idade} anos! {CORRETORA}", "Maria", "ARG", 36));
+    }
+
+    [Fact]
+    public void BirthdayMessage_DefaultWhenEmpty_AndLimited()
+    {
+        var s = SocialSettings.CreateDefault();
+        Assert.Contains("{nome}", s.EffectiveBirthdayMessage);
+        Assert.True(s.SetBirthdayMessage("Parabéns, {nome}!").IsSuccess);
+        Assert.Equal("Parabéns, {nome}!", s.EffectiveBirthdayMessage);
+        Assert.True(s.SetBirthdayMessage("  ").IsSuccess);
+        Assert.Null(s.BirthdayMessage);
+        Assert.True(s.SetBirthdayMessage(new string('x', 701)).IsFailure);
+    }
+}

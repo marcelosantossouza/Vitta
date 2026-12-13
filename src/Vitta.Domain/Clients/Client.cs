@@ -88,6 +88,15 @@ public sealed class Client : AggregateRoot, ITenantOwned
         return Result.Success();
     }
 
+    /// <summary>LGPD (#25/#17): falso = o cliente pediu para nao receber mensagens (aniversario, datas especiais).</summary>
+    public bool AcceptsMessages { get; private set; } = true;
+
+    public void SetAcceptsMessages(bool accepts)
+    {
+        AcceptsMessages = accepts;
+        Touch();
+    }
+
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
 

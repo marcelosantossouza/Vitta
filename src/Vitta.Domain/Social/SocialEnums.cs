@@ -6,6 +6,8 @@ public enum SocialChannel
     Facebook = 1,
     Instagram = 2,
     GoogleBusiness = 3,
+    /// <summary>Manual (#25): o corretor manda pelo proprio WhatsApp com um toque; a Vitta so lembra e registra.</summary>
+    WhatsApp = 4,
 }
 
 /// <summary>Login que conecta canais: a Meta conecta Facebook + Instagram; o Google conecta a ficha do Meu Negocio.</summary>
@@ -61,6 +63,9 @@ public enum SocialAccountStatus
 
 public static class SocialChannels
 {
+    /// <summary>Canal enviado pelo proprio corretor (sem API): nao precisa de conta conectada e nunca e publicado pelo robo.</summary>
+    public static bool IsManual(this SocialChannel channel) => channel == SocialChannel.WhatsApp;
+
     public static SocialNetwork NetworkOf(this SocialChannel channel) =>
         channel == SocialChannel.GoogleBusiness ? SocialNetwork.Google : SocialNetwork.Meta;
 
@@ -69,6 +74,7 @@ public static class SocialChannels
         SocialChannel.Facebook => "Facebook",
         SocialChannel.Instagram => "Instagram",
         SocialChannel.GoogleBusiness => "Google Meu Negócio",
+        SocialChannel.WhatsApp => "WhatsApp",
         _ => channel.ToString(),
     };
 }

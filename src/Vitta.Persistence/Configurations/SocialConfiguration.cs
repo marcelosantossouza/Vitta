@@ -20,6 +20,8 @@ internal sealed class SocialSettingsConfiguration : IEntityTypeConfiguration<Soc
         b.Property(x => x.DefaultChannelsText).HasMaxLength(100).IsRequired();
         // Corretoras que ja tinham preferencias passam a usar fotos (true e o "nao informado" do EF).
         b.Property(x => x.UsePhotos).HasDefaultValue(true).HasSentinel(true);
+        b.Property(x => x.BirthdayMessage).HasMaxLength(Vitta.Domain.Social.SocialSettings.BirthdayMessageMax);
+        b.Ignore(x => x.EffectiveBirthdayMessage);
         b.Ignore(x => x.InsurerIds);
         b.Ignore(x => x.InsuranceTypes);
         b.Ignore(x => x.GeneralTopics);

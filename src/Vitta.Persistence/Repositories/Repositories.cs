@@ -345,3 +345,22 @@ internal sealed class SocialPostRepository(VittaDbContext db) : ISocialPostRepos
     public void AddPhoto(SocialPostPhoto photo) => db.SocialPostPhotos.Add(photo);
     public void RemovePhoto(SocialPostPhoto photo) => db.SocialPostPhotos.Remove(photo);
 }
+
+internal sealed class ClientMessageRepository(VittaDbContext db) : Application.Features.Social.IClientMessageRepository
+{
+    public async Task<IReadOnlyList<Application.Features.Social.BirthdayClient>> BirthdayClientsAsync(CancellationToken ct = default) =>
+        await db.Clients.AsNoTracking().Where(c => c.BirthDate != null)
+            .Select(c => new Application.Features.Social.BirthdayClient(c.Id, c.FullName, c.Phone, c.BirthDate!.Value, c.AcceptsMessages))
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Application.Features.Social.SentMessage>> SentAsync(
+        Domain.Clients.MessageOccasion occasion, IReadOnlyCollection<int> years, CancellationToken ct = default) =>
+        await db.ClientMessages.AsNoTracking().Where(m => m.Occasion == occasion && years.Contains(m.Year))
+            .Select(m => new Application.Features.Social.SentMessage(m.ClientId, m.Year, m.SentAt)).ToListAsync(ct);
+
+    public Task<bool> ExistsAsync(Guid clientId, Domain.Clients.MessageOccasion occasion, int year, Domain.Clients.MessageChannel channel,
+        CancellationToken ct = default) =>
+        db.ClientMessages.AnyAsync(m => m.ClientId == clientId && m.Occasion == occasion && m.Year == year && m.Channel == channel, ct);
+
+    public void Add(Domain.Clients.ClientMessage message) => db.ClientMessages.Add(message);
+}

@@ -5,7 +5,7 @@ import { API_BASE_URL } from '../config/api-config';
 import { IdResponse } from '../models/common';
 import {
   PostArtVariant, SocialAccountsDto, SocialConnectRequestDto, SocialNetwork, SocialPhotoSearchDto, SocialPostDto, SocialPostInput,
-  SocialSettingsDto, SocialSettingsInput,
+  SocialSettingsDto, SocialSettingsInput, WhatsAppAgendaDto
 } from '../models/social';
 
 @Injectable({ providedIn: 'root' })
@@ -82,6 +82,32 @@ export class SocialApi {
 
   retry(id: string): Observable<void> {
     return this.http.post<void>(`${this.baseUrl}/posts/${id}/retry`, {});
+  }
+
+  /** O corretor mandou o post pelo próprio WhatsApp. */
+  markWhatsAppSent(id: string): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}/posts/${id}/whatsapp-sent`, {});
+  }
+
+  /** Aniversariantes do período ("2026-12-01" a "2026-12-31", até 100 dias). */
+  whatsAppAgenda(from: string, to: string): Observable<WhatsAppAgendaDto> {
+    return this.http.get<WhatsAppAgendaDto>(`${this.baseUrl}/whatsapp/agenda`, { params: { from, to } });
+  }
+
+  saveBirthdayMessage(message: string | null): Observable<void> {
+    return this.http.put<void>(`${this.baseUrl}/whatsapp/message`, { message });
+  }
+
+  birthdayCard(clientId: string): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/whatsapp/birthdays/${clientId}/card`, { responseType: 'blob' });
+  }
+
+  markBirthdaySent(clientId: string, year: number): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}/whatsapp/birthdays/${clientId}/sent`, { year });
+  }
+
+  setClientMessages(clientId: string, accepts: boolean): Observable<void> {
+    return this.http.put<void>(`${this.baseUrl}/whatsapp/clients/${clientId}/messages`, { accepts });
   }
 
   /** Arte do post (PNG). */

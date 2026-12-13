@@ -19,6 +19,9 @@ internal static class SocialEndpoints
     public sealed record PhotoInput(string PhotoRef);
     public sealed record ConnectInput(string ReturnUrl);
     public sealed record ChooseInput(string OptionId);
+    public sealed record BirthdayMessageInput(string? Message);
+    public sealed record BirthdaySentInput(int Year);
+    public sealed record ClientMessagesInput(bool Accepts);
 
     public static void MapSocialEndpoints(this IEndpointRouteBuilder app)
     {
@@ -75,6 +78,30 @@ internal static class SocialEndpoints
             http.Response.Headers.CacheControl = "private, no-cache";
             return Results.File(png, "image/png");
         });
+
+        posts.MapPost("/{id:guid}/whatsapp-sent", async (Guid id, ISender s, CancellationToken ct) =>
+            (await s.Send(new MarkPostWhatsAppSentCommand(id), ct)).ToNoContent());
+
+        // WhatsApp do proprio corretor (#25): aniversariantes, cartao, mensagem e registro do envio.
+        var wa = g.MapGroup("/whatsapp");
+        wa.MapGet("/agenda", async (DateOnly from, DateOnly to, ISender s, CancellationToken ct) =>
+            (await s.Send(new GetWhatsAppAgendaQuery(from, to), ct)).ToOk());
+        wa.MapPut("/message", async (BirthdayMessageInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new SaveBirthdayMessageCommand(i.Message), ct)).ToNoContent()).RequireAuthorization(AuthPolicies.Admin);
+        wa.MapGet("/birthdays/{clientId:guid}/card", async (Guid clientId, HttpContext http, ISender s, CancellationToken ct) =>
+        {
+            if (await s.Send(new GetBirthdayCardQuery(clientId), ct) is not { } png)
+            {
+                return Results.NotFound();
+            }
+
+            http.Response.Headers.CacheControl = "private, no-cache";
+            return Results.File(png, "image/png", "feliz-aniversario.png");
+        });
+        wa.MapPost("/birthdays/{clientId:guid}/sent", async (Guid clientId, BirthdaySentInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new MarkBirthdaySentCommand(clientId, i.Year), ct)).ToNoContent());
+        wa.MapPut("/clients/{clientId:guid}/messages", async (Guid clientId, ClientMessagesInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new SetClientMessagesCommand(clientId, i.Accepts), ct)).ToNoContent());
 
         posts.MapPut("/{id:guid}/photo", async (Guid id, PhotoInput i, ISender s, CancellationToken ct) =>
             (await s.Send(new SetSocialPostPhotoCommand(id, i.PhotoRef), ct)).ToNoContent());

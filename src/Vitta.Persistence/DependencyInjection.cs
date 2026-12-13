@@ -65,6 +65,7 @@ public static class DependencyInjection
         services.AddScoped<IReferralGroupRepository, ReferralGroupRepository>();
         services.AddScoped<IBrokerSiteRepository, BrokerSiteRepository>();
         services.AddScoped<IContactLogRepository, ContactLogRepository>();
+        services.AddScoped<Application.Features.Social.IClientMessageRepository, ClientMessageRepository>();
         services.AddScoped<Vitta.Application.Features.Contacts.IContactQueries, ContactQueries>();
         services.AddScoped<ISiteImageRepository, SiteImageRepository>();
         services.AddScoped<ISocialSettingsRepository, SocialSettingsRepository>();

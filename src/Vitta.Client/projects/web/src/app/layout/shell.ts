@@ -72,7 +72,7 @@ export class Shell {
       items: [
         { path: '/prospeccao', label: 'Prospecção', icon: 'target', module: 'Growth' },
         { path: '/indicacoes', label: 'Indicações', icon: 'link', adminOnly: true, module: 'Growth' },
-        { path: '/redes', label: 'Redes sociais', icon: 'megaphone' },
+        { path: '/redes', label: 'Redes e WhatsApp', icon: 'megaphone' },
       ],
     },
     {

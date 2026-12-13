@@ -119,7 +119,7 @@ export const routes: Routes = [
       { path: 'prospeccao/importacoes', canActivate: [moduleGuard('Growth')], title: 'Prospecção · Importações — Vitta', loadComponent: () => import('./features/prospects/prospect-imports').then(m => m.ProspectImports) },
       { path: 'indicacoes', title: 'Indicações — Vitta', canActivate: [adminGuard, moduleGuard('Growth')], loadComponent: () => import('./features/referrals/referral-list').then(m => m.ReferralList) },
       { path: 'indicacoes/:id', title: 'Indicação — Vitta', canActivate: [adminGuard, moduleGuard('Growth')], loadComponent: () => import('./features/referrals/referral-report').then(m => m.ReferralReport) },
-      { path: 'redes', title: 'Redes sociais — Vitta', loadComponent: () => import('./features/social/social-page').then(m => m.SocialPage) },
+      { path: 'redes', title: 'Redes sociais e WhatsApp — Vitta', loadComponent: () => import('./features/social/social-page').then(m => m.SocialPage) },
       { path: 'carteira', title: 'Carteira — Vitta', loadComponent: () => import('./features/portfolio/portfolio-page').then(m => m.PortfolioPage) },
       { path: 'analises', title: 'Análises da carteira — Vitta', canActivate: [adminGuard], loadComponent: () => import('./features/portfolio/analyses-page').then(m => m.AnalysesPage) },
       { path: 'carteira/analises', redirectTo: 'analises' },

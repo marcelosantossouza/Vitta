@@ -12,7 +12,7 @@ public sealed class SocialArtService(
     {
         var list = channels.ToList();
         var variants = new List<PostArtVariant>();
-        if (list.Any(c => c is SocialChannel.Facebook or SocialChannel.Instagram))
+        if (list.Any(c => c is SocialChannel.Facebook or SocialChannel.Instagram or SocialChannel.WhatsApp))
         {
             variants.Add(PostArtVariant.Feed);
         }

@@ -450,6 +450,62 @@ public sealed class ApiSocialTests : IClassFixture<ApiSocialTests.Api>
         }
     }
 
+    [Fact]
+    public async Task WhatsApp_PostWithoutConnectedAccounts_ApprovesAndIsMarkedSent()
+    {
+        var (_, http) = await NewTenantAsync();
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PutAsJsonAsync("/api/settings/site", Site("202012345"))).StatusCode);
+        var created = await http.PostAsJsonAsync("/api/social/posts", ManualPost(DateTimeOffset.UtcNow.AddMinutes(5), ["WhatsApp"]));
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        Assert.Equal(HttpStatusCode.Conflict, (await http.PostAsync($"/api/social/posts/{id}/whatsapp-sent", null)).StatusCode); // rascunho
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsync($"/api/social/posts/{id}/approve", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await http.GetAsync($"/api/social/posts/{id}/art/Feed")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsync($"/api/social/posts/{id}/whatsapp-sent", null)).StatusCode);
+
+        var post = await http.GetFromJsonAsync<JsonElement>($"/api/social/posts/{id}");
+        Assert.Equal("Published", post.GetProperty("status").GetString());
+        Assert.Equal("Published", post.GetProperty("targets")[0].GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task WhatsApp_BirthdayAgenda_Card_Sent_AndOptOut()
+    {
+        var (_, http) = await NewTenantAsync();
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo")).DateTime);
+        var day = new DateOnly(today.Year, today.Month, Math.Min(today.Day, 28));
+        var birth = new DateOnly(1985, day.Month, day.Day);
+        var res = await http.PostAsJsonAsync("/api/clients", new { fullName = "MARIA da Silva", cpf = "529.982.247-25", birthDate = birth, phone = "(21) 98888-7777" });
+        Assert.Equal(HttpStatusCode.Created, res.StatusCode);
+        var clientId = (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var from = day.AddDays(-3).ToString("yyyy-MM-dd");
+        var to = day.AddDays(3).ToString("yyyy-MM-dd");
+
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PutAsJsonAsync("/api/social/whatsapp/message", new { message = "Parabéns, {nome}! {idade} anos. {corretora}" })).StatusCode);
+        var agenda = await http.GetFromJsonAsync<JsonElement>($"/api/social/whatsapp/agenda?from={from}&to={to}");
+        var b = Assert.Single(agenda.GetProperty("birthdays").EnumerateArray());
+        Assert.Equal("Maria", b.GetProperty("firstName").GetString());
+        Assert.Equal("5521988887777", b.GetProperty("phone").GetString());
+        Assert.Equal($"Parabéns, Maria! {day.Year - 1985} anos. Corretora", b.GetProperty("text").GetString()![..$"Parabéns, Maria! {day.Year - 1985} anos. Corretora".Length]);
+        Assert.Equal(JsonValueKind.Null, b.GetProperty("sentAt").ValueKind);
+
+        var card = await http.GetAsync($"/api/social/whatsapp/birthdays/{clientId}/card");
+        Assert.Equal("image/png", card.Content.Headers.ContentType!.MediaType);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsJsonAsync($"/api/social/whatsapp/birthdays/{clientId}/sent", new { year = day.Year })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsJsonAsync($"/api/social/whatsapp/birthdays/{clientId}/sent", new { year = day.Year })).StatusCode); // nao duplica
+        agenda = await http.GetFromJsonAsync<JsonElement>($"/api/social/whatsapp/agenda?from={from}&to={to}");
+        Assert.NotEqual(JsonValueKind.Null, agenda.GetProperty("birthdays")[0].GetProperty("sentAt").ValueKind);
+        var history = await http.GetFromJsonAsync<JsonElement>($"/api/contacts?clientId={clientId}");
+        Assert.Equal(1, history.EnumerateArray().Count(h => h.GetProperty("summary").GetString()!.Contains("aniversário")));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PutAsJsonAsync($"/api/social/whatsapp/clients/{clientId}/messages", new { accepts = false })).StatusCode);
+        agenda = await http.GetFromJsonAsync<JsonElement>($"/api/social/whatsapp/agenda?from={from}&to={to}");
+        Assert.False(agenda.GetProperty("birthdays")[0].GetProperty("acceptsMessages").GetBoolean());
+        Assert.Equal(HttpStatusCode.Conflict, (await http.PostAsJsonAsync($"/api/social/whatsapp/birthdays/{clientId}/sent", new { year = day.Year + 1 })).StatusCode);
+    }
+
     /// <summary>Banco de fotos falso: "pexels:N" e do "Fotógrafo N"; "pexels:404" nao existe.</summary>
     public sealed class FakeStockPhotos : IStockPhotoService
     {

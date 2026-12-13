@@ -1,6 +1,6 @@
 /** Postador de redes sociais (Instagram, Facebook, Google Meu Negócio). */
 
-export type SocialChannel = 'Facebook' | 'Instagram' | 'GoogleBusiness';
+export type SocialChannel = 'Facebook' | 'Instagram' | 'GoogleBusiness' | 'WhatsApp';
 export type SocialNetwork = 'Meta' | 'Google';
 export type SocialTopicKind = 'Insurer' | 'InsuranceType' | 'General';
 export type SocialTone = 'Friendly' | 'Formal';
@@ -11,12 +11,13 @@ export type SocialAccountStatus = 'Active' | 'NeedsReconnect';
 export type PostArtVariant = 'Feed' | 'Google';
 export type Weekday = 'Sunday' | 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday';
 
-export const SOCIAL_CHANNELS: SocialChannel[] = ['Instagram', 'Facebook', 'GoogleBusiness'];
+export const SOCIAL_CHANNELS: SocialChannel[] = ['Instagram', 'Facebook', 'GoogleBusiness', 'WhatsApp'];
 
 export const SOCIAL_CHANNEL_LABELS: Record<SocialChannel, string> = {
   Facebook: 'Facebook',
   Instagram: 'Instagram',
   GoogleBusiness: 'Google Meu Negócio',
+  WhatsApp: 'WhatsApp (você envia)',
 };
 
 export const SOCIAL_STATUS_LABELS: Record<SocialPostStatus, string> = {
@@ -176,6 +177,44 @@ export function channelsOfNetwork(network: SocialNetwork): SocialChannel[] {
 }
 
 /** Post que ainda pode ser editado. */
+/** WhatsApp é enviado pelo próprio corretor (#25): sem conta conectada e sem robô. */
+export function isManualChannel(channel: SocialChannel): boolean {
+  return channel === 'WhatsApp';
+}
+
+/** Post aprovado (ou já publicado nas redes) cujo WhatsApp ainda não foi enviado e cuja hora chegou. */
+export function whatsAppPending(p: SocialPostDto, now = new Date()): boolean {
+  return !['Draft', 'Discarded', 'Expired'].includes(p.status) && new Date(p.scheduledFor) <= now
+    && p.targets.some(t => t.channel === 'WhatsApp' && t.status === 'Pending');
+}
+
+/** Pode mandar no WhatsApp: só depois de aprovado (SUSEP conferido). */
+export function canShareOnWhatsApp(p: SocialPostDto): boolean {
+  return !['Draft', 'Discarded', 'Expired'].includes(p.status);
+}
+
+/** Aniversariante do período (#25). `phone` já vem no formato do wa.me (55 + DDD + número). */
+export interface BirthdayDto {
+  clientId: string;
+  name: string;
+  firstName: string;
+  phone: string | null;
+  /** "2026-12-20". */
+  date: string;
+  age: number;
+  acceptsMessages: boolean;
+  sentAt: string | null;
+  text: string;
+}
+
+export interface WhatsAppAgendaDto {
+  brokerName: string;
+  /** Modelo com {nome}, {corretora} e {idade}. */
+  message: string;
+  isDefaultMessage: boolean;
+  birthdays: BirthdayDto[];
+}
+
 export function isEditablePost(status: SocialPostStatus): boolean {
   return status === 'Draft' || status === 'Approved' || status === 'Expired';
 }

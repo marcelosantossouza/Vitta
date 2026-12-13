@@ -1,8 +1,8 @@
 <div class="page">
   <div class="page-header">
     <div>
-      <h1>Redes sociais</h1>
-      <p class="subtitle">Posts do Instagram, Facebook e Google Meu Negócio. A IA escreve, você revisa e aprova.</p>
+      <h1>Redes sociais e WhatsApp</h1>
+      <p class="subtitle">Posts das redes e do seu WhatsApp, aniversários e datas especiais.</p>
     </div>
     <div class="toolbar">
       <button class="btn" type="button" (click)="newPost()"><vt-icon name="plus" [size]="16" /> Novo post</button>
@@ -10,6 +10,30 @@
         [title]="aiEnabled ? '' : 'Recurso do plano: fale com a Vitta'"><vt-icon name="sparkles" [size]="16" /> Gerar posts</button>
     </div>
   </div>
+  @if (toSendCount() > 0) {
+    <section class="card today-wa">
+      <h2><vt-icon name="whatsapp" [size]="20" /> Para enviar hoje no WhatsApp <span class="badge badge--success">{{ toSendCount() }}</span></h2>
+      <ul>
+        @for (p of postsToSend(); track p.id) {
+          <li>
+            <span class="what"><vt-icon name="megaphone" [size]="16" /> <span><strong>{{ p.headline }}</strong><small>Post de {{ p.scheduledFor | date: "dd/MM 'às' HH:mm" }}</small></span></span>
+            <button class="btn btn--sm" type="button" (click)="open(p)">Ver</button>
+            <button class="btn btn--sm btn--wa" type="button" [disabled]="sendingPost() === p.id" (click)="sendPost(p)">
+              <vt-icon name="whatsapp" [size]="15" /> {{ sendingPost() === p.id ? 'Abrindo…' : 'Enviar' }}</button>
+          </li>
+        }
+        @for (b of todayBirthdays(); track b.clientId) {
+          @if (b.acceptsMessages && !b.sentAt) {
+            <li>
+              <span class="what"><span class="cake" aria-hidden="true">🎂</span> <span><strong>{{ b.name }}</strong><small>Faz {{ b.age }} anos hoje</small></span></span>
+              <button class="btn btn--sm btn--wa" type="button" (click)="openBirthday(b)"><vt-icon name="whatsapp" [size]="15" /> Parabenizar</button>
+            </li>
+          }
+        }
+      </ul>
+    </section>
+  }
+
   @if (!aiEnabled) {
     <div class="alert alert--warning" style="margin-bottom: 1rem"><vt-icon name="key" [size]="18" />
       <span>Escrever posts com IA não está no plano da sua corretora. Você pode criar posts à mão; para liberar a IA, fale com a Vitta.</span></div>
@@ -19,7 +43,7 @@
     @if (connected() === 0) {
       <div class="alert alert--info">
         <vt-icon name="info" [size]="18" />
-        <span>Nenhuma rede conectada ainda. Você já pode gerar e revisar posts; para publicar,
+        <span>Nenhuma rede conectada ainda. Posts com <strong>WhatsApp</strong> já funcionam (você envia com um toque); para publicar nas redes,
           @if (isAdmin()) { conecte as redes em <a routerLink="/configuracoes" fragment="redes-sociais">Configurações → Redes sociais</a>. }
           @else { peça ao administrador para conectar as redes em Configurações. }
         </span>
@@ -36,6 +60,8 @@
       <div class="alert alert--warning"><vt-icon name="alert" [size]="18" /><span>Modo simulado: os posts "publicados" não vão para as redes de verdade.</span></div>
     }
   }
+
+  <vt-whatsapp-help [message]="agenda()?.message ?? ''" [isAdmin]="isAdmin()" (saved)="loadAgenda()" />
 
   <div class="summary">
     @if (drafts() > 0) { <span class="badge badge--warning">{{ drafts() }} aguardando aprovação</span> }
@@ -83,10 +109,21 @@
             <span class="day__num">{{ d.date.getDate() }}</span>
             <button class="day__add" type="button" (click)="newPost(d)" aria-label="Novo post neste dia"><vt-icon name="plus" [size]="14" /></button>
           </div>
+          @for (s of d.specials; track s.key + s.label) {
+            <button type="button" class="special" (click)="newSpecial(d, s)" [title]="'Criar post: ' + s.label">{{ s.label }}</button>
+          }
+          @for (b of d.birthdays.slice(0, 2); track b.clientId) {
+            <button type="button" class="bday" [class.bday--sent]="b.sentAt" [class.bday--off]="!b.acceptsMessages" (click)="openBirthday(b)"
+              [title]="'Aniversário de ' + b.name + (b.sentAt ? ' (enviado)' : '')"><span aria-hidden="true">🎂</span> {{ b.firstName }}</button>
+          }
+          @if (d.birthdays.length > 2) {
+            <button type="button" class="bday bday--more" (click)="view.set('list'); month.set(month())">+{{ d.birthdays.length - 2 }} aniversário(s)</button>
+          }
           @for (p of d.posts; track p.id) {
             <button type="button" class="post" [attr.data-status]="p.status" (click)="open(p)" [title]="statusLabels[p.status] + ' · ' + p.headline">
               <span class="post__time">{{ p.scheduledFor | date: 'HH:mm' }}</span>
               <span class="post__title">{{ p.headline }}</span>
+              @if (hasWhatsApp(p)) { <vt-icon name="whatsapp" [size]="11" class="post__wa" /> }
             </button>
           }
         </div>
@@ -96,11 +133,29 @@
       @for (s of legend; track s) {
         <span><i [attr.data-status]="s"></i>{{ statusLabels[s] }}</span>
       }
+      <span><span aria-hidden="true">🎂</span> Aniversário</span>
+      <span><i class="special-dot"></i>Data especial</span>
+      <span><vt-icon name="whatsapp" [size]="12" /> Vai no seu WhatsApp</span>
     </div>
   } @else {
     <div class="list">
       @for (d of listDays(); track d.key) {
         <h3 class="list__day" [class.today]="d.isToday">{{ d.date | date: "EEEE, dd 'de' MMMM" }}</h3>
+        @for (s of d.specials; track s.key + s.label) {
+          <button type="button" class="card row row--special" (click)="newSpecial(d, s)">
+            <div class="row__main"><strong>{{ s.label }}</strong><span class="small muted">Data especial · toque para criar um post</span></div>
+            <vt-icon name="plus" [size]="16" />
+          </button>
+        }
+        @for (b of d.birthdays; track b.clientId) {
+          <button type="button" class="card row row--bday" (click)="openBirthday(b)">
+            <div class="row__main"><strong><span aria-hidden="true">🎂</span> {{ b.name }}</strong>
+              <span class="small muted">Faz {{ b.age }} anos{{ b.phone ? '' : ' · sem celular' }}{{ b.acceptsMessages ? '' : ' · não quer mensagens' }}</span></div>
+            @if (b.sentAt) { <span class="status" data-status="Published">Enviado</span> }
+            @else if (b.acceptsMessages && b.date < todayKey()) { <span class="status status--late">Não enviado</span> }
+            @else if (b.acceptsMessages) { <span class="status status--wa">Parabenizar</span> }
+          </button>
+        }
         @for (p of d.posts; track p.id) {
           <button type="button" class="card row" [attr.data-status]="p.status" (click)="open(p)">
             <div class="row__main">
@@ -125,8 +180,13 @@
 </div>
 
 @if (editing(); as e) {
-  <vt-post-editor [post]="e.post" [suggestedDate]="e.date" [defaultChannels]="defaultChannels()"
+  <vt-post-editor [post]="e.post" [suggestedDate]="e.date" [suggestedHeadline]="e.headline ?? null" [suggestedTopic]="e.topic ?? null"
+    [defaultChannels]="defaultChannels()"
     (closed)="editing.set(null)" (changed)="load()" />
+}
+
+@if (birthday(); as b) {
+  <vt-birthday-sheet [b]="b" (closed)="birthday.set(null)" (changed)="loadAgenda()" />
 }
 
 @if (generateOpen()) {

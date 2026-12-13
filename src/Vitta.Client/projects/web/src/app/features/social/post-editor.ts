@@ -2,13 +2,14 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, OnInit, output, signal } from '@angular/core';
 import { catchError, debounceTime, map, Observable, of, Subject, switchMap } from 'rxjs';
 import {
-  AuthService, isEditablePost, PostArtVariant, problemMessage, SOCIAL_CHANNEL_LABELS, SOCIAL_CHANNELS, SOCIAL_LIMITS,
+  AuthService, canShareOnWhatsApp, isEditablePost, PostArtVariant, problemMessage, SOCIAL_CHANNEL_LABELS, SOCIAL_CHANNELS, SOCIAL_LIMITS,
   SOCIAL_STATUS_LABELS, SOCIAL_TOPIC_LABELS, SocialApi, SocialChannel, SocialPhotoSearchDto, SocialPostDto, SocialPostInput,
   SocialTopicKind, StockPhotoDto,
 } from '@vitta/core';
 import { Icon } from '../../shared/icon';
 import { Sheet } from '../../shared/sheet';
 import { ToastService } from '../../shared/toast.service';
+import { shareOnWhatsApp, whatsAppPostText } from '../../shared/whatsapp';
 
 /** "2026-12-07T10:00" (horário local do navegador) a partir de um ISO. */
 export function toLocalInput(iso: string): string {
@@ -37,6 +38,9 @@ export class PostEditor implements OnInit {
   /** Post existente; nulo = novo post (com data sugerida). */
   readonly post = input<SocialPostDto | null>(null);
   readonly suggestedDate = input<string | null>(null);
+  /** Novo post a partir de uma data especial do calendário (ex.: "Feliz Natal"). */
+  readonly suggestedHeadline = input<string | null>(null);
+  readonly suggestedTopic = input<string | null>(null);
   readonly defaultChannels = input<SocialChannel[]>(['Instagram', 'Facebook', 'GoogleBusiness']);
   readonly closed = output<void>();
   /** Algo mudou no servidor: a lista recarrega. */
@@ -118,6 +122,11 @@ export class PostEditor implements OnInit {
     } else {
       this.scheduledFor.set(this.suggestedDate() ?? toLocalInput(new Date(Date.now() + 86400000).toISOString()));
       this.selectedChannels.set(this.defaultChannels());
+      if (this.suggestedHeadline()) {
+        this.headline.set(this.suggestedHeadline()!);
+        this.topicLabel.set(this.suggestedTopic() ?? this.suggestedHeadline()!);
+        this.artRequests.next();
+      }
     }
   }
 
@@ -203,7 +212,9 @@ export class PostEditor implements OnInit {
     }
 
     this.run('approve', () => this.api.approve(this.current()!.id), () => {
-      this.toast.success('Aprovado. Será publicado no horário marcado.');
+      const onlyWhatsApp = this.selectedChannels().every(c => c === 'WhatsApp');
+      this.toast.success(onlyWhatsApp ? 'Aprovado. No dia, ele aparece em "Para enviar hoje" com o botão do WhatsApp.'
+        : 'Aprovado. Será publicado no horário marcado.');
       this.reload(this.current()!.id);
     });
   }
@@ -297,6 +308,30 @@ export class PostEditor implements OnInit {
         this.artRequests.next();
       },
       error: err => this.toast.error(err),
+    });
+  }
+
+  protected readonly shareable = computed(() => {
+    const p = this.current();
+    return !!p && canShareOnWhatsApp(p) && !this.dirty();
+  });
+
+  /** Arte + legenda pelo WhatsApp do corretor; registra o envio quando o post tem o canal WhatsApp. */
+  protected sendWhatsApp(): void {
+    const p = this.current();
+    if (!p) return;
+    this.busy.set('whatsapp');
+    this.api.art(p.id, 'Feed').subscribe({
+      next: async blob => {
+        const result = await shareOnWhatsApp({ image: blob, fileName: 'post.png', text: whatsAppPostText(p.caption, p.hashtags) });
+        this.busy.set(null);
+        if (result === 'cancelled') return;
+        if (result === 'fallback') this.toast.success('Arte baixada e texto copiado. Anexe a imagem e cole o texto no WhatsApp.');
+        if (p.targets.some(t => t.channel === 'WhatsApp' && t.status !== 'Published')) {
+          this.api.markWhatsAppSent(p.id).subscribe({ next: () => this.reload(p.id), error: err => this.toast.error(err) });
+        }
+      },
+      error: err => { this.busy.set(null); this.toast.error(err, 'Não foi possível preparar a arte.'); },
     });
   }
 

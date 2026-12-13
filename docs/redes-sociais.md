@@ -208,3 +208,18 @@ A Vitta **não vê nem guarda a senha** da rede, só a autorização (cifrada). 
 - Chamadas à Meta levam `appsecret_proof`.
 - O link público da arte é assinado (HMAC) por post e versão da arte, então não dá para listar artes alheias.
 - Tudo é separado por corretora (`TenantId`).
+
+## WhatsApp do próprio corretor (sem API paga)
+
+O WhatsApp entra como um canal **manual** dos posts ("WhatsApp (você envia)"): não precisa conectar conta nem chave.
+
+- **Posts:** marque WhatsApp no post e aprove. No dia, ele aparece em **Para enviar hoje no WhatsApp**, no topo de *Redes e WhatsApp*.
+  O botão **Enviar no WhatsApp** abre, no celular, o compartilhar do sistema com a arte e o texto (o corretor escolhe a lista de transmissão,
+  grupo, conversas ou o Status). No computador, a arte é baixada, o texto copiado e o WhatsApp Web abre com o texto. O envio fica registrado.
+- **Aniversários:** os clientes com data de nascimento aparecem no calendário. Cada um tem o cartão com a cor e o logo da corretora e a
+  mensagem pronta (modelo editável pelo administrador com `{nome}`, `{corretora}` e `{idade}`). O envio fica no histórico do cliente e não repete no ano.
+- **Datas especiais:** Ano Novo, Dia da Mulher, Páscoa, Dia das Mães, Dia dos Pais, Dia do Cliente, Outubro Rosa, Dia das Crianças,
+  Novembro Azul e Natal aparecem no calendário; um toque cria o post com o título sugerido.
+- **LGPD:** "não quer receber mensagens" por cliente bloqueia o envio.
+- **Ninguém vê ninguém:** a tela explica como montar uma **lista de transmissão** (Android e iPhone) ou um **canal**. Grupo comum mostra todos para todos.
+- O Vitta não automatiza o WhatsApp (robôs e WhatsApp Web automatizado levam a bloqueio do número): o envio é sempre um toque do corretor.

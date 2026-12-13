@@ -64,3 +64,33 @@
   padding: 0.3rem 0.75rem; font: inherit; font-size: 0.8125rem; cursor: pointer;
   &.on { background: var(--vt-primary); border-color: var(--vt-primary); color: #fff; }
 }
+
+/* WhatsApp do corretor (#25): aniversarios, datas especiais e o que enviar hoje. */
+.today-wa { margin-bottom: 1rem; border-left: 4px solid #15803d;
+  h2 { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.6rem; font-size: 1.05rem; vt-icon { color: #15803d; } }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; }
+  li { display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0; border-top: 1px solid var(--vt-border); }
+  .what { flex: 1; display: flex; align-items: center; gap: 0.55rem; min-width: 0;
+    > span:last-child { display: grid; min-width: 0; } strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    small { color: var(--vt-muted); font-size: 0.8rem; } vt-icon { color: var(--vt-muted); flex-shrink: 0; } }
+  .cake { font-size: 1.1rem; } }
+vt-whatsapp-help { display: block; margin-bottom: 1rem; }
+.btn--wa { background: #15803d; border-color: #15803d; color: #fff; gap: 0.35rem; &:hover:not(:disabled) { background: #166534; } }
+
+.special, .bday {
+  display: block; width: 100%; text-align: left; border: 0; cursor: pointer; font: inherit; font-size: 0.72rem; font-weight: 600;
+  padding: 0.2rem 0.4rem; border-radius: 6px; color: var(--vt-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.special { background: color-mix(in srgb, #7c3aed 13%, transparent); border-left: 3px solid #7c3aed;
+  &:hover { background: color-mix(in srgb, #7c3aed 22%, transparent); } }
+.bday { background: color-mix(in srgb, #db2777 12%, transparent); border-left: 3px solid #db2777;
+  &:hover { background: color-mix(in srgb, #db2777 20%, transparent); }
+  &.bday--sent { opacity: 0.6; text-decoration: line-through; }
+  &.bday--off { opacity: 0.5; }
+  &.bday--more { background: none; border-left-color: transparent; color: var(--vt-muted); font-weight: 500; } }
+.post__wa { color: #15803d; flex: none; margin-left: auto; align-self: center; }
+.legend .special-dot { background: #7c3aed; }
+.row--special { --st: #7c3aed; }
+.row--bday { --st: #db2777; }
+.status--late { color: var(--vt-muted); }
+.status--wa { color: #15803d; }

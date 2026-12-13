@@ -21,7 +21,22 @@ internal sealed class ClientConfiguration : IEntityTypeConfiguration<Client>
         b.HasIndex(x => new { x.TenantId, x.Cpf }).IsUnique();
         b.Property(x => x.Email).HasMaxLength(200);
         b.Property(x => x.Phone).HasMaxLength(30);
+        b.Property(x => x.AcceptsMessages).HasDefaultValue(true).HasSentinel(true);
         b.HasIndex(x => x.ReferralGroupId);
         b.Ignore(x => x.DomainEvents);
+    }
+}
+
+/// <summary>Mensagens de ocasiao enviadas ao cliente (#25/#17): uma por cliente, ocasiao, ano e canal.</summary>
+internal sealed class ClientMessageConfiguration : IEntityTypeConfiguration<Vitta.Domain.Clients.ClientMessage>
+{
+    public void Configure(EntityTypeBuilder<Vitta.Domain.Clients.ClientMessage> b)
+    {
+        b.ToTable("client_messages");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Occasion).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.Channel).HasConversion<string>().HasMaxLength(20);
+        b.HasIndex(x => new { x.TenantId, x.ClientId, x.Occasion, x.Year, x.Channel }).IsUnique();
+        b.HasOne<Vitta.Domain.Clients.Client>().WithMany().HasForeignKey(x => x.ClientId).OnDelete(DeleteBehavior.Cascade);
     }
 }

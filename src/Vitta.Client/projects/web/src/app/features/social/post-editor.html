@@ -74,10 +74,10 @@
               <strong>{{ channelLabels[t.channel] }}</strong>
               <span class="small">
                 @switch (t.status) {
-                  @case ('Published') { Publicado {{ t.publishedAt | date: 'dd/MM HH:mm' }} }
+                  @case ('Published') { {{ t.channel === 'WhatsApp' ? 'Enviado' : 'Publicado' }} {{ t.publishedAt | date: 'dd/MM HH:mm' }} }
                   @case ('Failed') { Falhou }
                   @case ('Publishing') { Publicando… }
-                  @default { @if (t.nextAttemptAt) { Nova tentativa {{ t.nextAttemptAt | date: 'HH:mm' }} } @else { Aguardando } }
+                  @default { @if (t.channel === 'WhatsApp') { Você envia no dia, pelo botão Enviar no WhatsApp } @else if (t.nextAttemptAt) { Nova tentativa {{ t.nextAttemptAt | date: 'HH:mm' }} } @else { Aguardando } }
                 }
               </span>
               @if (t.permalink) { <a class="small" [href]="t.permalink" target="_blank" rel="noopener">Ver post <vt-icon name="external" [size]="12" /></a> }
@@ -166,6 +166,19 @@
 
       @if (error(); as message) {
         <div class="alert alert--danger"><vt-icon name="alert" [size]="18" /><span>{{ message }}</span></div>
+      }
+
+      @if (current(); as p) {
+        @if (shareable()) {
+          <div class="wa">
+            <button class="btn btn--wa" type="button" [disabled]="busy() !== null" (click)="sendWhatsApp()">
+              <vt-icon name="whatsapp" [size]="18" /> {{ busy() === 'whatsapp' ? 'Abrindo…' : 'Enviar no WhatsApp' }}</button>
+            <span class="hint">No celular abre o WhatsApp com a arte e o texto: escolha a lista de transmissão, grupo, conversas ou o Status.
+              No computador, a arte é baixada e o texto copiado.</span>
+          </div>
+        } @else if (selectedChannels().includes('WhatsApp')) {
+          <span class="hint"><vt-icon name="whatsapp" [size]="12" /> Depois de aprovado, aparece aqui o botão para enviar no WhatsApp.</span>
+        }
       }
 
       <div class="form-actions">
