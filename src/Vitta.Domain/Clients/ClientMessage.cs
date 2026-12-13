@@ -58,6 +58,24 @@ public static class Birthdays
         }
     }
 
+    /// <summary>Escolha estavel por cliente e ano (mesma variacao toda vez que abrir; muda de um ano para o outro).</summary>
+    public static int Pick(Guid clientId, int year, int count)
+    {
+        if (count <= 1)
+        {
+            return 0;
+        }
+
+        var bytes = clientId.ToByteArray();
+        var hash = (uint)year * 2654435761u;
+        foreach (var b in bytes)
+        {
+            hash = (hash ^ b) * 16777619u;
+        }
+
+        return (int)(hash % (uint)count);
+    }
+
     public static int AgeOn(DateOnly birth, DateOnly day) =>
         day.Year - birth.Year - (day < InYear(birth, day.Year) ? 1 : 0);
 

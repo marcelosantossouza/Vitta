@@ -19,6 +19,7 @@ public static class DependencyInjection
         services.AddScoped<Features.Social.SocialGenerator>();
         services.AddScoped<Features.Social.SocialArtService>();
         services.AddScoped<Features.Social.SocialPhotoService>();
+        services.AddScoped<Features.Social.BirthdayPhotos>();
         services.AddScoped<Features.Social.SocialConnector>();
         services.AddScoped<Features.Platform.AuditLog>();
         services.AddScoped<Features.Platform.AiChoiceResolver>();

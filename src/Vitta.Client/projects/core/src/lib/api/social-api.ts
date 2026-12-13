@@ -98,8 +98,9 @@ export class SocialApi {
     return this.http.put<void>(`${this.baseUrl}/whatsapp/message`, { message });
   }
 
-  birthdayCard(clientId: string): Observable<Blob> {
-    return this.http.get(`${this.baseUrl}/whatsapp/birthdays/${clientId}/card`, { responseType: 'blob' });
+  /** shuffle 0 = foto escolhida para o cliente; 1, 2... = "Outra foto". */
+  birthdayCard(clientId: string, shuffle = 0): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/whatsapp/birthdays/${clientId}/card`, { responseType: 'blob', params: shuffle ? { shuffle } : {} });
   }
 
   markBirthdaySent(clientId: string, year: number): Observable<void> {

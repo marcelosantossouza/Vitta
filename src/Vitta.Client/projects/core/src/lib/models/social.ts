@@ -206,6 +206,8 @@ export interface BirthdayDto {
   acceptsMessages: boolean;
   sentAt: string | null;
   text: string;
+  /** Variações da mensagem, a escolhida primeiro ("Outra mensagem"). */
+  texts: string[];
 }
 
 export interface WhatsAppAgendaDto {
@@ -214,6 +216,7 @@ export interface WhatsAppAgendaDto {
   message: string;
   isDefaultMessage: boolean;
   birthdays: BirthdayDto[];
+  photosEnabled: boolean;
 }
 
 export function isEditablePost(status: SocialPostStatus): boolean {

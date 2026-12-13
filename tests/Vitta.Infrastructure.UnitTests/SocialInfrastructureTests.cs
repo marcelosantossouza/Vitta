@@ -429,6 +429,9 @@ public class PixabayPhotoServiceTests
 
     private static readonly SocialOptions WithKey = new() { Photos = new SocialOptions.PhotoOptions { PixabayApiKey = "chave-pixabay" } };
 
+    /// <summary>O servico guarda os links das buscas (estatico): cada teste de download usa um id proprio.</summary>
+    private static string Hit(long id) => HitJson.Replace("195893", id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
     private static HttpResponseMessage Json(string body, System.Net.HttpStatusCode status = System.Net.HttpStatusCode.OK) =>
         new(status) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") };
 
@@ -453,18 +456,34 @@ public class PixabayPhotoServiceTests
     }
 
     [Fact]
+    public async Task Download_AfterSearch_ReusesTheLink_WithoutAskingTheIdAgain()
+    {
+        var handler = new FakeHandler(r => r.RequestUri!.AbsolutePath == "/api/"
+            ? Json($$"""{"totalHits": 1, "hits": [{{Hit(700002)}}]}""")
+            : new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent([9]) });
+        var service = new PixabayPhotoService(new HttpClient(handler), WithKey);
+
+        await service.SearchAsync("birthday cake", 1, 6, null);
+        var file = await service.DownloadAsync("pixabay:700002");
+
+        Assert.Equal([9], file!.Data);
+        Assert.Equal(2, handler.Calls.Count); // busca + imagem
+        Assert.EndsWith("_1280.jpg", handler.Calls[1].RequestUri!.AbsoluteUri);
+    }
+
+    [Fact]
     public async Task Download_FetchesByIdThenTheLargeImage_AndRejectsOtherHosts()
     {
         var handler = new FakeHandler(r => r.RequestUri!.Host == "pixabay.com" && r.RequestUri.AbsolutePath == "/api/"
-            ? Json($$"""{"totalHits": 1, "hits": [{{HitJson}}]}""")
+            ? Json($$"""{"totalHits": 1, "hits": [{{Hit(700001)}}]}""")
             : new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent([1, 2, 3]) });
         var service = new PixabayPhotoService(new HttpClient(handler), WithKey);
 
-        var file = await service.DownloadAsync("pixabay:195893");
+        var file = await service.DownloadAsync("pixabay:700001");
 
         Assert.NotNull(file);
         Assert.Equal([1, 2, 3], file!.Data);
-        Assert.Contains("id=195893", handler.Calls[0].RequestUri!.Query);
+        Assert.Contains("id=700001", handler.Calls[0].RequestUri!.Query);
         Assert.EndsWith("_1280.jpg", handler.Calls[1].RequestUri!.AbsoluteUri);
         Assert.Null(await service.DownloadAsync("pexels:1"));
         Assert.Null(await service.DownloadAsync("pixabay:abc"));

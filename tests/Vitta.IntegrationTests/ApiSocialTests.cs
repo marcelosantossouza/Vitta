@@ -526,8 +526,21 @@ public sealed class ApiSocialTests : IClassFixture<ApiSocialTests.Api>
         Assert.Equal($"Parabéns, Maria! {day.Year - 1985} anos. Corretora", b.GetProperty("text").GetString()![..$"Parabéns, Maria! {day.Year - 1985} anos. Corretora".Length]);
         Assert.Equal(JsonValueKind.Null, b.GetProperty("sentAt").ValueKind);
 
+        Assert.Equal(1, b.GetProperty("texts").GetArrayLength()); // mensagem propria: uma so
+        Assert.True(agenda.GetProperty("photosEnabled").GetBoolean());
+
         var card = await http.GetAsync($"/api/social/whatsapp/birthdays/{clientId}/card");
         Assert.Equal("image/png", card.Content.Headers.ContentType!.MediaType);
+        Assert.Equal(HttpStatusCode.OK, (await http.GetAsync($"/api/social/whatsapp/birthdays/{clientId}/card?shuffle=3")).StatusCode);
+
+        // Sem mensagem propria: as variacoes do Vitta, a escolhida primeiro.
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PutAsJsonAsync("/api/social/whatsapp/message", new { message = "" })).StatusCode);
+        var variations = (await http.GetFromJsonAsync<JsonElement>($"/api/social/whatsapp/agenda?from={from}&to={to}")).GetProperty("birthdays")[0];
+        var texts = variations.GetProperty("texts").EnumerateArray().Select(t => t.GetString()).ToList();
+        Assert.Equal(6, texts.Distinct().Count());
+        Assert.Equal(variations.GetProperty("text").GetString(), texts[0]);
+        Assert.All(texts, t => Assert.Contains("Maria", t));
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PutAsJsonAsync("/api/social/whatsapp/message", new { message = "Parabéns, {nome}! {idade} anos. {corretora}" })).StatusCode);
 
         Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsJsonAsync($"/api/social/whatsapp/birthdays/{clientId}/sent", new { year = day.Year })).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsJsonAsync($"/api/social/whatsapp/birthdays/{clientId}/sent", new { year = day.Year })).StatusCode); // nao duplica

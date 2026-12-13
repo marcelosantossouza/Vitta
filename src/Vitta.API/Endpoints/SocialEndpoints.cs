@@ -88,9 +88,9 @@ internal static class SocialEndpoints
             (await s.Send(new GetWhatsAppAgendaQuery(from, to), ct)).ToOk());
         wa.MapPut("/message", async (BirthdayMessageInput i, ISender s, CancellationToken ct) =>
             (await s.Send(new SaveBirthdayMessageCommand(i.Message), ct)).ToNoContent()).RequireAuthorization(AuthPolicies.Admin);
-        wa.MapGet("/birthdays/{clientId:guid}/card", async (Guid clientId, HttpContext http, ISender s, CancellationToken ct) =>
+        wa.MapGet("/birthdays/{clientId:guid}/card", async (Guid clientId, int? shuffle, HttpContext http, ISender s, CancellationToken ct) =>
         {
-            if (await s.Send(new GetBirthdayCardQuery(clientId), ct) is not { } png)
+            if (await s.Send(new GetBirthdayCardQuery(clientId, shuffle ?? 0), ct) is not { } png)
             {
                 return Results.NotFound();
             }

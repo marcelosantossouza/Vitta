@@ -14,7 +14,13 @@ import { shareOnWhatsApp, waLink } from '../../shared/whatsapp';
   template: `
     <vt-sheet [title]="'Aniversário de ' + b().firstName" (closed)="closed.emit()">
       <div class="bday">
-        <div class="card-art">@if (cardUrl(); as src) { <img [src]="src" alt="Cartão de aniversário" /> } @else { <div class="skeleton"></div> }</div>
+        <div class="art-col">
+          <div class="card-art">@if (cardUrl(); as src) { <img [src]="src" alt="Cartão de aniversário" [class.loading]="loadingCard()" /> } @else { <div class="skeleton"></div> }</div>
+          @if (photos()) {
+            <button class="btn btn--sm btn--ghost" type="button" [disabled]="loadingCard()" (click)="otherPhoto()">
+              <vt-icon name="refresh" [size]="14" /> {{ loadingCard() ? 'Trocando…' : 'Outra foto' }}</button>
+          }
+        </div>
         <div class="info">
           <p class="who"><strong>{{ b().name }}</strong> faz {{ b().age }} anos em {{ b().date + 'T12:00' | date: "dd 'de' MMMM" }}.</p>
           @if (b().phone) { <p class="small muted">Celular: +{{ b().phone }}</p> }
@@ -26,9 +32,12 @@ import { shareOnWhatsApp, waLink } from '../../shared/whatsapp';
           <div class="alert alert--warning"><vt-icon name="alert" [size]="18" />
             <span>{{ b().firstName }} pediu para não receber mensagens (LGPD). O envio fica bloqueado.</span></div>
         } @else {
-          <label class="field">Mensagem
+          <label class="field"><span class="msg-head">Mensagem
+              @if (b().texts.length > 1) {
+                <button class="link-btn" type="button" (click)="otherText()"><vt-icon name="refresh" [size]="13" /> Outra mensagem</button>
+              }</span>
             <textarea rows="5" maxlength="1000" [value]="text()" (input)="text.set($any($event.target).value)"></textarea>
-            <span class="hint">Mude só para este envio. A mensagem padrão fica em "Lista de clientes no WhatsApp", no topo da página.</span>
+            <span class="hint">Cada cliente recebe uma mensagem diferente. Mude à vontade só para este envio; a corretora pode definir a própria mensagem em "Lista de clientes no WhatsApp", no topo da página.</span>
           </label>
           <div class="actions">
             <button class="btn btn--wa" type="button" [disabled]="busy()" (click)="sendWithCard()">
@@ -51,6 +60,11 @@ import { shareOnWhatsApp, waLink } from '../../shared/whatsapp';
   `,
   styles: `
     .bday { display: grid; gap: 0.9rem; }
+    .art-col { display: grid; gap: 0.4rem; justify-items: start; }
+    .msg-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+    .link-btn { display: inline-flex; align-items: center; gap: 0.25rem; border: 0; background: none; color: var(--vt-primary); font: inherit;
+      font-size: 0.8125rem; font-weight: 600; cursor: pointer; padding: 0; }
+    img.loading { opacity: 0.5; }
     .card-art { width: 100%; max-width: 320px; aspect-ratio: 1; border-radius: var(--vt-radius-sm); overflow: hidden; background: var(--vt-bg);
       img, .skeleton { width: 100%; height: 100%; display: block; } }
     .info p { margin: 0 0 0.2rem; }
@@ -64,6 +78,8 @@ export class BirthdaySheet implements OnInit {
   private readonly toast = inject(ToastService);
 
   readonly b = input.required<BirthdayDto>();
+  /** Banco de fotos ligado: mostra "Outra foto". */
+  readonly photos = input(false);
   readonly closed = output<void>();
   /** Enviado ou preferência mudada: o calendário recarrega. */
   readonly changed = output<void>();
@@ -73,7 +89,10 @@ export class BirthdaySheet implements OnInit {
   protected readonly busy = signal(false);
   protected readonly accepts = signal(true);
   protected readonly sentAt = signal<string | null>(null);
+  protected readonly loadingCard = signal(false);
   private card: Blob | null = null;
+  private shuffle = 0;
+  private textIndex = 0;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => { const u = this.cardUrl(); if (u) URL.revokeObjectURL(u); });
@@ -84,10 +103,32 @@ export class BirthdaySheet implements OnInit {
     this.text.set(b.text);
     this.accepts.set(b.acceptsMessages);
     this.sentAt.set(b.sentAt);
-    this.api.birthdayCard(b.clientId).subscribe({
-      next: blob => { this.card = blob; this.cardUrl.set(URL.createObjectURL(blob)); },
-      error: () => undefined,
+    this.loadCard();
+  }
+
+  private loadCard(): void {
+    this.loadingCard.set(true);
+    this.api.birthdayCard(this.b().clientId, this.shuffle).subscribe({
+      next: blob => {
+        const old = this.cardUrl();
+        this.card = blob;
+        this.cardUrl.set(URL.createObjectURL(blob));
+        if (old) URL.revokeObjectURL(old);
+        this.loadingCard.set(false);
+      },
+      error: () => this.loadingCard.set(false),
     });
+  }
+
+  protected otherPhoto(): void {
+    this.shuffle++;
+    this.loadCard();
+  }
+
+  protected otherText(): void {
+    const texts = this.b().texts;
+    this.textIndex = (this.textIndex + 1) % texts.length;
+    this.text.set(texts[this.textIndex]);
   }
 
   protected link(): string {

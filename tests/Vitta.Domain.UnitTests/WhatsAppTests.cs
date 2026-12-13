@@ -75,4 +75,25 @@ public class WhatsAppTests
         Assert.Null(s.BirthdayMessage);
         Assert.True(s.SetBirthdayMessage(new string('x', 701)).IsFailure);
     }
+
+    [Fact]
+    public void Pick_IsStablePerClientAndYear_AndSpreadsAcrossClients()
+    {
+        var id = Guid.NewGuid();
+        Assert.Equal(Birthdays.Pick(id, 2027, 6), Birthdays.Pick(id, 2027, 6));
+        Assert.Equal(0, Birthdays.Pick(id, 2027, 1));
+        var picks = Enumerable.Range(0, 200).Select(_ => Birthdays.Pick(Guid.NewGuid(), 2027, 6)).ToList();
+        Assert.All(picks, p => Assert.InRange(p, 0, 5));
+        Assert.True(picks.Distinct().Count() >= 5);
+    }
+
+    [Fact]
+    public void BirthdayMessages_DefaultVariations_OrOwnMessage()
+    {
+        var s = SocialSettings.CreateDefault();
+        Assert.Equal(6, s.BirthdayMessages.Count);
+        Assert.All(s.BirthdayMessages, m => Assert.Contains("{nome}", m));
+        Assert.True(s.SetBirthdayMessage("Oi {nome}").IsSuccess);
+        Assert.Equal(["Oi {nome}"], s.BirthdayMessages);
+    }
 }

@@ -17,6 +17,12 @@ internal sealed class PixabayPhotoService(HttpClient http, SocialOptions options
     private const long MaxBytes = 8 * 1024 * 1024;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
+    // Links das buscas recentes (vindos da API do Pixabay, no servidor): baixar a foto escolhida sem pedir o id de novo,
+    // o que poupa metade das chamadas (o Pixabay limita por minuto). Os links do Pixabay valem 24 h; guardamos 12 h.
+    private static readonly TimeSpan RecentFor = TimeSpan.FromHours(12);
+    private const int MaxRecent = 1000;
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<long, (string Src, StockPhoto Photo, DateTimeOffset At)> Recent = new();
+
     private string? Key => string.IsNullOrWhiteSpace(options.Photos.PixabayApiKey) ? null : options.Photos.PixabayApiKey.Trim();
 
     public bool IsEnabled => Key is not null;
@@ -36,6 +42,7 @@ internal sealed class PixabayPhotoService(HttpClient http, SocialOptions options
         var url = Url($"q={Uri.EscapeDataString(q.Length > 100 ? q[..100] : q)}&lang={lang}&image_type=photo&safesearch=true"
             + $"&page={Math.Clamp(page, 1, 20)}&per_page={Math.Clamp(perPage, 3, 30)}");
         var result = await GetAsync(url, ct);
+        Remember(result?.Hits ?? []);
         return (result?.Hits ?? []).Select(ToStock).Where(p => p is not null).Select(p => p!).Take(Math.Max(1, perPage)).ToList();
     }
 
@@ -47,9 +54,19 @@ internal sealed class PixabayPhotoService(HttpClient http, SocialOptions options
             return null;
         }
 
-        var hit = (await GetAsync(Url($"id={id.ToString(CultureInfo.InvariantCulture)}"), ct))?.Hits?.FirstOrDefault();
-        var stock = hit is null ? null : ToStock(hit);
-        var src = hit?.LargeImageURL ?? hit?.WebformatURL;
+        StockPhoto? stock;
+        string? src;
+        if (Recent.TryGetValue(id, out var recent) && DateTimeOffset.UtcNow - recent.At < RecentFor)
+        {
+            (src, stock) = (recent.Src, recent.Photo);
+        }
+        else
+        {
+            var hit = (await GetAsync(Url($"id={id.ToString(CultureInfo.InvariantCulture)}"), ct))?.Hits?.FirstOrDefault();
+            stock = hit is null ? null : ToStock(hit);
+            src = hit?.LargeImageURL ?? hit?.WebformatURL;
+        }
+
         if (stock is null || !IsPixabayImage(src))
         {
             return null;
@@ -74,6 +91,32 @@ internal sealed class PixabayPhotoService(HttpClient http, SocialOptions options
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
         {
             throw new StockPhotoException("o banco de imagens não respondeu", ex);
+        }
+    }
+
+    private static void Remember(IEnumerable<PixabayHit> hits)
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (Recent.Count > MaxRecent)
+        {
+            foreach (var old in Recent.Where(r => now - r.Value.At >= RecentFor).Select(r => r.Key).ToList())
+            {
+                Recent.TryRemove(old, out _);
+            }
+
+            if (Recent.Count > MaxRecent)
+            {
+                Recent.Clear();
+            }
+        }
+
+        foreach (var hit in hits)
+        {
+            var src = hit.LargeImageURL ?? hit.WebformatURL;
+            if (ToStock(hit) is { } photo && IsPixabayImage(src))
+            {
+                Recent[hit.Id] = (src!, photo, now);
+            }
         }
     }
 
