@@ -124,9 +124,15 @@ npm run smoke        # teste ponta a ponta contra a API rodando (grava dados de 
 | `Auth__SeedAdmin__Email` / `__Password` / `__Name` | usuário inicial da corretora padrão (só é criado se não existir nenhum) |
 | `Auth__SuperAdmin__Email` / `__Password` / `__Name` | equipe da Vitta: cadastra corretoras e seguradoras (opcional) |
 | `Tenancy__BaseDomain` | domínio base: cada corretora ganha `slug.dominio` (ex.: `usevitta.duckdns.org`) |
-| `Tenancy__DefaultSlug` | corretora das páginas públicas no domínio principal (`argleidson`) |
+| `Tenancy__DefaultSlug` | corretora das páginas públicas no domínio principal (vazio = só a página da Vitta) |
 | `Social__TokenKey` | chave dos tokens das redes (`openssl rand -base64 32`), opcional. Guarde no backup! Ver [docs/redes-sociais.md](docs/redes-sociais.md) |
 | `Social__Meta__AppId` / `__AppSecret`, `Social__Google__ClientId` / `__ClientSecret` | apps da Meta e do Google (opcionais; sem eles a rede fica desativada) |
+| `Email__Host` / `__Port` / `__Username` / `__Password` / `__From` | SMTP da plataforma (Gmail: `smtp.gmail.com`, 587, senha de app). O nome do remetente se ajusta na Área da Vitta |
+| `Backup__Directory` | pasta dos backups lida pela Área da Vitta > Saúde (no compose de produção: `/backups`, só leitura). Ver [docs/backup-restore.md](docs/backup-restore.md) |
+
+**Área da Vitta** (`/vitta`, só superadmin): corretoras (cards e detalhe editáveis, entrar como a corretora com motivo e auditoria),
+IA padrão e exceção por corretora, módulos de IA por plano, consumo por corretora, e-mail e redes da plataforma, saúde, equipe,
+comunicados, auditoria, seguradoras (com logo) e biblioteca de modelos de planilha. Segredos continuam só nas variáveis de ambiente.
 
 O banco é escolhido por `Database:Provider` (`Sqlite` ou `Postgres`) e a conexão por
 `ConnectionStrings:Vitta`. Em produção, passe por variáveis de ambiente:

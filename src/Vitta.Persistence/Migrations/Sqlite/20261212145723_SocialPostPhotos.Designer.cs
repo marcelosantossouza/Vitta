@@ -1226,8 +1226,8 @@ namespace Vitta.Persistence.Migrations.Sqlite
                             Id = new Guid("0199a000-0000-7000-8000-0000000000b1"),
                             CreatedAt = 1309324345344000000L,
                             IsActive = true,
-                            Name = "ARGleidson Corretora",
-                            Slug = "argleidson"
+                            Name = "Minha Corretora",
+                            Slug = "corretora"
                         });
                 });
 

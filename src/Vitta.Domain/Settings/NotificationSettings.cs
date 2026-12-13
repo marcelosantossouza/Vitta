@@ -35,7 +35,23 @@ public sealed class NotificationSettings : AggregateRoot, ITenantOwned
     public IReadOnlyList<string> Recipients =>
         RecipientList.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
+    /// <summary>Para onde vao as respostas dos e-mails da Vitta (ex.: contato@corretora.com.br). Nulo = remetente da Vitta.</summary>
+    public string? ReplyTo { get; private set; }
+
     public static NotificationSettings CreateDefault() => new();
+
+    public Result SetReplyTo(string? replyTo)
+    {
+        var email = (replyTo ?? string.Empty).Trim().ToLowerInvariant();
+        if (email.Length > 0 && (email.Length > 200 || !IsEmail(email)))
+        {
+            return NotificationSettingsErrors.InvalidEmail(replyTo!.Trim());
+        }
+
+        ReplyTo = email.Length == 0 ? null : email;
+        Touch();
+        return Result.Success();
+    }
 
     public Result Update(bool dailyEmailEnabled, IEnumerable<string> recipients, TimeOnly sendAt)
     {

@@ -20,6 +20,12 @@ public static class DependencyInjection
         services.AddScoped<Features.Social.SocialArtService>();
         services.AddScoped<Features.Social.SocialPhotoService>();
         services.AddScoped<Features.Social.SocialConnector>();
+        services.AddScoped<Features.Platform.AuditLog>();
+        services.AddScoped<Features.Platform.AiChoiceResolver>();
+        services.AddScoped<Features.Platform.ModuleGate>();
+        services.AddScoped<Features.Platform.ImportTemplateSource>();
+        services.AddScoped<Features.Platform.PlatformRuntimeLoader>();
+        services.AddSingleton<Abstractions.Platform.IJobMonitor, Abstractions.Platform.JobMonitor>();
         return services;
     }
 }

@@ -10,7 +10,7 @@ namespace Vitta.API.Infrastructure;
 /// automaticas), expira rascunhos vencidos e, uma vez por dia, gera rascunhos se a geracao automatica estiver ligada.
 /// Uma corretora com falha nao atrasa as outras; a geracao automatica que falha (IA fora) espera 30 min.
 /// </summary>
-internal sealed class SocialPublishScheduler(IServiceScopeFactory scopes, ILogger<SocialPublishScheduler> logger) : BackgroundService
+internal sealed class SocialPublishScheduler(IServiceScopeFactory scopes, ILogger<SocialPublishScheduler> logger, Vitta.Application.Abstractions.Platform.IJobMonitor monitor) : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan RetryAfterFailure = TimeSpan.FromMinutes(30);
@@ -27,11 +27,13 @@ internal sealed class SocialPublishScheduler(IServiceScopeFactory scopes, ILogge
             {
                 await using var scope = scopes.CreateAsyncScope();
                 tenantIds = (await scope.ServiceProvider.GetRequiredService<ITenantRepository>().ListAsync(stoppingToken))
-                    .Where(t => t.IsActive).Select(t => t.Id).ToList();
+                    .Where(t => t.Status != Vitta.Domain.Tenants.TenantStatus.Suspended).Select(t => t.Id).ToList();
+                monitor.Ran("social", DateTimeOffset.UtcNow);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 logger.LogError(ex, "Erro no agendador das redes sociais");
+                monitor.Failed("social", DateTimeOffset.UtcNow, ex.Message);
                 continue;
             }
 
@@ -59,12 +61,14 @@ internal sealed class SocialPublishScheduler(IServiceScopeFactory scopes, ILogge
             if (!succeeded(result))
             {
                 logger.LogWarning("Redes sociais: {Job} da corretora {TenantId} falhou ({Result}). Nova tentativa em 30 min.", job, tenantId, result);
+                monitor.Failed("social", DateTimeOffset.UtcNow, $"Corretora {tenantId}: {job} falhou ({result})");
                 paused[tenantId] = DateTimeOffset.UtcNow + RetryAfterFailure;
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogError(ex, "Redes sociais: erro na {Job} da corretora {TenantId}", job, tenantId);
+            monitor.Failed("social", DateTimeOffset.UtcNow, ex.Message);
             paused[tenantId] = DateTimeOffset.UtcNow + RetryAfterFailure;
         }
     }

@@ -71,6 +71,17 @@ public static class DependencyInjection
         services.AddScoped<ISocialAccountRepository, SocialAccountRepository>();
         services.AddScoped<ISocialPostRepository, SocialPostRepository>();
 
+        // Area da Vitta
+        services.AddScoped<Vitta.Application.Abstractions.Platform.IPlatformSettingsRepository, PlatformSettingsRepository>();
+        services.AddScoped<Vitta.Application.Abstractions.Platform.IAuditRepository, AuditRepository>();
+        services.AddScoped<Vitta.Application.Abstractions.Platform.IAnnouncementRepository, AnnouncementRepository>();
+        services.AddScoped<Vitta.Application.Abstractions.Platform.ILibraryTemplateRepository, LibraryTemplateRepository>();
+        services.AddScoped<Vitta.Application.Abstractions.Platform.IUsageRecorder, UsageRecorder>();
+        services.AddScoped<PlatformQueries>();
+        services.AddScoped<Vitta.Application.Abstractions.Platform.IPlatformQueries>(sp => sp.GetRequiredService<PlatformQueries>());
+        services.AddScoped<Vitta.Application.Features.Platform.IPlatformAiQueries>(sp => sp.GetRequiredService<PlatformQueries>());
+        services.AddScoped<Vitta.Application.Features.Platform.IPlatformSocialQueries>(sp => sp.GetRequiredService<PlatformQueries>());
+
         // Leitura
         services.AddScoped<IClientQueries, ClientQueries>();
         services.AddScoped<IPolicyQueries, PolicyQueries>();

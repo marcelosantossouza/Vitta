@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { AuthService, USER_ROLE_LABELS } from '@vitta/core';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { AnnouncementDto, AuthService, PlatformSharedApi, SUPER_ADMIN_HOME, USER_ROLE_LABELS } from '@vitta/core';
 import { Icon, IconName } from '../shared/icon';
 import { Logo } from '../shared/logo';
 
@@ -10,6 +10,8 @@ interface NavItem {
   icon: IconName;
   /** So aparece para administradores (a API tambem exige o perfil). */
   adminOnly?: boolean;
+  /** Ativo so na rota exata (o Painel da Vitta nao fica aceso nas subpaginas). */
+  exact?: boolean;
 }
 
 interface NavGroup {
@@ -78,16 +80,47 @@ export class Shell {
     { path: '/usuarios', label: 'Usuários', icon: 'shield' },
     { path: '/configuracoes', label: 'Configurações', icon: 'settings' },
   ];
-  /** Equipe da Vitta: nao tem corretora, so cuida das corretoras e do catalogo de seguradoras. */
+  /** Area da Vitta: a equipe nao tem corretora; cuida das corretoras, do catalogo e dos servicos da plataforma. */
   private readonly platformGroups: NavGroup[] = [
     {
-      title: 'Equipe Vitta',
+      title: null,
+      items: [{ path: '/vitta', label: 'Painel', icon: 'dashboard', exact: true }],
+    },
+    {
+      title: 'Clientes da Vitta',
       items: [
-        { path: '/plataforma', label: 'Corretoras', icon: 'building' },
-        { path: '/seguradoras', label: 'Seguradoras', icon: 'shield' },
+        { path: '/vitta/corretoras', label: 'Corretoras', icon: 'building' },
+        { path: '/vitta/comunicados', label: 'Comunicados', icon: 'megaphone' },
+      ],
+    },
+    {
+      title: 'Catálogo',
+      items: [
+        { path: '/vitta/seguradoras', label: 'Seguradoras', icon: 'shield' },
+        { path: '/vitta/modelos', label: 'Modelos de planilha', icon: 'sheet' },
+      ],
+    },
+    {
+      title: 'Plataforma',
+      items: [
+        { path: '/vitta/ia', label: 'IA e consumo', icon: 'sparkles' },
+        { path: '/vitta/email', label: 'E-mail', icon: 'mail' },
+        { path: '/vitta/redes', label: 'Redes sociais', icon: 'instagram' },
+        { path: '/vitta/saude', label: 'Saúde', icon: 'heart' },
       ],
     },
   ];
+  /** Rodape da area da Vitta. */
+  protected readonly platformFooter: NavItem[] = [
+    { path: '/vitta/equipe', label: 'Equipe Vitta', icon: 'users' },
+    { path: '/vitta/auditoria', label: 'Auditoria', icon: 'clipboard' },
+  ];
+  protected readonly isSuperAdmin = this.auth.isSuperAdmin;
+  protected readonly isSupport = this.auth.isSupport;
+  private readonly shared = inject(PlatformSharedApi);
+  private readonly router = inject(Router);
+  /** Comunicados da Vitta no topo (cada um some ao ser fechado, lembrando no navegador). */
+  protected readonly announcements = signal<AnnouncementDto[]>([]);
   protected readonly isAdmin = this.auth.isAdmin;
   protected readonly groups = computed(() =>
     this.auth.isSuperAdmin()
@@ -104,6 +137,38 @@ export class Shell {
   constructor() {
     // O perfil pode ter mudado desde o login (outro admin editou): busca o atual.
     this.auth.refreshUser();
+    if (!this.auth.isSuperAdmin()) {
+      this.shared.announcements().subscribe({
+        next: list => this.announcements.set(list.filter(a => !this.dismissed().includes(a.id))),
+        error: () => undefined,
+      });
+    }
+  }
+
+  private dismissed(): string[] {
+    try {
+      return JSON.parse(localStorage.getItem('vitta.announcements.closed') ?? '[]') as string[];
+    } catch {
+      return [];
+    }
+  }
+
+  protected dismiss(id: string): void {
+    this.announcements.update(list => list.filter(a => a.id !== id));
+    try {
+      localStorage.setItem('vitta.announcements.closed', JSON.stringify([...this.dismissed(), id].slice(-50)));
+    } catch {
+      /* ignore */
+    }
+  }
+
+  /** Sai do suporte: registra na auditoria e volta para a area da Vitta. */
+  protected exitSupport(): void {
+    const back = () => {
+      this.auth.endSupport();
+      void this.router.navigateByUrl(SUPER_ADMIN_HOME);
+    };
+    this.shared.exitSupport().subscribe({ next: back, error: back });
   }
 
   protected toggleMenu(): void {

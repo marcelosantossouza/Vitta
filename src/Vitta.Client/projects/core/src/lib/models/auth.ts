@@ -28,6 +28,12 @@ export interface UserDto {
   mustChangePassword: boolean;
   /** Corretora do usuário (nula para a equipe da Vitta). */
   tenantName?: string | null;
+  /** Módulos de IA do plano da corretora (teste grátis = todos). */
+  modules?: import('./platform').TenantModule[] | null;
+  /** Equipe da Vitta dentro da corretora (modo suporte). */
+  support?: boolean;
+  tenantSlug?: string | null;
+  tenantStatus?: import('./platform').TenantStatus | null;
 }
 
 export interface LoginRequest {

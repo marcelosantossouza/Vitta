@@ -13,9 +13,10 @@ namespace Vitta.Application.Features.Notifications;
 /// <param name="SendAt">"HH:mm", horario de Brasilia.</param>
 /// <param name="EmailConfigured">SMTP configurado no servidor; sem ele nada e enviado.</param>
 /// <param name="AnalysisEmailEnabled">Analise da carteira com IA por e-mail aos administradores.</param>
+/// <param name="ReplyTo">Respostas dos e-mails vao para a corretora.</param>
 public sealed record NotificationSettingsDto(
     bool DailyEmailEnabled, IReadOnlyList<string> Recipients, string SendAt, DateOnly? LastSentOn, bool EmailConfigured, string? EmailFrom,
-    bool AnalysisEmailEnabled = true);
+    bool AnalysisEmailEnabled = true, string? ReplyTo = null);
 
 // ---------- Consultar ----------
 
@@ -28,14 +29,16 @@ public sealed class GetNotificationSettingsHandler(INotificationSettingsReposito
     {
         var s = await settings.GetAsync(ct) ?? NotificationSettings.CreateDefault();
         return new NotificationSettingsDto(s.DailyEmailEnabled, s.Recipients, s.SendAt.ToString("HH:mm", CultureInfo.InvariantCulture),
-            s.LastSentOn, email.IsConfigured, email.From, s.AnalysisEmailEnabled);
+            s.LastSentOn, email.IsConfigured, email.From, s.AnalysisEmailEnabled, s.ReplyTo);
     }
 }
 
 // ---------- Salvar ----------
 
 /// <param name="AnalysisEmailEnabled">Nulo = nao muda.</param>
-public sealed record UpdateNotificationSettingsCommand(bool DailyEmailEnabled, IReadOnlyList<string> Recipients, string SendAt, bool? AnalysisEmailEnabled = null)
+/// <param name="ReplyTo">Nulo = nao muda; vazio = remove.</param>
+public sealed record UpdateNotificationSettingsCommand(
+    bool DailyEmailEnabled, IReadOnlyList<string> Recipients, string SendAt, bool? AnalysisEmailEnabled = null, string? ReplyTo = null)
     : ICommand<Result>;
 
 public sealed class UpdateNotificationSettingsHandler(INotificationSettingsRepository settings, IUnitOfWork uow)
@@ -59,6 +62,11 @@ public sealed class UpdateNotificationSettingsHandler(INotificationSettingsRepos
         if (c.AnalysisEmailEnabled is { } analysis)
         {
             target.SetAnalysisEmail(analysis);
+        }
+
+        if (c.ReplyTo is not null && target.SetReplyTo(c.ReplyTo) is { IsFailure: true } badReply)
+        {
+            return badReply;
         }
 
         if (current is null)
@@ -125,7 +133,7 @@ public sealed class SendDailyDigestHandler(
         var message = DailyDigest.Build(s.Recipients, data, await policies.SummaryAsync(ct), today, email.AppUrl);
         try
         {
-            await email.SendAsync(message, ct);
+            await email.SendAsync(message with { ReplyTo = s.ReplyTo }, ct);
         }
         catch (EmailSendException ex)
         {

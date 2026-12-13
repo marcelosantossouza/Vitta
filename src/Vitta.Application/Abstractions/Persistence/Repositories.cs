@@ -91,10 +91,14 @@ public interface ISiteImageRepository
 public interface IInsurerRepository
 {
     Task<IReadOnlyList<Insurer>> ListActiveAsync(CancellationToken ct = default);
+    /// <summary>Catalogo sem os bytes do logo (com as inativas quando pedido).</summary>
+    Task<IReadOnlyList<InsurerInfo>> ListInfoAsync(bool includeInactive, CancellationToken ct = default);
     Task<Insurer?> GetByIdAsync(Guid id, CancellationToken ct = default);
     Task<bool> CodeExistsAsync(string code, CancellationToken ct = default);
     void Add(Insurer insurer);
 }
+
+public sealed record InsurerInfo(Guid Id, string Code, string Name, bool IsActive, bool HasLogo, int LogoVersion);
 
 public interface IPortfolioImportRepository
 {
@@ -135,6 +139,8 @@ public interface IUserRepository
     Task<IReadOnlyList<User>> ListAsync(CancellationToken ct = default);
     /// <summary>Administradores ativos (para nao deixar o sistema sem nenhum).</summary>
     Task<int> CountActiveAdminsAsync(CancellationToken ct = default);
+    /// <summary>Equipe da Vitta.</summary>
+    Task<IReadOnlyList<User>> ListSuperAdminsAsync(CancellationToken ct = default);
     void Add(User user);
 }
 
@@ -152,6 +158,7 @@ public interface IAiSettingsRepository
     /// <summary>Configuracao de IA salva (nula = ninguem salvou ainda: valem os padroes do servico de IA).</summary>
     Task<AiSettings?> GetAsync(CancellationToken ct = default);
     void Add(AiSettings settings);
+    void Remove(AiSettings settings);
 }
 
 public interface INotificationSettingsRepository
@@ -180,10 +187,13 @@ public interface ITenantRepository
     Task<Tenant?> GetByIdAsync(Guid id, CancellationToken ct = default);
     Task<Tenant?> GetBySlugAsync(string slug, CancellationToken ct = default);
     Task<IReadOnlyList<TenantSummary>> ListAsync(CancellationToken ct = default);
+    Task<bool> AnyAsync(CancellationToken ct = default);
     void Add(Tenant tenant);
 }
 
-public sealed record TenantSummary(Guid Id, string Name, string Slug, bool IsActive, DateTimeOffset CreatedAt, int UserCount);
+/// <param name="LastAccessAt">Ultimo login de qualquer usuario da corretora.</param>
+public sealed record TenantSummary(
+    Guid Id, string Name, string Slug, TenantStatus Status, DateTimeOffset CreatedAt, int UserCount, DateTimeOffset? LastAccessAt);
 
 public interface ISocialSettingsRepository
 {

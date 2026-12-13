@@ -13,7 +13,8 @@ public sealed class SocialGenerator(
     ISocialSettingsRepository settingsRepo,
     ISocialPostRepository posts,
     IInsurerRepository insurers,
-    IAiSettingsRepository aiSettings,
+    Platform.AiChoiceResolver aiChoice,
+    Platform.ModuleGate modules,
     IAiService ai,
     SocialBrandService brands,
     SocialPhotoService photos,
@@ -31,6 +32,11 @@ public sealed class SocialGenerator(
     /// <param name="from">Primeiro dia (Brasilia); nulo = hoje.</param>
     public async Task<Result<IReadOnlyList<SocialPost>>> GenerateAsync(DateOnly? from, int days, CancellationToken ct)
     {
+        if (await modules.EnsureAsync(Domain.Tenants.TenantModule.SocialAi, ct) is { IsFailure: true } gate)
+        {
+            return gate.Error;
+        }
+
         var settings = await settingsRepo.GetAsync(ct);
         if (settings is null)
         {
@@ -61,7 +67,7 @@ public sealed class SocialGenerator(
         var request = new SocialPostsRequest(
             ToAiBrand(brand), settings.Tone.ToString(), settings.Hashtags,
             slots.Select(s => new SocialAiSlot(s.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), s.Topic.Kind.ToString(), s.Topic.Label)).ToList(),
-            await RecentHeadlinesAsync(ct), (await aiSettings.GetAsync(ct))?.ToChoice());
+            await RecentHeadlinesAsync(ct), await aiChoice.ResolveAsync(ct));
 
         SocialPostsResult result;
         try

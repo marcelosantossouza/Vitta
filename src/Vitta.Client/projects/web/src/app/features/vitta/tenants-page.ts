@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { formatDate, MIN_PASSWORD_LENGTH, PlatformApi, problemMessage, TenantListItemDto } from '@vitta/core';
+import { RouterLink } from '@angular/router';
+import {
+  MIN_PASSWORD_LENGTH, PlatformApi, problemMessage, TENANT_MODULE_LABELS, TENANT_STATUS_LABELS, TenantListItemDto, TenantStatus,
+} from '@vitta/core';
 import { EmptyState } from '../../shared/empty-state';
 import { Icon } from '../../shared/icon';
 import { ToastService } from '../../shared/toast.service';
-
-type Dialog = { mode: 'create' } | { mode: 'rename'; tenant: TenantListItemDto };
+import { ago, generatePassword, slugify, statusBadge, whatsApp } from './vitta-shared';
 
 interface Issued {
   tenant: string;
@@ -14,44 +16,34 @@ interface Issued {
   password: string;
 }
 
-/** Senha provisoria legivel (sem 0/O, 1/l/I), gerada no navegador com crypto seguro. */
-function generatePassword(length = 12): string {
-  const chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
-  const bytes = crypto.getRandomValues(new Uint32Array(length));
-  return Array.from(bytes, b => chars[b % chars.length]).join('');
-}
+type Filter = 'all' | TenantStatus | 'idle';
 
-/** "Corretora São João Ltda" -> "corretora-sao-joao-ltda" (mesma regra da API: a-z, 0-9 e hifen). */
-export function slugify(name: string): string {
-  return name
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 40)
-    .replace(/-+$/g, '');
-}
-
-/** Equipe da Vitta: corretoras que usam o sistema e o primeiro administrador de cada uma. */
+/** Area da Vitta: corretoras em cards (situacao, contato do administrador, ultimo acesso, modulos). */
 @Component({
-  selector: 'vt-platform-page',
-  imports: [Icon, EmptyState],
+  selector: 'vt-tenants-page',
+  imports: [Icon, EmptyState, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  templateUrl: './platform-page.html',
-  styleUrl: './platform-page.scss',
+  templateUrl: './tenants-page.html',
+  styleUrl: './tenants-page.scss',
 })
-export class PlatformPage {
+export class TenantsPage {
   private readonly api = inject(PlatformApi);
   private readonly toast = inject(ToastService);
 
   protected readonly min = MIN_PASSWORD_LENGTH;
+  protected readonly statusLabels = TENANT_STATUS_LABELS;
+  protected readonly moduleLabels = TENANT_MODULE_LABELS;
+  protected readonly statusBadge = statusBadge;
+  protected readonly ago = ago;
+  protected readonly whatsApp = whatsApp;
   /** Cada corretora ganha slug.<dominio da Vitta> (o mesmo em que a equipe entra). */
   protected readonly baseHost = window.location.hostname;
 
   protected readonly tenants = signal<TenantListItemDto[]>([]);
   protected readonly loading = signal(true);
-  protected readonly dialog = signal<Dialog | null>(null);
+  protected readonly filter = signal<Filter>('all');
+  protected readonly search = signal('');
+  protected readonly creating = signal(false);
   protected readonly busy = signal(false);
   protected readonly dialogError = signal<string | null>(null);
   protected readonly issued = signal<Issued | null>(null);
@@ -64,8 +56,35 @@ export class PlatformPage {
   protected readonly adminName = signal('');
   protected readonly adminEmail = signal('');
   protected readonly password = signal('');
+  protected readonly status = signal<TenantStatus>('Trial');
 
-  protected readonly activeCount = computed(() => this.tenants().filter(t => t.isActive).length);
+  protected readonly counts = computed(() => {
+    const list = this.tenants();
+    return {
+      all: list.length,
+      Active: list.filter(t => t.status === 'Active').length,
+      Trial: list.filter(t => t.status === 'Trial').length,
+      Suspended: list.filter(t => t.status === 'Suspended').length,
+      idle: list.filter(t => this.isIdle(t)).length,
+    };
+  });
+
+  protected readonly visible = computed(() => {
+    const f = this.filter();
+    const q = slugify(this.search());
+    return this.tenants().filter(t =>
+      (f === 'all' || (f === 'idle' ? this.isIdle(t) : t.status === f)) &&
+      (!q || slugify(`${t.name} ${t.slug} ${t.adminName ?? ''} ${t.adminEmail ?? ''}`).includes(q)),
+    );
+  });
+
+  protected readonly filters: { key: Filter; label: string }[] = [
+    { key: 'all', label: 'Todas' },
+    { key: 'Active', label: 'Ativas' },
+    { key: 'Trial', label: 'Teste grátis' },
+    { key: 'idle', label: 'Sem acesso' },
+    { key: 'Suspended', label: 'Suspensas' },
+  ];
 
   constructor() {
     this.load();
@@ -84,12 +103,17 @@ export class PlatformPage {
     });
   }
 
-  protected address(slug: string): string {
-    return `${slug}.${this.baseHost}`;
+  /** Ninguem entra ha 15 dias ou mais (ou nunca entrou), sem contar as suspensas. */
+  protected isIdle(t: TenantListItemDto): boolean {
+    return t.status !== 'Suspended' && (t.idleDays === null || t.idleDays >= 15);
   }
 
-  protected created(t: TenantListItemDto): string {
-    return formatDate(t.createdAt);
+  protected address(t: { slug: string; domain?: string | null }): string {
+    return t.domain || `${t.slug}.${this.baseHost}`;
+  }
+
+  protected count(key: Filter): number {
+    return this.counts()[key];
   }
 
   protected openCreate(): void {
@@ -98,23 +122,15 @@ export class PlatformPage {
     this.slugTouched.set(false);
     this.adminName.set('');
     this.adminEmail.set('');
+    this.status.set('Trial');
     this.password.set(generatePassword());
-    this.open({ mode: 'create' });
-  }
-
-  protected openRename(tenant: TenantListItemDto): void {
-    this.name.set(tenant.name);
-    this.open({ mode: 'rename', tenant });
-  }
-
-  private open(d: Dialog): void {
     this.dialogError.set(null);
     this.issued.set(null);
-    this.dialog.set(d);
+    this.creating.set(true);
   }
 
   protected close(): void {
-    this.dialog.set(null);
+    this.creating.set(false);
     this.busy.set(false);
   }
 
@@ -142,53 +158,24 @@ export class PlatformPage {
   }
 
   protected save(): void {
-    const d = this.dialog();
-    if (!d) return;
-    if (!this.name().trim()) {
-      this.dialogError.set('Informe o nome da corretora.');
-      return;
-    }
-    const fail = (err: unknown) => {
+    const fail = (message: string) => {
       this.busy.set(false);
-      this.dialogError.set(problemMessage(err, 'Não foi possível salvar.'));
+      this.dialogError.set(message);
     };
+    if (!this.name().trim()) return fail('Informe o nome da corretora.');
+    if (this.slug().length < 3) return fail('O endereço precisa ter ao menos 3 caracteres.');
+    if (!this.adminName().trim() || !this.adminEmail().trim()) return fail('Informe o nome e o e-mail do administrador da corretora.');
+    if (this.password().length < MIN_PASSWORD_LENGTH) return fail(`A senha provisória precisa ter ao menos ${MIN_PASSWORD_LENGTH} caracteres.`);
+
     this.busy.set(true);
     this.dialogError.set(null);
-
-    if (d.mode === 'rename') {
-      this.api.rename(d.tenant.id, this.name().trim()).subscribe({
-        next: () => {
-          this.toast.success('Nome atualizado.');
-          this.load();
-          this.close();
-        },
-        error: fail,
-      });
-      return;
-    }
-
-    if (this.slug().length < 3) {
-      this.busy.set(false);
-      this.dialogError.set('O endereço precisa ter ao menos 3 caracteres.');
-      return;
-    }
-    if (!this.adminName().trim() || !this.adminEmail().trim()) {
-      this.busy.set(false);
-      this.dialogError.set('Informe o nome e o e-mail do administrador da corretora.');
-      return;
-    }
-    if (this.password().length < MIN_PASSWORD_LENGTH) {
-      this.busy.set(false);
-      this.dialogError.set(`A senha provisória precisa ter ao menos ${MIN_PASSWORD_LENGTH} caracteres.`);
-      return;
-    }
-
     const request = {
       name: this.name().trim(),
       slug: this.slug(),
       adminName: this.adminName().trim(),
       adminEmail: this.adminEmail().trim(),
       adminPassword: this.password(),
+      status: this.status(),
     };
     this.api.create(request).subscribe({
       next: () => {
@@ -197,24 +184,25 @@ export class PlatformPage {
         this.load();
         this.issued.set({
           tenant: request.name,
-          address: this.address(request.slug),
+          address: this.address({ slug: request.slug }),
           name: request.adminName,
           email: request.adminEmail.toLowerCase(),
           password: request.adminPassword,
         });
       },
-      error: fail,
+      error: err => fail(problemMessage(err, 'Não foi possível criar a corretora.')),
     });
   }
 
   protected toggleActive(t: TenantListItemDto): void {
-    const message = t.isActive
+    const suspend = t.status !== 'Suspended';
+    const message = suspend
       ? `Suspender ${t.name}? Ninguém da corretora consegue entrar e as páginas públicas dela saem do ar (nenhum dado é apagado).`
       : `Reativar ${t.name}?`;
     if (!confirm(message)) return;
-    this.api.setActive(t.id, !t.isActive).subscribe({
+    this.api.setActive(t.id, !suspend).subscribe({
       next: () => {
-        this.toast.success(t.isActive ? 'Corretora suspensa.' : 'Corretora reativada.');
+        this.toast.success(suspend ? 'Corretora suspensa.' : 'Corretora reativada.');
         this.load();
       },
       error: err => this.toast.error(err, 'Não foi possível alterar a corretora.'),

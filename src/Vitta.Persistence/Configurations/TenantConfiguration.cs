@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Vitta.Domain.Tenants;
 
@@ -13,16 +14,37 @@ internal sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         b.Property(x => x.Name).HasMaxLength(120).IsRequired();
         b.Property(x => x.Slug).HasMaxLength(40).IsRequired();
         b.HasIndex(x => x.Slug).IsUnique();
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20).HasDefaultValue(TenantStatus.Active);
+        b.Ignore(x => x.IsActive);
         b.Ignore(x => x.DomainEvents);
 
-        // Corretora que ja usava a Vitta: na migration MultiTenant todos os dados existentes passam a ser dela.
-        b.HasData(new
+        // Modulos como texto ("PortfolioAi,SocialAi"): igual no SQLite e no Postgres.
+        b.Ignore(x => x.Modules);
+        b.Property<List<TenantModule>>("_modules")
+            .HasColumnName("Modules")
+            .HasMaxLength(500)
+            .IsRequired()
+            .HasConversion(
+                v => string.Join(',', v),
+                v => ParseModules(v),
+                new ValueComparer<List<TenantModule>>((a, c) => a!.SequenceEqual(c!), v => v.Aggregate(0, (h, m) => HashCode.Combine(h, m)), v => v.ToList()));
+
+        // (ParseModules ignora nomes desconhecidos, para um modulo removido nao quebrar a leitura.)
+        // A corretora que ja usava a Vitta foi criada pela migration MultiTenant; nome e endereco sao dados editaveis
+        // (nada fixo no codigo). Bancos novos ganham a corretora padrao pelo AdminUserSeeder (Tenancy:DefaultName/DefaultSlug).
+    }
+
+    private static List<TenantModule> ParseModules(string value)
+    {
+        var list = new List<TenantModule>();
+        foreach (var part in value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            Id = Tenant.DefaultId,
-            Name = Tenant.DefaultName,
-            Slug = Tenant.DefaultSlug,
-            IsActive = true,
-            CreatedAt = new DateTimeOffset(2026, 12, 3, 0, 0, 0, TimeSpan.Zero),
-        });
+            if (Enum.TryParse<TenantModule>(part, out var module))
+            {
+                list.Add(module);
+            }
+        }
+
+        return list;
     }
 }

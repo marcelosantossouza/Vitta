@@ -4,23 +4,16 @@ import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../config/api-config';
 import { LeadCaptureSettings, LeadPageDto, LeadRequest } from '../models/settings';
 import { SiteDto, SiteImageKind, SiteInput } from '../models/site';
-import { AiConnectionTest, AiSettingsDto, AiSettingsInput, NotificationSettingsDto, NotificationSettingsInput } from '../models/settings';
+import { NotificationSettingsDto, NotificationSettingsInput, TenantAiInfoDto } from '../models/settings';
 
 @Injectable({ providedIn: 'root' })
 export class SettingsApi {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${inject(API_BASE_URL)}/settings`;
 
-  getAi(): Observable<AiSettingsDto> {
-    return this.http.get<AiSettingsDto>(`${this.baseUrl}/ai`);
-  }
-
-  saveAi(input: AiSettingsInput): Observable<void> {
-    return this.http.put<void>(`${this.baseUrl}/ai`, input);
-  }
-
-  testAi(input: AiSettingsInput): Observable<AiConnectionTest> {
-    return this.http.post<AiConnectionTest>(`${this.baseUrl}/ai/test`, input);
+  /** IA fornecida pela Vitta: se o serviço está no ar e os módulos do plano da corretora. */
+  getAi(): Observable<TenantAiInfoDto> {
+    return this.http.get<TenantAiInfoDto>(`${this.baseUrl}/ai`);
   }
 
   getNotifications(): Observable<NotificationSettingsDto> {

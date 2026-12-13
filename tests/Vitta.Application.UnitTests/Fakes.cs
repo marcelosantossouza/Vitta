@@ -144,6 +144,7 @@ internal sealed class FakeAiSettingsRepository(AiSettings? saved = null) : IAiSe
     public AiSettings? Saved { get; private set; } = saved;
     public Task<AiSettings?> GetAsync(CancellationToken ct = default) => Task.FromResult(Saved);
     public void Add(AiSettings settings) => Saved = settings;
+    public void Remove(AiSettings settings) => Saved = null;
 }
 
 internal sealed class FakeContactLogRepository : IContactLogRepository

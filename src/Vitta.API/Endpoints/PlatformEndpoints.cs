@@ -1,0 +1,155 @@
+using Mediator;
+using Microsoft.AspNetCore.Mvc;
+using Vitta.API.Infrastructure;
+using Vitta.Application.Features.Imports;
+using Vitta.Application.Features.Insurers;
+using Vitta.Application.Features.Platform;
+using Vitta.Domain.Imports;
+using Vitta.Domain.Settings;
+using Vitta.Domain.Tenants;
+
+namespace Vitta.API.Endpoints;
+
+/// <summary>Area da Vitta (superadmin): corretoras, IA, e-mail, redes, modelos, seguradoras, saude, equipe, comunicados.</summary>
+internal static class PlatformEndpoints
+{
+    public sealed record TenantInput(string Name, string Slug, string AdminName, string AdminEmail, string AdminPassword, TenantStatus? Status = null);
+    public sealed record TenantUpdateInput(string Name, string Slug, TenantStatus Status, string? Domain, Guid? PrimaryAdminUserId, IReadOnlyList<TenantModule>? Modules);
+    public sealed record PasswordInput(string TemporaryPassword);
+    public sealed record SupportInput(string Reason);
+    public sealed record AiInput(AiProvider? Provider, string? Model, string? Effort);
+    public sealed record AiTestInput(AiProvider Provider, string Model, string Effort);
+    public sealed record EmailInput(string? FromName);
+    public sealed record EmailTestInput(string To);
+    public sealed record SocialInput(bool? Simulated, string? MetaAppMode, string? Notes);
+    public sealed record InviteInput(string Name, string Email, string TemporaryPassword);
+    public sealed record AnnouncementInput(string Title, string Body, bool ShowInApp, DateTimeOffset? ShowUntil, bool SendEmail);
+    public sealed record InsurerInput(string Name, bool IsActive);
+    public sealed record LibraryInput(
+        string Name, ImportTemplateKind Kind, Guid? InsurerId, string? SheetName, int HeaderRow, IReadOnlyList<ColumnMapping>? Columns, string? Notes);
+
+    public static void MapPlatformEndpoints(this IEndpointRouteBuilder app)
+    {
+        var p = app.MapGroup("/platform").WithTags("Area da Vitta").RequireAuthorization(AuthPolicies.SuperAdmin);
+
+        p.MapGet("/dashboard", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetPlatformDashboardQuery(), ct)));
+        p.MapGet("/health", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetPlatformHealthQuery(), ct)));
+        p.MapGet("/usage", async (DateOnly? month, ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetUsageReportQuery(month), ct)));
+        p.MapGet("/audit", async (Guid? tenantId, ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetAuditLogQuery(tenantId), ct)));
+
+        // ---- Corretoras ----
+        var t = p.MapGroup("/tenants");
+        t.MapGet("/", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetTenantsQuery(), ct)));
+        t.MapPost("/", async (TenantInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new CreateTenantCommand(i.Name, i.Slug, i.AdminName, i.AdminEmail, i.AdminPassword, i.Status), ct)).ToCreated("/api/platform/tenants"));
+        t.MapGet("/{id:guid}", async (Guid id, ISender s, CancellationToken ct) => (await s.Send(new GetTenantDetailQuery(id), ct)).ToOk());
+        t.MapPut("/{id:guid}", async (Guid id, TenantUpdateInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new UpdateTenantCommand(id, i.Name, i.Slug, i.Status, i.Domain, i.PrimaryAdminUserId, i.Modules), ct)).ToNoContent());
+        t.MapPost("/{id:guid}/activate", async (Guid id, ISender s, CancellationToken ct) =>
+            (await s.Send(new SetTenantActiveCommand(id, true), ct)).ToNoContent());
+        t.MapPost("/{id:guid}/deactivate", async (Guid id, ISender s, CancellationToken ct) =>
+            (await s.Send(new SetTenantActiveCommand(id, false), ct)).ToNoContent());
+        t.MapPut("/{id:guid}/ai", async (Guid id, AiInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new SetTenantAiCommand(id, i.Provider, i.Model, i.Effort), ct)).ToNoContent());
+        t.MapPost("/{id:guid}/users/{userId:guid}/reset-password", async (Guid id, Guid userId, PasswordInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new ResetTenantUserPasswordCommand(id, userId, i.TemporaryPassword), ct)).ToNoContent());
+        t.MapPost("/{id:guid}/users/{userId:guid}/activate", async (Guid id, Guid userId, ISender s, CancellationToken ct) =>
+            (await s.Send(new SetTenantUserActiveCommand(id, userId, true), ct)).ToNoContent());
+        t.MapPost("/{id:guid}/users/{userId:guid}/deactivate", async (Guid id, Guid userId, ISender s, CancellationToken ct) =>
+            (await s.Send(new SetTenantUserActiveCommand(id, userId, false), ct)).ToNoContent());
+        t.MapPost("/{id:guid}/support", async (Guid id, SupportInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new EnterSupportCommand(id, i.Reason), ct)).ToOk());
+
+        // ---- IA ----
+        p.MapGet("/ai", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetPlatformAiQuery(), ct)));
+        p.MapPut("/ai", async (AiInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new UpdatePlatformAiCommand(i.Provider, i.Model, i.Effort), ct)).ToNoContent());
+        p.MapPost("/ai/test", async (AiTestInput i, ISender s, CancellationToken ct) =>
+            Results.Ok(await s.Send(new TestAiConnectionCommand(i.Provider, i.Model, i.Effort), ct)));
+
+        // ---- E-mail ----
+        p.MapGet("/email", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetPlatformEmailQuery(), ct)));
+        p.MapPut("/email", async (EmailInput i, ISender s, CancellationToken ct) => (await s.Send(new UpdatePlatformEmailCommand(i.FromName), ct)).ToNoContent());
+        p.MapPost("/email/test", async (EmailTestInput i, ISender s, CancellationToken ct) => (await s.Send(new SendTestEmailCommand(i.To), ct)).ToNoContent());
+
+        // ---- Redes ----
+        p.MapGet("/social", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetPlatformSocialQuery(), ct)));
+        p.MapPut("/social", async (SocialInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new UpdatePlatformSocialCommand(i.Simulated, i.MetaAppMode, i.Notes), ct)).ToNoContent());
+
+        // ---- Equipe Vitta ----
+        p.MapGet("/team", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetTeamQuery(), ct)));
+        p.MapPost("/team", async (InviteInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new InviteTeamMemberCommand(i.Name, i.Email, i.TemporaryPassword), ct)).ToCreated("/api/platform/team"));
+        p.MapPost("/team/{id:guid}/activate", async (Guid id, ISender s, CancellationToken ct) => (await s.Send(new SetTeamMemberActiveCommand(id, true), ct)).ToNoContent());
+        p.MapPost("/team/{id:guid}/deactivate", async (Guid id, ISender s, CancellationToken ct) => (await s.Send(new SetTeamMemberActiveCommand(id, false), ct)).ToNoContent());
+        p.MapPost("/team/{id:guid}/reset-password", async (Guid id, PasswordInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new ResetTeamMemberPasswordCommand(id, i.TemporaryPassword), ct)).ToNoContent());
+
+        // ---- Comunicados ----
+        p.MapGet("/announcements", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetAnnouncementsQuery(), ct)));
+        p.MapPost("/announcements", async (AnnouncementInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new CreateAnnouncementCommand(i.Title, i.Body, i.ShowInApp, i.ShowUntil, i.SendEmail), ct)).ToOk());
+        p.MapPost("/announcements/{id:guid}/hide", async (Guid id, ISender s, CancellationToken ct) => (await s.Send(new HideAnnouncementCommand(id), ct)).ToNoContent());
+
+        // ---- Seguradoras ----
+        p.MapGet("/insurers", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetInsurersQuery(IncludeInactive: true), ct)));
+        p.MapPut("/insurers/{id:guid}", async (Guid id, InsurerInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new UpdateInsurerCommand(id, i.Name, i.IsActive), ct)).ToNoContent());
+        p.MapPut("/insurers/{id:guid}/logo", async (Guid id, IFormFile file, ISender s, CancellationToken ct) =>
+        {
+            if (file is null || file.Length is 0 or > Domain.Insurers.Insurer.MaxLogoBytes)
+            {
+                return Results.Problem(title: "Insurer.InvalidLogo", detail: "Logo em PNG, JPG, WebP ou SVG com até 300 KB.", statusCode: 400);
+            }
+
+            await using var ms = await Uploads.ToMemoryAsync(file, ct);
+            return (await s.Send(new SetInsurerLogoCommand(id, ms.ToArray(), file.ContentType), ct)).ToNoContent();
+        }).DisableAntiforgery();
+        p.MapDelete("/insurers/{id:guid}/logo", async (Guid id, ISender s, CancellationToken ct) =>
+            (await s.Send(new SetInsurerLogoCommand(id, null, null), ct)).ToNoContent());
+
+        // ---- Biblioteca de modelos de planilha ----
+        var l = p.MapGroup("/templates");
+        l.MapGet("/", async (ImportTemplateKind? kind, ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetLibraryTemplatesQuery(kind), ct)));
+        l.MapGet("/{id:guid}", async (Guid id, ISender s, CancellationToken ct) => (await s.Send(new GetLibraryTemplateQuery(id), ct)).ToOk());
+        l.MapPost("/", async (LibraryInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new SaveLibraryTemplateCommand(null, i.Name, i.Kind, i.InsurerId, i.SheetName, i.HeaderRow, i.Columns ?? [], i.Notes), ct))
+                .ToCreated("/api/platform/templates"));
+        l.MapPut("/{id:guid}", async (Guid id, LibraryInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new SaveLibraryTemplateCommand(id, i.Name, i.Kind, i.InsurerId, i.SheetName, i.HeaderRow, i.Columns ?? [], i.Notes), ct)).ToNoContent());
+        l.MapPost("/{id:guid}/activate", async (Guid id, ISender s, CancellationToken ct) => (await s.Send(new SetLibraryTemplateActiveCommand(id, true), ct)).ToNoContent());
+        l.MapPost("/{id:guid}/deactivate", async (Guid id, ISender s, CancellationToken ct) => (await s.Send(new SetLibraryTemplateActiveCommand(id, false), ct)).ToNoContent());
+        l.MapDelete("/{id:guid}", async (Guid id, ISender s, CancellationToken ct) => (await s.Send(new DeleteLibraryTemplateCommand(id), ct)).ToNoContent());
+        l.MapGet("/fields", async (ImportTemplateKind kind, ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetImportFieldsQuery(kind), ct)));
+        l.MapPost("/analyze", async ([FromForm] ImportTemplateKind kind, [FromForm] string? sheetName, IFormFile file, ISender s, CancellationToken ct) =>
+        {
+            if (Uploads.Check(file) is { } problem)
+            {
+                return problem;
+            }
+
+            await using var stream = await Uploads.ToMemoryAsync(file, ct);
+            return (await s.Send(new AnalyzeSpreadsheetCommand(kind, file.FileName, stream, sheetName, Platform: true), ct)).ToOk();
+        }).DisableAntiforgery();
+    }
+
+    /// <summary>Sem politica de superadmin: saida do suporte (token de suporte), avisos para as corretoras e logo publico.</summary>
+    public static void MapPlatformSharedEndpoints(this IEndpointRouteBuilder app)
+    {
+        app.MapPost("/support/exit", async (ISender s, CancellationToken ct) => (await s.Send(new ExitSupportCommand(), ct)).ToNoContent())
+            .WithTags("Area da Vitta").RequireAuthorization();
+        app.MapGet("/announcements", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetVisibleAnnouncementsQuery(), ct)))
+            .WithTags("Area da Vitta").RequireAuthorization(AuthPolicies.TenantMember);
+        app.MapGet("/public/insurers/{id:guid}/logo", async (Guid id, HttpContext http, ISender s, CancellationToken ct) =>
+        {
+            if (await s.Send(new GetInsurerLogoQuery(id), ct) is not { } logo)
+            {
+                return Results.NotFound();
+            }
+
+            http.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+            return Results.File(logo.Data, logo.ContentType);
+        }).WithTags("Publico").AllowAnonymous();
+    }
+}

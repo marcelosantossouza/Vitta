@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { ActivatedRoute, Router } from '@angular/router';
 import {
   ColumnMapping, IMPORT_TEMPLATE_KIND_LABELS, ImportFieldDto, ImportTemplateDto, ImportTemplateInput, ImportTemplateKind,
-  ImportTemplatesApi, InsurerDto, InsurersApi, problemMessage, SpreadsheetAnalysisDto,
+  ImportTemplatesApi, InsurerDto, InsurersApi, LibraryTemplateDto, PlatformApi, problemMessage, SpreadsheetAnalysisDto,
 } from '@vitta/core';
 import { map, Observable } from 'rxjs';
 import { FileOrPaste, FileOrPasteMode, isPastedFileName } from '../../shared/file-or-paste';
@@ -57,6 +57,13 @@ export class TemplateWizard {
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly platform = inject(PlatformApi);
+
+  /** Biblioteca da Vitta (area da Vitta): mesmo assistente, salvando nos modelos que todas as corretoras veem. */
+  protected readonly library = !!this.route.snapshot.data['library'];
+  private readonly listUrl = this.library ? '/vitta/modelos' : '/modelos';
+  /** Observacoes do modelo da biblioteca (aparecem para as corretoras). */
+  protected readonly notes = signal('');
 
   protected readonly kindLabels = IMPORT_TEMPLATE_KIND_LABELS;
   protected readonly kinds: ImportTemplateKind[] = ['Portfolio', 'Prospects'];
@@ -186,10 +193,13 @@ export class TemplateWizard {
   );
 
   constructor() {
-    inject(InsurersApi).list().subscribe({ next: list => this.insurers.set(list) });
+    (this.library ? this.platform.insurers() : inject(InsurersApi).list()).subscribe({ next: list => this.insurers.set(list) });
 
     if (this.isEdit) {
-      this.api.get(this.templateId!).subscribe({
+      const get$: Observable<ImportTemplateDto> = this.library
+        ? this.platform.template(this.templateId!).pipe(map(t => this.fromLibrary(t)))
+        : this.api.get(this.templateId!);
+      get$.subscribe({
         next: t => {
           this.template.set(t);
           this.name.set(t.name);
@@ -203,7 +213,7 @@ export class TemplateWizard {
         error: err => {
           this.loadingTemplate.set(false);
           this.toast.error(err, 'Não foi possível carregar o modelo.');
-          void this.router.navigate(['/modelos']);
+          void this.router.navigate([this.listUrl]);
         },
       });
     } else {
@@ -218,7 +228,7 @@ export class TemplateWizard {
     this.kind.set(kind);
     this.fields.set([]);
     this.analysis.set(null);
-    this.api.fields(kind).subscribe({
+    (this.library ? this.platform.templateFields(kind) : this.api.fields(kind)).subscribe({
       next: list => this.fields.set(list),
       error: err => this.toast.error(err, 'Não foi possível carregar os campos do modelo.'),
     });
@@ -247,7 +257,7 @@ export class TemplateWizard {
     if (!file || !kind) return;
     this.analyzing.set(true);
     this.error.set(null);
-    this.api.analyze(file, kind, sheetName).subscribe({
+    (this.library ? this.platform.analyzeTemplate(file, kind, sheetName) : this.api.analyze(file, kind, sheetName)).subscribe({
       next: result => {
         // Editando: se a planilha tem a aba do modelo, analisa essa aba.
         const wanted = this.template()?.sheetName;
@@ -402,9 +412,14 @@ export class TemplateWizard {
 
     this.saving.set(true);
     this.error.set(null);
-    const request$: Observable<string> = template
-      ? this.api.update(template.id, body).pipe(map(() => template.id))
-      : this.api.create(body).pipe(map(r => r.id));
+    const libraryBody = { ...body, notes: this.notes().trim() || null };
+    const request$: Observable<string> = this.library
+      ? template
+        ? this.platform.updateTemplate(template.id, libraryBody).pipe(map(() => template.id))
+        : this.platform.createTemplate(libraryBody).pipe(map(r => r.id))
+      : template
+        ? this.api.update(template.id, body).pipe(map(() => template.id))
+        : this.api.create(body).pipe(map(r => r.id));
 
     request$.subscribe({
       next: id => {
@@ -424,11 +439,21 @@ export class TemplateWizard {
       if (id) tree.queryParams = { ...tree.queryParams, templateId: id };
       void this.router.navigateByUrl(tree);
     } else {
-      void this.router.navigate(['/modelos']);
+      void this.router.navigate([this.listUrl]);
     }
   }
 
   protected cancel(): void {
     this.leave(null);
+  }
+
+  /** Modelo da biblioteca no formato do assistente. */
+  private fromLibrary(t: LibraryTemplateDto): ImportTemplateDto {
+    this.notes.set(t.notes ?? '');
+    return {
+      id: t.id, name: t.name, kind: t.kind, insurerId: t.insurerId, insurerName: t.insurerName, sheetName: t.sheetName,
+      headerRow: t.headerRow, columns: t.columns, createdByAi: false, aiNotes: null, createdAt: t.createdAt, lastUsedAt: null,
+      isLibrary: true,
+    };
   }
 }

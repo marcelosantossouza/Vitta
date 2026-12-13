@@ -29,19 +29,16 @@ export const adminGuard: CanActivateFn = () => {
   return auth.isAdmin() ? true : inject(Router).createUrlTree([auth.homeUrl()]);
 };
 
-/** Só a equipe da Vitta (Corretoras). */
+/** Só a equipe da Vitta (área da Vitta). */
 export const superAdminGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
   return auth.isSuperAdmin() ? true : inject(Router).createUrlTree([auth.homeUrl()]);
 };
 
-/**
- * Telas do dia a dia de uma corretora: a equipe da Vitta não tem corretora e vai para as Corretoras
- * (exceto Seguradoras, catálogo que ela mantém).
- */
+/** Telas do dia a dia de uma corretora: a equipe da Vitta não tem corretora e fica na área da Vitta. */
 export const tenantMemberGuard: CanActivateFn = (_route, state) => {
   const auth = inject(AuthService);
-  return !auth.isSuperAdmin() || state.url.startsWith(SUPER_ADMIN_HOME) || state.url.startsWith('/seguradoras')
+  return !auth.isSuperAdmin() || state.url.startsWith(SUPER_ADMIN_HOME)
     ? true
     : inject(Router).createUrlTree([SUPER_ADMIN_HOME]);
 };

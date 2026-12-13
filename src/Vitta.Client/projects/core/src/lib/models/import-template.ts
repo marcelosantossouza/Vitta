@@ -31,6 +31,8 @@ export interface ImportTemplateDto {
   aiNotes: string | null;
   createdAt: string;
   lastUsedAt: string | null;
+  /** Modelo da biblioteca da Vitta (só leitura: usar ou fazer cópia). */
+  isLibrary?: boolean;
 }
 
 export interface ImportTemplateInput {

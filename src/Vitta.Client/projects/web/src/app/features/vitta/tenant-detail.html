@@ -1,0 +1,190 @@
+<div class="page">
+  @if (loading()) {
+    <div class="skeleton" style="height: 3rem; margin-bottom: 1rem"></div>
+    <div class="grid-2">@for (i of [1, 2]; track i) { <div class="card skeleton" style="height: 14rem"></div> }</div>
+  } @else if (data(); as d) {
+    <div class="page-header">
+      <div>
+        <a class="back-link" routerLink="/vitta/corretoras"><vt-icon name="chevron-left" [size]="16" /> Corretoras</a>
+        <h1>{{ d.tenant.name }} <span [class]="'badge ' + statusBadge(d.tenant.status)">{{ statusLabels[d.tenant.status] }}</span></h1>
+        <p class="subtitle">
+          @if (d.defaultHost) { <a class="mono" [href]="'https://' + d.defaultHost" target="_blank" rel="noopener">{{ d.defaultHost }}</a> }
+          @if (d.tenant.domain) { · <a class="mono" [href]="'https://' + d.tenant.domain" target="_blank" rel="noopener">{{ d.tenant.domain }}</a> }
+          · desde {{ dateTime(d.tenant.createdAt).slice(0, 10) }} · último acesso {{ ago(d.tenant.lastAccessAt) }}
+        </p>
+      </div>
+      <button class="btn" type="button" (click)="openSupport()" [disabled]="d.tenant.status === 'Suspended'"
+        title="Abre o sistema como administrador desta corretora, por até 1 hora, com motivo registrado">
+        <vt-icon name="key" [size]="16" /> Entrar como a corretora
+      </button>
+    </div>
+
+    <div class="kpis">
+      <div class="card kpi"><span class="kpi__icon"><vt-icon name="users" /></span><div><span class="kpi__label">Clientes</span><strong class="kpi__value">{{ num(d.book.clients) }}</strong></div></div>
+      <div class="card kpi"><span class="kpi__icon"><vt-icon name="policy" /></span><div><span class="kpi__label">Apólices ativas</span><strong class="kpi__value">{{ num(d.book.activePolicies) }}</strong><span class="kpi__hint">{{ num(d.book.policies) }} no total</span></div></div>
+      <div class="card kpi"><span class="kpi__icon"><vt-icon name="target" /></span><div><span class="kpi__label">Prospecção</span><strong class="kpi__value">{{ num(d.book.prospects) }}</strong></div></div>
+      <div class="card kpi"><span class="kpi__icon"><vt-icon name="upload" /></span><div><span class="kpi__label">Importações</span><strong class="kpi__value">{{ num(d.book.imports) }}</strong><span class="kpi__hint">última {{ ago(d.book.lastImportAt) }}</span></div></div>
+    </div>
+
+    <div class="grid-2 sections">
+      <form class="card block" (submit)="$event.preventDefault(); save()" novalidate>
+        <h2><vt-icon name="building" [size]="18" /> Dados da corretora</h2>
+        <label class="field">Nome <input [value]="name()" (input)="name.set($any($event.target).value)" maxlength="120" /></label>
+        <label class="field">
+          Endereço
+          <div class="slug"><input class="mono" [value]="slug()" (input)="slug.set($any($event.target).value)" maxlength="40" /><span class="muted mono">.{{ baseHost }}</span></div>
+          <span class="hint">Mudar o endereço tira do ar o link antigo; avise a corretora.</span>
+        </label>
+        <label class="field">
+          Domínio próprio do site (opcional)
+          <input class="mono" [value]="domain()" (input)="domain.set($any($event.target).value)" placeholder="www.corretora.com.br" maxlength="200" />
+        </label>
+        <div class="field">
+          Situação
+          <div class="tabs" role="radiogroup">
+            @for (s of statuses; track s) {
+              <button type="button" role="radio" [class.active]="status() === s" [attr.aria-checked]="status() === s" (click)="status.set(s)">{{ statusLabels[s] }}</button>
+            }
+          </div>
+          @if (status() === 'Trial') { <span class="hint">Teste grátis libera todos os módulos de IA, independentemente da lista abaixo.</span> }
+          @if (status() === 'Suspended') { <span class="hint">Ninguém da corretora entra e as páginas públicas saem do ar. Nenhum dado é apagado.</span> }
+        </div>
+        <label class="field">
+          Administrador principal
+          <select (change)="primaryAdmin.set($any($event.target).value)">
+            <option value="" [selected]="!primaryAdmin()">Primeiro administrador ativo</option>
+            @for (u of admins(); track u.id) { <option [value]="u.id" [selected]="primaryAdmin() === u.id">{{ u.name }} ({{ u.email }})</option> }
+          </select>
+          <span class="hint">Quem a Vitta procura primeiro (aparece no card).</span>
+        </label>
+        <fieldset class="field modules">
+          <legend>Módulos de IA do plano</legend>
+          @for (m of d.allModules; track m.module) {
+            <label class="check">
+              <input type="checkbox" [checked]="modules().includes(m.module)" (change)="toggleModule(m.module, $any($event.target).checked)" />
+              {{ m.label }}
+            </label>
+          }
+          <span class="hint">Sem o módulo, a corretora vê "fale com a Vitta para liberar" e a API recusa o uso.</span>
+        </fieldset>
+        @if (formError(); as e) { <div class="alert alert--danger"><vt-icon name="alert" [size]="18" /><span>{{ e }}</span></div> }
+        <div class="form-actions">
+          <button class="btn btn--primary" type="submit" [disabled]="saving()"><vt-icon name="check" [size]="16" /> {{ saving() ? 'Salvando…' : 'Salvar' }}</button>
+        </div>
+      </form>
+
+      <div class="stack">
+        <section class="card block">
+          <h2><vt-icon name="clipboard" [size]="18" /> Implantação</h2>
+          <ul class="setup">
+            @for (i of setupItems(); track i.label) {
+              <li [class.done]="i.done"><vt-icon [name]="i.done ? 'check' : 'clock'" [size]="15" /> {{ i.label }}</li>
+            }
+          </ul>
+        </section>
+
+        <section class="card block">
+          <h2><vt-icon name="sparkles" [size]="18" /> IA desta corretora</h2>
+          <p class="muted small">Consumo neste mês: <strong>{{ num(d.usage.aiCalls) }}</strong> chamada(s) de IA,
+            {{ compact(d.usage.inputTokens + d.usage.outputTokens) }} tokens e <strong>{{ num(d.usage.emails) }}</strong> e-mail(s).</p>
+          <label class="check">
+            <input type="checkbox" [checked]="customAi()" (change)="customAi.set($any($event.target).checked)" />
+            Usar uma exceção (outro provedor ou modelo só para esta corretora)
+          </label>
+          @if (customAi()) {
+            <vt-ai-choice-picker [providers]="providers()" [value]="d.ai" (changed)="aiChoice.set($event)" />
+          } @else {
+            <p class="muted small" style="margin: 0">Usa a IA padrão definida em <a routerLink="/vitta/ia">IA</a>.</p>
+          }
+          <div class="form-actions">
+            <button class="btn" type="button" (click)="saveAi()" [disabled]="savingAi()">{{ savingAi() ? 'Salvando…' : 'Salvar IA' }}</button>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <section class="card card--flush sections">
+      <div class="card__header"><h2><vt-icon name="users" [size]="18" /> Usuários</h2></div>
+      @if (issued(); as i) {
+        <div class="alert alert--success inset">
+          <vt-icon name="check" [size]="18" />
+          <div>
+            Senha provisória de <strong>{{ i.user.name }}</strong>: <span class="mono">{{ i.password }}</span>
+            <p class="small">A pessoa troca no próximo acesso. Esta senha não será mostrada de novo.</p>
+            <div class="row-actions">
+              <button class="btn btn--sm" type="button" (click)="copy(passwordMessage(i))"><vt-icon name="clipboard" [size]="14" /> Copiar mensagem</button>
+              @if (whatsApp(i.user.phone, passwordMessage(i)); as wa) { <a class="btn btn--sm" [href]="wa" target="_blank" rel="noopener"><vt-icon name="whatsapp" [size]="14" /> WhatsApp</a> }
+              <button class="btn btn--sm btn--ghost" type="button" (click)="issued.set(null)">Fechar</button>
+            </div>
+          </div>
+        </div>
+      }
+      <div class="table-wrap">
+        <table class="responsive">
+          <thead><tr><th>Nome</th><th>Perfil</th><th>Último acesso</th><th>Situação</th><th></th></tr></thead>
+          <tbody>
+            @for (u of d.users; track u.id) {
+              <tr [class.inactive]="!u.isActive">
+                <td data-label="Nome">
+                  <strong>{{ u.name }}</strong> @if (u.isPrimary) { <span class="badge badge--primary">Principal</span> }
+                  <br /><small class="muted">{{ u.email }}@if (u.phone) { · {{ u.phone }} }</small>
+                </td>
+                <td data-label="Perfil">{{ roleLabels[u.role] }}</td>
+                <td data-label="Último acesso" class="nowrap">{{ ago(u.lastLoginAt) }}@if (u.mustChangePassword) { <br /><small class="muted">senha provisória</small> }</td>
+                <td data-label="Situação">@if (u.isActive) { <span class="badge badge--success">Ativo</span> } @else { <span class="badge">Inativo</span> }</td>
+                <td class="actions">
+                  @if (whatsApp(u.phone); as wa) { <a class="btn btn--sm btn--ghost" [href]="wa" target="_blank" rel="noopener" title="WhatsApp"><vt-icon name="whatsapp" [size]="14" /></a> }
+                  <button class="btn btn--sm btn--ghost" type="button" (click)="resetPassword(u)"><vt-icon name="key" [size]="14" /> Nova senha</button>
+                  <button class="btn btn--sm btn--ghost" type="button" (click)="toggleUser(u)">{{ u.isActive ? 'Desativar' : 'Reativar' }}</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card block sections">
+      <h2><vt-icon name="shield" [size]="18" /> Auditoria desta corretora</h2>
+      @if (d.audit.length === 0) {
+        <p class="muted small">Nada registrado ainda.</p>
+      } @else {
+        <ul class="audit">
+          @for (a of d.audit; track a.id) {
+            <li>
+              <span class="when">{{ dateTime(a.at) }}</span>
+              <span><strong>{{ auditLabels[a.action] || a.action }}</strong>@if (a.details) { — {{ a.details }} }</span>
+              <span class="muted small">{{ a.actorEmail }}</span>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+</div>
+
+@if (supportOpen()) {
+  <div class="dialog-backdrop" (click)="supportOpen.set(false)">
+    <form class="dialog" (submit)="$event.preventDefault(); enterSupport()" (click)="$event.stopPropagation()" novalidate>
+      <div class="dialog__header">
+        <h2>Entrar como {{ data()?.tenant?.name }}</h2>
+        <button class="btn btn--ghost btn--icon" type="button" (click)="supportOpen.set(false)" aria-label="Fechar"><vt-icon name="x" /></button>
+      </div>
+      <div class="alert alert--warning">
+        <vt-icon name="alert" [size]="18" />
+        <span>Você vai ver e poder alterar os dados da corretora como administrador, por até 1 hora. Uma faixa avisa o tempo todo
+          que é suporte, e a entrada, a saída e o motivo ficam na auditoria.</span>
+      </div>
+      <label class="field" style="margin-top: 1rem">
+        Motivo
+        <textarea rows="3" [value]="reason()" (input)="reason.set($any($event.target).value)" maxlength="300"
+          placeholder="Ex.: ajudar a importar a carteira da MAG, a pedido do Fulano por WhatsApp"></textarea>
+      </label>
+      @if (supportError(); as e) { <div class="alert alert--danger" style="margin-top: 0.75rem"><vt-icon name="alert" [size]="18" /><span>{{ e }}</span></div> }
+      <div class="form-actions">
+        <button class="btn" type="button" (click)="supportOpen.set(false)">Cancelar</button>
+        <button class="btn btn--primary" type="submit" [disabled]="entering()">{{ entering() ? 'Entrando…' : 'Entrar como a corretora' }}</button>
+      </div>
+    </form>
+  </div>
+}

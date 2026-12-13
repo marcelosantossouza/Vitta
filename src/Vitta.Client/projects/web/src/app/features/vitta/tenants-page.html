@@ -1,0 +1,150 @@
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1>Corretoras</h1>
+      <p class="subtitle">Quem usa a Vitta. Abra o card para editar, ver os números ou entrar como a corretora.</p>
+    </div>
+    <button class="btn btn--primary" type="button" (click)="openCreate()"><vt-icon name="plus" [size]="18" /> Nova corretora</button>
+  </div>
+
+  <div class="toolbar">
+    <div class="tabs" role="tablist" aria-label="Filtrar corretoras">
+      @for (f of filters; track f.key) {
+        <button type="button" role="tab" [class.active]="filter() === f.key" (click)="filter.set(f.key)">
+          {{ f.label }} <span class="count">{{ count(f.key) }}</span>
+        </button>
+      }
+    </div>
+    <label class="search">
+      <vt-icon name="search" [size]="16" />
+      <input type="search" aria-label="Buscar corretora" placeholder="Buscar por nome, endereço ou administrador" [value]="search()" (input)="search.set($any($event.target).value)" />
+    </label>
+  </div>
+
+  @if (loading()) {
+    <div class="cards">@for (i of [1, 2, 3]; track i) { <div class="card skeleton" style="height: 12rem"></div> }</div>
+  } @else if (tenants().length === 0) {
+    <div class="card"><vt-empty-state icon="building" title="Nenhuma corretora" text="Cadastre a primeira corretora e o administrador dela." /></div>
+  } @else if (visible().length === 0) {
+    <div class="card"><vt-empty-state icon="search" title="Nada encontrado" text="Nenhuma corretora neste filtro." /></div>
+  } @else {
+    <div class="cards">
+      @for (t of visible(); track t.id) {
+        <article class="card tenant" [class.suspended]="t.status === 'Suspended'">
+          <header>
+            <a class="tenant__name" [routerLink]="['/vitta/corretoras', t.id]">{{ t.name }}</a>
+            <span class="badge" [class]="'badge ' + statusBadge(t.status)">{{ statusLabels[t.status] }}</span>
+          </header>
+          <a class="mono small address" [href]="'https://' + address(t)" target="_blank" rel="noopener">{{ address(t) }} <vt-icon name="external" [size]="12" /></a>
+
+          <dl class="facts">
+            <div><dt>Administrador</dt>
+              <dd>
+                @if (t.adminName) {
+                  {{ t.adminName }}
+                  <span class="contact">
+                    <a [href]="'mailto:' + t.adminEmail" [title]="t.adminEmail"><vt-icon name="mail" [size]="14" /></a>
+                    @if (whatsApp(t.adminPhone); as wa) { <a [href]="wa" target="_blank" rel="noopener" title="WhatsApp"><vt-icon name="whatsapp" [size]="14" /></a> }
+                  </span>
+                } @else { <span class="muted">—</span> }
+              </dd>
+            </div>
+            <div><dt>Usuários</dt><dd>{{ t.userCount }}</dd></div>
+            <div><dt>Último acesso</dt>
+              <dd [class.warn]="isIdle(t)">{{ ago(t.lastAccessAt) }}</dd>
+            </div>
+          </dl>
+
+          <div class="modules">
+            @for (m of t.modules; track m) { <span class="badge badge--primary">{{ moduleLabels[m] }}</span> }
+            @if (t.status === 'Trial') { <span class="muted small">Teste grátis: tudo liberado</span> }
+            @else if (t.modules.length === 0) { <span class="muted small">Sem módulos de IA</span> }
+          </div>
+
+          <footer>
+            <a class="btn btn--sm btn--primary" [routerLink]="['/vitta/corretoras', t.id]"><vt-icon name="edit" [size]="14" /> Abrir</a>
+            <button class="btn btn--sm btn--ghost" type="button" (click)="toggleActive(t)">{{ t.status === 'Suspended' ? 'Reativar' : 'Suspender' }}</button>
+          </footer>
+        </article>
+      }
+    </div>
+  }
+</div>
+
+@if (creating()) {
+  <div class="dialog-backdrop" (click)="close()">
+    <form class="dialog" (submit)="$event.preventDefault(); save()" (click)="$event.stopPropagation()" novalidate>
+      <div class="dialog__header">
+        <h2>Nova corretora</h2>
+        <button class="btn btn--ghost btn--icon" type="button" (click)="close()" aria-label="Fechar"><vt-icon name="x" /></button>
+      </div>
+
+      @if (issued(); as i) {
+        <div class="alert alert--success">
+          <vt-icon name="check" [size]="18" />
+          <div>
+            <strong>Pronto! Repasse o acesso para {{ i.name }}:</strong>
+            <dl class="issued">
+              <div><dt>Endereço</dt><dd>https://{{ i.address }}</dd></div>
+              <div><dt>Login</dt><dd>{{ i.email }}</dd></div>
+              <div><dt>Senha provisória</dt><dd class="mono">{{ i.password }}</dd></div>
+            </dl>
+            <p class="small">A pessoa troca a senha no primeiro acesso. Esta senha não será mostrada de novo.</p>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn" type="button" (click)="copy(instructions(i))"><vt-icon name="clipboard" [size]="16" /> Copiar mensagem</button>
+          <button class="btn btn--primary" type="button" (click)="close()">Concluir</button>
+        </div>
+      } @else {
+        <div class="form-grid">
+          <label class="field span-all">
+            Nome da corretora
+            <input [value]="name()" (input)="setName($any($event.target).value)" maxlength="120" />
+          </label>
+          <label class="field span-all">
+            Endereço
+            <div class="slug">
+              <input class="mono" [value]="slug()" (input)="setSlug($any($event.target).value)" maxlength="40" />
+              <span class="muted mono">.{{ baseHost }}</span>
+            </div>
+            <span class="hint">Letras minúsculas, números e hífen. Dá para mudar depois no detalhe da corretora.</span>
+          </label>
+          <div class="field span-all">
+            Situação
+            <div class="tabs" role="radiogroup">
+              <button type="button" role="radio" [class.active]="status() === 'Trial'" [attr.aria-checked]="status() === 'Trial'" (click)="status.set('Trial')">Teste grátis (tudo liberado)</button>
+              <button type="button" role="radio" [class.active]="status() === 'Active'" [attr.aria-checked]="status() === 'Active'" (click)="status.set('Active')">Ativa</button>
+            </div>
+          </div>
+
+          <h3 class="span-all section">Primeiro administrador</h3>
+          <label class="field span-all">
+            Nome
+            <input [value]="adminName()" (input)="adminName.set($any($event.target).value)" maxlength="150" />
+          </label>
+          <label class="field span-all">
+            E-mail (login)
+            <input type="email" [value]="adminEmail()" (input)="adminEmail.set($any($event.target).value)" maxlength="200" />
+          </label>
+          <label class="field span-all">
+            Senha provisória
+            <div class="pwd">
+              <input class="mono" [value]="password()" (input)="password.set($any($event.target).value)" />
+              <button class="btn btn--sm" type="button" (click)="regenerate()" title="Gerar outra"><vt-icon name="refresh" [size]="14" /></button>
+            </div>
+            <span class="hint">Gerada automaticamente (mín. {{ min }} caracteres). A pessoa troca no primeiro acesso.</span>
+          </label>
+        </div>
+
+        @if (dialogError(); as message) {
+          <div class="alert alert--danger" style="margin-top: 1rem"><vt-icon name="alert" [size]="18" /><span>{{ message }}</span></div>
+        }
+        <div class="form-actions">
+          <button class="btn" type="button" (click)="close()">Cancelar</button>
+          <button class="btn btn--primary" type="submit" [disabled]="busy()">{{ busy() ? 'Criando…' : 'Criar corretora' }}</button>
+        </div>
+      }
+    </form>
+  </div>
+}

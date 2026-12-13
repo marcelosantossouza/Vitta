@@ -1,0 +1,91 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Vitta.Domain.Imports;
+using Vitta.Domain.Platform;
+
+namespace Vitta.Persistence.Configurations;
+
+internal sealed class PlatformSettingsConfiguration : IEntityTypeConfiguration<PlatformSettings>
+{
+    public void Configure(EntityTypeBuilder<PlatformSettings> b)
+    {
+        b.ToTable("platform_settings");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.AiProvider).HasConversion<string>().HasMaxLength(30);
+        b.Property(x => x.AiModel).HasMaxLength(100);
+        b.Property(x => x.AiEffort).HasMaxLength(10);
+        b.Property(x => x.EmailFromName).HasMaxLength(80);
+        b.Property(x => x.MetaAppMode).HasMaxLength(20);
+        b.Property(x => x.SocialNotes).HasMaxLength(1000);
+        b.Ignore(x => x.DomainEvents);
+    }
+}
+
+internal sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEntry>
+{
+    public void Configure(EntityTypeBuilder<AuditEntry> b)
+    {
+        b.ToTable("audit_entries");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.ActorEmail).HasMaxLength(200).IsRequired();
+        b.Property(x => x.Action).HasMaxLength(60).IsRequired();
+        b.Property(x => x.Details).HasMaxLength(2000);
+        b.HasIndex(x => x.CreatedAt);
+        b.HasIndex(x => new { x.TenantId, x.CreatedAt });
+    }
+}
+
+internal sealed class AnnouncementConfiguration : IEntityTypeConfiguration<Announcement>
+{
+    public void Configure(EntityTypeBuilder<Announcement> b)
+    {
+        b.ToTable("announcements");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Title).HasMaxLength(120).IsRequired();
+        b.Property(x => x.Body).HasMaxLength(5000).IsRequired();
+        b.Property(x => x.CreatedBy).HasMaxLength(200).IsRequired();
+        b.Ignore(x => x.DomainEvents);
+    }
+}
+
+internal sealed class UsageCounterConfiguration : IEntityTypeConfiguration<UsageCounter>
+{
+    public void Configure(EntityTypeBuilder<UsageCounter> b)
+    {
+        b.ToTable("usage_counters");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Metric).HasMaxLength(40).IsRequired();
+        b.HasIndex(x => new { x.TenantId, x.Month, x.Metric }).IsUnique();
+    }
+}
+
+internal sealed class LibraryTemplateConfiguration : IEntityTypeConfiguration<LibraryTemplate>
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    public void Configure(EntityTypeBuilder<LibraryTemplate> b)
+    {
+        b.ToTable("library_templates");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Name).HasMaxLength(120).IsRequired();
+        b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(30);
+        b.Property(x => x.SheetName).HasMaxLength(120);
+        b.Property(x => x.Notes).HasMaxLength(2000);
+        b.HasIndex(x => new { x.Kind, x.Name }).IsUnique();
+        b.HasOne<Domain.Insurers.Insurer>().WithMany().HasForeignKey(x => x.InsurerId).OnDelete(DeleteBehavior.SetNull);
+        b.Ignore(x => x.Columns);
+        b.Property<List<ColumnMapping>>("_columns")
+            .HasColumnName("Columns")
+            .IsRequired()
+            .HasConversion(
+                v => JsonSerializer.Serialize(v, Json),
+                v => JsonSerializer.Deserialize<List<ColumnMapping>>(v, Json) ?? new List<ColumnMapping>(),
+                new ValueComparer<List<ColumnMapping>>(
+                    (a, c) => a!.SequenceEqual(c!),
+                    v => v.Aggregate(0, (h, m) => HashCode.Combine(h, m.GetHashCode())),
+                    v => v.ToList()));
+        b.Ignore(x => x.DomainEvents);
+    }
+}

@@ -13,6 +13,7 @@ internal sealed class InsurerConfiguration : IEntityTypeConfiguration<Insurer>
         b.Property(x => x.Code).HasMaxLength(20).IsRequired();
         b.HasIndex(x => x.Code).IsUnique();
         b.Property(x => x.Name).HasMaxLength(120).IsRequired();
+        b.Property(x => x.LogoContentType).HasMaxLength(40);
         b.Ignore(x => x.DomainEvents);
 
         var seededAt = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
@@ -24,5 +25,5 @@ internal sealed class InsurerConfiguration : IEntityTypeConfiguration<Insurer>
     }
 
     private static object Seed(string id, string code, string name, DateTimeOffset createdAt) =>
-        new { Id = Guid.Parse(id), Code = code, Name = name, IsActive = true, CreatedAt = createdAt };
+        new { Id = Guid.Parse(id), Code = code, Name = name, IsActive = true, CreatedAt = createdAt, LogoVersion = 0 };
 }

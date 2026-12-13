@@ -1,0 +1,175 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
+
+namespace Vitta.IntegrationTests;
+
+/// <summary>Area da Vitta (#11/#22) de ponta a ponta: suporte, modulos, IA, biblioteca de modelos, comunicados e auditoria.</summary>
+public sealed class ApiPlatformTests(ApiTenancyTests.Api api) : IClassFixture<ApiTenancyTests.Api>
+{
+    private const string Password = "Senha@forte1";
+
+    private HttpClient Client(string? token = null)
+    {
+        var http = api.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://vitta.test") });
+        if (token is not null)
+        {
+            http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+
+        return http;
+    }
+
+    private async Task<string> LoginAsync(string email)
+    {
+        var res = await Client().PostAsJsonAsync("/api/auth/login", new { email, password = Password });
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        return (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString()!;
+    }
+
+    private async Task<(Guid Id, string Slug, string Token, HttpClient Super)> NewTenantAsync()
+    {
+        var slug = "plat-" + Guid.NewGuid().ToString("N")[..8];
+        var super = Client(await LoginAsync("equipe@vitta.test"));
+        var res = await super.PostAsJsonAsync("/api/platform/tenants",
+            new { name = "Corretora " + slug, slug, adminName = "Admin", adminEmail = $"admin@{slug}.test", adminPassword = Password });
+        Assert.Equal(HttpStatusCode.Created, res.StatusCode);
+        var id = (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        // A senha provisoria nao impede a API; o front e quem obriga a trocar.
+        return (id, slug, await LoginAsync($"admin@{slug}.test"), super);
+    }
+
+    [Fact]
+    public async Task Support_EntersAsTenantAdmin_WithReason_AndIsAudited()
+    {
+        var t = await NewTenantAsync();
+
+        var noReason = await t.Super.PostAsJsonAsync($"/api/platform/tenants/{t.Id}/support", new { reason = "" });
+        Assert.Equal(HttpStatusCode.BadRequest, noReason.StatusCode);
+
+        var res = await t.Super.PostAsJsonAsync($"/api/platform/tenants/{t.Id}/support", new { reason = "Ajuda com a importação" });
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var body = await res.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(body.GetProperty("user").GetProperty("support").GetBoolean());
+        var support = Client(body.GetProperty("accessToken").GetString());
+
+        // Ve os dados da corretora como administrador, mas nao a area da Vitta.
+        Assert.Equal(HttpStatusCode.OK, (await support.GetAsync("/api/users")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await support.GetAsync("/api/settings/notifications")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await support.GetAsync("/api/platform/tenants")).StatusCode);
+        var me = await support.GetFromJsonAsync<JsonElement>("/api/auth/me");
+        Assert.True(me.GetProperty("support").GetBoolean());
+        Assert.Equal("Corretora " + t.Slug, me.GetProperty("tenantName").GetString());
+        Assert.Equal(HttpStatusCode.NoContent, (await support.PostAsync("/api/support/exit", null)).StatusCode);
+
+        var audit = await t.Super.GetFromJsonAsync<JsonElement>($"/api/platform/audit?tenantId={t.Id}");
+        var actions = audit.EnumerateArray().Select(a => a.GetProperty("action").GetString()).ToList();
+        Assert.Contains("support.enter", actions);
+        Assert.Contains("support.exit", actions);
+        Assert.Contains("tenant.create", actions);
+    }
+
+    [Fact]
+    public async Task ModuleOff_ApiRefusesWithClearError_AndMeListsModules()
+    {
+        var t = await NewTenantAsync();
+        var admin = Client(t.Token);
+        var me = await admin.GetFromJsonAsync<JsonElement>("/api/auth/me");
+        Assert.Contains("SocialAi", me.GetProperty("modules").EnumerateArray().Select(m => m.GetString()));
+
+        var update = await t.Super.PutAsJsonAsync($"/api/platform/tenants/{t.Id}",
+            new { name = "Corretora " + t.Slug, slug = t.Slug, status = "Active", domain = (string?)null, primaryAdminUserId = (Guid?)null, modules = new[] { "PortfolioAi" } });
+        Assert.Equal(HttpStatusCode.NoContent, update.StatusCode);
+
+        var generate = await admin.PostAsJsonAsync("/api/social/posts/generate", new { days = 7 });
+        Assert.Equal(HttpStatusCode.Forbidden, generate.StatusCode);
+        var problem = await generate.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Contains("Fale com a Vitta", problem.GetProperty("detail").GetString());
+
+        var info = await admin.GetFromJsonAsync<JsonElement>("/api/settings/ai");
+        var social = info.GetProperty("modules").EnumerateArray().First(m => m.GetProperty("module").GetString() == "SocialAi");
+        Assert.False(social.GetProperty("enabled").GetBoolean());
+    }
+
+    [Fact]
+    public async Task TenantCannotChangeAi_OnlyVitta()
+    {
+        var t = await NewTenantAsync();
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, (await Client(t.Token).PutAsJsonAsync("/api/settings/ai", new { provider = "Groq", model = "x", effort = "low" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Client(t.Token).PutAsJsonAsync("/api/platform/ai", new { provider = "Groq", model = "x", effort = "low" })).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await t.Super.PutAsJsonAsync("/api/platform/ai", new { provider = "Anthropic", model = "claude-haiku-5-5", effort = "medium" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await t.Super.PutAsJsonAsync($"/api/platform/tenants/{t.Id}/ai", new { provider = "Groq", model = "openai/gpt-oss-120b", effort = "high" })).StatusCode);
+        var ai = await t.Super.GetFromJsonAsync<JsonElement>("/api/platform/ai");
+        Assert.Equal("claude-haiku-5-5", ai.GetProperty("default").GetProperty("model").GetString());
+        Assert.Contains(ai.GetProperty("overrides").EnumerateArray(), o => o.GetProperty("tenantId").GetGuid() == t.Id);
+        var detail = await t.Super.GetFromJsonAsync<JsonElement>($"/api/platform/tenants/{t.Id}");
+        Assert.Equal("groq", detail.GetProperty("ai").GetProperty("provider").GetString());
+    }
+
+    [Fact]
+    public async Task LibraryTemplate_IsVisibleToTenants_AndCanBeCopied()
+    {
+        var t = await NewTenantAsync();
+        var name = "Prospects Vitta " + Guid.NewGuid().ToString("N")[..6];
+        var created = await t.Super.PostAsJsonAsync("/api/platform/templates", new
+        {
+            name, kind = "Prospects", headerRow = 1, columns = new[] { new { field = "name", column = "Nome" }, new { field = "phone", column = "Celular" } },
+        });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        var admin = Client(t.Token);
+        var list = await admin.GetFromJsonAsync<JsonElement>("/api/import-templates");
+        var lib = list.EnumerateArray().Single(x => x.GetProperty("id").GetGuid() == id);
+        Assert.True(lib.GetProperty("isLibrary").GetBoolean());
+        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync($"/api/import-templates/{id}")).StatusCode);
+
+        var copy = await admin.PostAsync($"/api/import-templates/{id}/copy", null);
+        Assert.Equal(HttpStatusCode.Created, copy.StatusCode);
+        var after = await admin.GetFromJsonAsync<JsonElement>("/api/import-templates");
+        Assert.Contains(after.EnumerateArray(), x => x.GetProperty("name").GetString() == name + " (cópia)" && !x.GetProperty("isLibrary").GetBoolean());
+
+        // Desativado na biblioteca: some para as corretoras.
+        Assert.Equal(HttpStatusCode.NoContent, (await t.Super.PostAsync($"/api/platform/templates/{id}/deactivate", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/import-templates/{id}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Announcement_ShowsInApp_ForTenantUsers()
+    {
+        var t = await NewTenantAsync();
+        var title = "Aviso " + Guid.NewGuid().ToString("N")[..6];
+        var res = await t.Super.PostAsJsonAsync("/api/platform/announcements", new { title, body = "Manutenção no domingo.", showInApp = true, sendEmail = false });
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+
+        var visible = await Client(t.Token).GetFromJsonAsync<JsonElement>("/api/announcements");
+        Assert.Contains(visible.EnumerateArray(), a => a.GetProperty("title").GetString() == title);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Client(t.Token).GetAsync("/api/platform/announcements")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Dashboard_Health_Team_AndTenantDetail_Work()
+    {
+        var t = await NewTenantAsync();
+        var dash = await t.Super.GetFromJsonAsync<JsonElement>("/api/platform/dashboard");
+        Assert.True(dash.GetProperty("active").GetInt32() >= 1);
+        var health = await t.Super.GetFromJsonAsync<JsonElement>("/api/platform/health");
+        Assert.Contains(health.GetProperty("checks").EnumerateArray(), c => c.GetProperty("key").GetString() == "smtp");
+        var team = await t.Super.GetFromJsonAsync<JsonElement>("/api/platform/team");
+        Assert.Contains(team.EnumerateArray(), m => m.GetProperty("email").GetString() == "equipe@vitta.test");
+
+        var detail = await t.Super.GetFromJsonAsync<JsonElement>($"/api/platform/tenants/{t.Id}");
+        var user = detail.GetProperty("users").EnumerateArray().Single();
+        Assert.True(user.GetProperty("isPrimary").GetBoolean());
+        var userId = user.GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await t.Super.PostAsJsonAsync($"/api/platform/tenants/{t.Id}/users/{userId}/reset-password", new { temporaryPassword = "Outra@senha9" })).StatusCode);
+        // Ultimo administrador nao pode ser desativado.
+        Assert.Equal(HttpStatusCode.BadRequest, (await t.Super.PostAsync($"/api/platform/tenants/{t.Id}/users/{userId}/deactivate", null)).StatusCode);
+    }
+}

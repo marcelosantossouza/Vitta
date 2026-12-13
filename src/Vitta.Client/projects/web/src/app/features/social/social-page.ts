@@ -33,6 +33,8 @@ function dayKey(d: Date): string {
 export class SocialPage implements OnInit {
   private readonly api = inject(SocialApi);
   private readonly auth = inject(AuthService);
+  /** Modulo do plano (a API tambem recusa sem ele). */
+  protected readonly aiEnabled = this.auth.hasModule('SocialAi');
   private readonly toast = inject(ToastService);
 
   protected readonly statusLabels = SOCIAL_STATUS_LABELS;

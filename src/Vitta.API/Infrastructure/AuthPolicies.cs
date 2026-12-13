@@ -13,6 +13,9 @@ internal static class AuthPolicies
     public const string RoleClaim = "role";
     public const string TenantClaim = "tid";
 
+    /// <summary>Modo suporte: corretora em que o superadmin entrou ("entrar como").</summary>
+    public const string SupportClaim = "sup";
+
     /// <summary>Rotas do dia a dia: usuario de uma corretora (o superadmin nao tem corretora).</summary>
     public const string TenantMember = "TenantMember";
 
@@ -68,7 +71,22 @@ internal static class AuthPolicies
             return;
         }
 
-        services.GetRequiredService<ITenantContext>().Use(user.TenantId);
+        // Modo suporte: superadmin age como administrador da corretora escolhida (token curto, auditado na entrada).
+        var role = user.Role;
+        var tenantOfRequest = user.TenantId;
+        if (user.IsSuperAdmin && Guid.TryParse(context.Principal?.FindFirst(SupportClaim)?.Value, out var supportTenant))
+        {
+            if (await services.GetRequiredService<ITenantRepository>().GetByIdAsync(supportTenant, ct) is null)
+            {
+                context.Fail("Corretora do suporte nao existe.");
+                return;
+            }
+
+            role = UserRole.Admin;
+            tenantOfRequest = supportTenant;
+        }
+
+        services.GetRequiredService<ITenantContext>().Use(tenantOfRequest);
 
         if (context.Principal!.Identity is ClaimsIdentity identity)
         {
@@ -77,8 +95,8 @@ internal static class AuthPolicies
                 identity.RemoveClaim(claim);
             }
 
-            identity.AddClaim(new Claim(RoleClaim, user.Role.ToString()));
-            if (user.TenantId is { } tid)
+            identity.AddClaim(new Claim(RoleClaim, role.ToString()));
+            if (tenantOfRequest is { } tid)
             {
                 identity.AddClaim(new Claim(TenantClaim, tid.ToString()));
             }

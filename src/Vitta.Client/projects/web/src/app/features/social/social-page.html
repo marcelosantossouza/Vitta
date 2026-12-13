@@ -6,9 +6,14 @@
     </div>
     <div class="toolbar">
       <button class="btn" type="button" (click)="newPost()"><vt-icon name="plus" [size]="16" /> Novo post</button>
-      <button class="btn btn--primary" type="button" (click)="generateOpen.set(true)"><vt-icon name="sparkles" [size]="16" /> Gerar posts</button>
+      <button class="btn btn--primary" type="button" (click)="generateOpen.set(true)" [disabled]="!aiEnabled"
+        [title]="aiEnabled ? '' : 'Recurso do plano: fale com a Vitta'"><vt-icon name="sparkles" [size]="16" /> Gerar posts</button>
     </div>
   </div>
+  @if (!aiEnabled) {
+    <div class="alert alert--warning" style="margin-bottom: 1rem"><vt-icon name="key" [size]="18" />
+      <span>Escrever posts com IA não está no plano da sua corretora. Você pode criar posts à mão; para liberar a IA, fale com a Vitta.</span></div>
+  }
 
   @if (accounts(); as a) {
     @if (connected() === 0) {
@@ -112,7 +117,7 @@
         <div class="card empty">
           <vt-icon name="megaphone" [size]="28" />
           <p>Nenhum post neste mês.</p>
-          <button class="btn btn--primary" type="button" (click)="generateOpen.set(true)"><vt-icon name="sparkles" [size]="16" /> Gerar posts com IA</button>
+          <button class="btn btn--primary" type="button" (click)="generateOpen.set(true)" [disabled]="!aiEnabled"><vt-icon name="sparkles" [size]="16" /> Gerar posts com IA</button>
         </div>
       }
     </div>

@@ -135,11 +135,16 @@ public sealed class UpdateSocialPostHandler(ISocialPostRepository posts, IUnitOf
 public sealed record RewriteSocialPostCommand(Guid Id, string? Instruction) : ICommand<Result>;
 
 public sealed class RewriteSocialPostHandler(
-    ISocialPostRepository posts, ISocialSettingsRepository settings, IAiSettingsRepository aiSettings, IAiService ai,
+    ISocialPostRepository posts, ISocialSettingsRepository settings, Platform.AiChoiceResolver aiChoice, Platform.ModuleGate modules, IAiService ai,
     SocialBrandService brands, IUnitOfWork uow) : ICommandHandler<RewriteSocialPostCommand, Result>
 {
     public async ValueTask<Result> Handle(RewriteSocialPostCommand c, CancellationToken ct)
     {
+        if (await modules.EnsureAsync(Domain.Tenants.TenantModule.SocialAi, ct) is { IsFailure: true } gate)
+        {
+            return gate;
+        }
+
         if (await posts.GetByIdAsync(c.Id, ct) is not { } post)
         {
             return SocialErrors.PostNotFound;
@@ -155,7 +160,7 @@ public sealed class RewriteSocialPostHandler(
         var request = new SocialRewriteRequest(
             SocialGenerator.ToAiBrand(await brands.GetAsync(ct)), s.Tone.ToString(), s.Hashtags,
             new SocialAiCurrentPost(post.TopicKind.ToString(), post.TopicLabel, post.Headline, post.Subtitle, post.Caption, post.GoogleSummary),
-            instruction, (await aiSettings.GetAsync(ct))?.ToChoice());
+            instruction, await aiChoice.ResolveAsync(ct));
 
         SocialRewriteResult rewritten;
         try

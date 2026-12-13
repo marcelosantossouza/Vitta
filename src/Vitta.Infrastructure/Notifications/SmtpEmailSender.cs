@@ -3,6 +3,7 @@ using System.Net.Mail;
 using System.Net.Mime;
 using Microsoft.Extensions.Options;
 using Vitta.Application.Abstractions.Notifications;
+using Vitta.Application.Abstractions.Platform;
 
 namespace Vitta.Infrastructure.Notifications;
 
@@ -30,9 +31,13 @@ public sealed class EmailOptions
     public string? AppUrl { get; init; }
 }
 
-internal sealed class SmtpEmailSender(IOptions<EmailOptions> options) : IEmailSender
+internal sealed class SmtpEmailSender(IOptions<EmailOptions> options, PlatformRuntime runtime, IUsageRecorder usage) : IEmailSender
 {
     private readonly EmailOptions _o = options.Value;
+
+    private string FromName => string.IsNullOrWhiteSpace(runtime.EmailFromName) ? _o.FromName : runtime.EmailFromName!;
+
+    public EmailServerInfo Server => new(_o.Host, _o.Port, _o.Username, _o.From, FromName, _o.EnableSsl);
 
     public bool IsConfigured =>
         !string.IsNullOrWhiteSpace(_o.Host) && !string.IsNullOrWhiteSpace(_o.Username)
@@ -71,6 +76,12 @@ internal sealed class SmtpEmailSender(IOptions<EmailOptions> options) : IEmailSe
                 }
             }
 
+            var sent = message.To.Select(t => t.Trim()).Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Count() - failures.Count;
+            if (sent > 0)
+            {
+                await usage.RecordAsync(Vitta.Domain.Platform.UsageCounter.Email, sent, ct: cancellationToken);
+            }
+
             if (failures.Count > 0)
             {
                 throw new EmailSendException($"Não foi possível enviar para {string.Join("; ", failures)}");
@@ -89,7 +100,7 @@ internal sealed class SmtpEmailSender(IOptions<EmailOptions> options) : IEmailSe
     /// <summary>Mensagem para um destinatario: texto + HTML, resposta para o remetente e cabecalho de descadastro.</summary>
     internal MailMessage Build(EmailMessage message, string to)
     {
-        var from = new MailAddress(_o.From!, _o.FromName);
+        var from = new MailAddress(_o.From!, FromName);
         var mail = new MailMessage
         {
             From = from,
@@ -99,7 +110,7 @@ internal sealed class SmtpEmailSender(IOptions<EmailOptions> options) : IEmailSe
         };
         mail.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(message.Html, null, MediaTypeNames.Text.Html));
         mail.To.Add(new MailAddress(to));
-        mail.ReplyToList.Add(from);
+        mail.ReplyToList.Add(string.IsNullOrWhiteSpace(message.ReplyTo) ? from : new MailAddress(message.ReplyTo));
         mail.Headers.Add("List-Unsubscribe", $"<mailto:{_o.From}?subject=Descadastrar>");
         return mail;
     }

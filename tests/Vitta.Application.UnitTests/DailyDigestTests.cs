@@ -135,6 +135,7 @@ internal sealed class FakeEmailSender : IEmailSender
     public bool IsConfigured { get; init; } = true;
     public string? From => "vitta@exemplo.com";
     public string? AppUrl => null;
+    public EmailServerInfo Server => new("smtp.exemplo.com", 587, "vitta@exemplo.com", From, "Vitta", true);
     public List<EmailMessage> Sent { get; } = [];
 
     public Task SendAsync(EmailMessage message, CancellationToken cancellationToken = default)

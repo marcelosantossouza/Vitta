@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 from app.config import Settings, get_settings
-from app.llm import LlmChoice, LlmClient, LlmUnavailableError
+from app.llm import LlmChoice, LlmClient, LlmUnavailableError, Usage
 
 router = APIRouter(prefix="/v1/spreadsheets", tags=["spreadsheets"])
 
@@ -46,6 +46,7 @@ class AnalyzeResponse(CamelModel):
     suggested_name: str
     notes: str
     confidence: Literal["high", "medium", "low"]
+    usage: Usage | None = None
 
 
 # Formato que o Claude devolve (validado pelo SDK).
@@ -145,4 +146,5 @@ def analyze(req: AnalyzeRequest, settings: Settings = Depends(get_settings)) -> 
         suggested_name=result.suggested_name.strip()[:120],
         notes=result.notes.strip()[:2000],
         confidence=result.confidence,
+        usage=llm.usage,
     )

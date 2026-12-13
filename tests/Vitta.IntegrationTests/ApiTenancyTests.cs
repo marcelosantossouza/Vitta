@@ -23,12 +23,12 @@ public sealed class ApiTenancyTests : IClassFixture<ApiTenancyTests.Api>
             builder.UseSetting("Database:MigrateOnStartup", "true");
             builder.UseSetting("ConnectionStrings:Vitta", _db.ConnectionString);
             builder.UseSetting("Auth:Jwt:Key", "chave-de-teste-com-pelo-menos-32-caracteres!!");
-            builder.UseSetting("Auth:SeedAdmin:Email", "admin@argleidson.test");
+            builder.UseSetting("Auth:SeedAdmin:Email", "admin@corretora.test");
             builder.UseSetting("Auth:SeedAdmin:Password", Password);
             builder.UseSetting("Auth:SuperAdmin:Email", "equipe@vitta.test");
             builder.UseSetting("Auth:SuperAdmin:Password", Password);
             builder.UseSetting("Tenancy:BaseDomain", "vitta.test");
-            builder.UseSetting("Tenancy:DefaultSlug", "argleidson");
+            builder.UseSetting("Tenancy:DefaultSlug", "corretora");
         }
 
         protected override void Dispose(bool disposing)
@@ -179,9 +179,9 @@ public sealed class ApiTenancyTests : IClassFixture<ApiTenancyTests.Api>
     [Fact]
     public async Task DefaultTenant_KeepsWorking()
     {
-        var admin = await LoginAsync("admin@argleidson.test");
+        var admin = await LoginAsync("admin@corretora.test");
         var me = await Client(admin).GetFromJsonAsync<JsonElement>("/api/auth/me");
-        Assert.Equal("ARGleidson Corretora", me.GetProperty("tenantName").GetString());
+        Assert.Equal("Minha Corretora", me.GetProperty("tenantName").GetString());
         Assert.Equal(HttpStatusCode.OK, (await Client(admin).GetAsync("/api/clients")).StatusCode);
     }
 }

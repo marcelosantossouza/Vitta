@@ -1329,8 +1329,8 @@ namespace Vitta.Persistence.Migrations.Postgres
                             Id = new Guid("0199a000-0000-7000-8000-0000000000b1"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             IsActive = true,
-                            Name = "ARGleidson Corretora",
-                            Slug = "argleidson"
+                            Name = "Minha Corretora",
+                            Slug = "corretora"
                         });
                 });
 

@@ -30,4 +30,7 @@ public sealed class TenancyOptions
 
     /// <summary>Corretora das paginas publicas quando o endereco nao indica nenhuma (dominio principal).</summary>
     public string? DefaultSlug { get; init; }
+
+    /// <summary>Nome da corretora padrao criada num banco novo (depois e editavel na area da Vitta).</summary>
+    public string? DefaultName { get; init; }
 }

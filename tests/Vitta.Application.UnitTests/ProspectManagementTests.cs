@@ -32,7 +32,7 @@ public class ProspectManagementTests
         templates.Add(template);
         prospects ??= new FakeProspectRepository();
         var imports = new FakeProspectImportRepository();
-        return (new ImportProspectsHandler(templates, prospects, imports, new FakeSpreadsheetReader(rows), TimeProvider.System, new FakeUnitOfWork()),
+        return (new ImportProspectsHandler(TestPlatform.Source(templates), prospects, imports, new FakeSpreadsheetReader(rows), TimeProvider.System, new FakeUnitOfWork()),
             prospects, imports, template);
     }
 

@@ -2,7 +2,7 @@
   <div class="page-header">
     <div>
       <a class="back-link" href="" (click)="$event.preventDefault(); cancel()"><vt-icon name="chevron-left" [size]="16" /> Voltar</a>
-      <h1>{{ isEdit ? 'Editar modelo' : 'Novo modelo de planilha' }}</h1>
+      <h1>{{ isEdit ? 'Editar modelo' : 'Novo modelo de planilha' }}@if (library) { <span class="badge badge--primary">Biblioteca da Vitta</span> }</h1>
       <p class="subtitle">
         @if (isEdit) {
           Ajuste o nome, a seguradora ou as colunas. Envie uma planilha de exemplo ou cole o texto copiado do site para escolher as colunas numa lista.
@@ -150,6 +150,14 @@
           Nome *
           <input [value]="name()" (input)="name.set($any($event.target).value)" maxlength="120" placeholder="Ex.: Carteira MAG" />
         </label>
+        @if (library) {
+          <label class="field">
+            Observações para as corretoras
+            <textarea rows="2" [value]="notes()" (input)="notes.set($any($event.target).value)" maxlength="1000"
+              placeholder="Ex.: relatório 'Apólices vigentes' do portal da seguradora, exportado em Excel."></textarea>
+            <span class="hint">Todas as corretoras veem este modelo na lista delas e podem usar direto ou fazer uma cópia.</span>
+          </label>
+        }
 
         <div class="form-grid">
           <div class="field">

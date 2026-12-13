@@ -39,12 +39,12 @@ public sealed class ApiSocialTests : IClassFixture<ApiSocialTests.Api>
             builder.UseSetting("Database:MigrateOnStartup", "true");
             builder.UseSetting("ConnectionStrings:Vitta", _db.ConnectionString);
             builder.UseSetting("Auth:Jwt:Key", "chave-de-teste-com-pelo-menos-32-caracteres!!");
-            builder.UseSetting("Auth:SeedAdmin:Email", "admin@argleidson.test");
+            builder.UseSetting("Auth:SeedAdmin:Email", "admin@corretora.test");
             builder.UseSetting("Auth:SeedAdmin:Password", Password);
             builder.UseSetting("Auth:SuperAdmin:Email", "equipe@vitta.test");
             builder.UseSetting("Auth:SuperAdmin:Password", Password);
             builder.UseSetting("Tenancy:BaseDomain", "vitta.test");
-            builder.UseSetting("Tenancy:DefaultSlug", "argleidson");
+            builder.UseSetting("Tenancy:DefaultSlug", "corretora");
             builder.UseSetting("Social:DryRun", "true");
             builder.UseSetting("Social:TokenKey", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
             builder.UseSetting("Social:PublicBaseUrl", "https://vitta.test");

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Vitta.Application.Abstractions.Auth;
 using Vitta.Application.Abstractions.Persistence;
+using Vitta.Application.Abstractions.Tenancy;
 using Vitta.Domain.Tenants;
 using Vitta.Domain.Users;
 
@@ -26,17 +27,33 @@ public sealed class SuperAdminOptions
 }
 
 /// <summary>Usuarios iniciais, vindos da configuracao.</summary>
-public sealed class AdminUserSeeder(IUserRepository users, IPasswordHasher hasher, IUnitOfWork uow, ILogger<AdminUserSeeder> logger)
+public sealed class AdminUserSeeder(IUserRepository users, ITenantRepository tenants, IPasswordHasher hasher, IUnitOfWork uow, ILogger<AdminUserSeeder> logger)
 {
-    /// <summary>Banco sem nenhum usuario: cria o administrador da corretora padrao (criada pela migration).</summary>
-    public async Task SeedAsync(SeedAdminOptions options, CancellationToken ct = default)
+    /// <summary>
+    /// Banco sem nenhum usuario: cria o administrador da corretora padrao. Se ainda nao houver corretora nenhuma,
+    /// cria a padrao com o nome e o endereco da configuracao (Tenancy:DefaultName / DefaultSlug).
+    /// </summary>
+    public async Task SeedAsync(SeedAdminOptions options, TenancyOptions? tenancy = null, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(options.Email) || string.IsNullOrWhiteSpace(options.Password) || await users.AnyAsync(ct))
         {
             return;
         }
 
-        var user = User.Create(options.Name ?? "Administrador", options.Email, UserRole.Admin, Tenant.DefaultId).Value;
+        var tenantId = Tenant.DefaultId;
+        if (await tenants.GetByIdAsync(tenantId, ct) is null)
+        {
+            var created = Tenant.Create(tenancy?.DefaultName ?? "Minha Corretora", tenancy?.DefaultSlug ?? "corretora", tenantId);
+            if (created.IsFailure)
+            {
+                logger.LogWarning("Corretora padrao nao criada: {Error}", created.Error.Message);
+                return;
+            }
+
+            tenants.Add(created.Value);
+        }
+
+        var user = User.Create(options.Name ?? "Administrador", options.Email, UserRole.Admin, tenantId).Value;
         user.SetPasswordHash(hasher.Hash(user, options.Password));
         users.Add(user);
         await uow.SaveChangesAsync(ct);

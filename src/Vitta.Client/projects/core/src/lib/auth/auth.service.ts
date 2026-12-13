@@ -4,11 +4,14 @@ import { Observable, tap } from 'rxjs';
 import { AuthApi } from '../api/auth-api';
 import { AUTH_ROUTES } from '../config/api-config';
 import { ChangePasswordRequest, LoginRequest, LoginResponse, UserDto, UserRole } from '../models/auth';
+import { TenantModule } from '../models/platform';
 
 export const AUTH_STORAGE_KEY = 'vitta.auth';
+/** Sessao da equipe da Vitta guardada enquanto ela esta dentro de uma corretora (suporte). */
+export const SUPPORT_RETURN_KEY = 'vitta.auth.return';
 
 /** Página inicial da equipe da Vitta (superadmin). */
-export const SUPER_ADMIN_HOME = '/plataforma';
+export const SUPER_ADMIN_HOME = '/vitta';
 
 interface StoredSession {
   accessToken: string;
@@ -16,13 +19,13 @@ interface StoredSession {
   user: UserDto;
 }
 
-function readSession(): StoredSession | null {
+function readSession(key = AUTH_STORAGE_KEY): StoredSession | null {
   try {
-    const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+    const raw = localStorage.getItem(key);
     if (!raw) return null;
     const session = JSON.parse(raw) as StoredSession;
     if (!session?.accessToken || !session.expiresAt || isExpired(session.expiresAt)) {
-      localStorage.removeItem(AUTH_STORAGE_KEY);
+      localStorage.removeItem(key);
       return null;
     }
     return session;
@@ -59,6 +62,14 @@ export class AuthService {
   /** Assistentes nao excluem registros. */
   readonly canDelete = computed(() => this.role() === 'Admin' || this.role() === 'Broker');
   readonly mustChangePassword = computed(() => !!this.currentUser()?.mustChangePassword);
+  /** Equipe da Vitta dentro de uma corretora (modo suporte, sessao curta e auditada). */
+  readonly isSupport = computed(() => !!this.currentUser()?.support);
+
+  /** Modulo de IA no plano da corretora (a API e quem decide; aqui so troca o botao por "fale com a Vitta"). */
+  hasModule(module: TenantModule): boolean {
+    const modules = this.currentUser()?.modules;
+    return modules == null || modules.includes(module);
+  }
 
   /** Token valido atual, ou null se ausente/expirado. */
   get token(): string | null {
@@ -96,8 +107,44 @@ export class AuthService {
     this.persist({ ...s, user });
   }
 
+  /** Entra na corretora como suporte: guarda a sessao da equipe da Vitta para voltar depois. */
+  startSupport(response: LoginResponse): void {
+    const current = this.session();
+    if (current && !current.user.support) {
+      try {
+        localStorage.setItem(SUPPORT_RETURN_KEY, JSON.stringify(current));
+      } catch {
+        /* ignore */
+      }
+    }
+    this.store(response);
+  }
+
+  /** Sai do suporte e volta para a sessao da equipe da Vitta (ou para o login, se ela expirou). */
+  endSupport(): boolean {
+    const back = readSession(SUPPORT_RETURN_KEY);
+    try {
+      localStorage.removeItem(SUPPORT_RETURN_KEY);
+    } catch {
+      /* ignore */
+    }
+    if (back) {
+      this.persist(back);
+      return true;
+    }
+    this.clear();
+    return false;
+  }
+
   /** Limpa a sessao e volta para a tela de entrada. */
   logout(redirect = true): void {
+    if (this.isSupport()) {
+      // Sair durante o suporte volta para a area da Vitta.
+      if (this.endSupport()) {
+        void this.router.navigateByUrl(SUPER_ADMIN_HOME);
+        return;
+      }
+    }
     this.clear();
     if (redirect) {
       void this.router.navigate([this.routes.login]);

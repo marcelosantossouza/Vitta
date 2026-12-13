@@ -1,17 +1,12 @@
-using FluentValidation;
 using Mediator;
 using Vitta.Application.Abstractions.Ai;
 using Vitta.Application.Abstractions.Persistence;
-using Vitta.Domain.Common;
+using Vitta.Application.Abstractions.Tenancy;
+using Vitta.Application.Features.Platform;
 using Vitta.Domain.Settings;
+using Vitta.Domain.Tenants;
 
 namespace Vitta.Application.Features.Settings;
-
-/// <param name="Provider">Provedor salvo ("anthropic"/"groq"); nulo = padrao do servico de IA.</param>
-/// <param name="ServiceOnline">Servico de IA respondeu. Fora do ar, a Vitta usa a heuristica por nomes de coluna.</param>
-public sealed record AiSettingsDto(
-    string? Provider, string? Model, string? Effort, bool IsCustom, bool ServiceOnline,
-    string? DefaultProvider, string? DefaultEffort, IReadOnlyList<AiProviderInfo> Providers);
 
 internal static class AiSettingsMapping
 {
@@ -20,91 +15,31 @@ internal static class AiSettingsMapping
     public static LlmChoice ToChoice(this AiSettings s) => new(s.Provider.ToId(), s.Model, s.Effort);
 }
 
-// ---------- Consultar ----------
+/// <param name="Enabled">Liberado para a corretora (no plano ou em teste gratis).</param>
+public sealed record TenantModuleDto(TenantModule Module, string Label, bool Enabled);
 
-public sealed record GetAiSettingsQuery : IQuery<AiSettingsDto>;
+/// <summary>O que a corretora ve: a IA e fornecida pela Vitta (provedor e modelo sao escolhidos pela equipe da Vitta).</summary>
+public sealed record TenantAiInfoDto(bool ServiceOnline, IReadOnlyList<TenantModuleDto> Modules);
 
-public sealed class GetAiSettingsHandler(IAiSettingsRepository settings, IAiService ai) : IQueryHandler<GetAiSettingsQuery, AiSettingsDto>
+public sealed record GetAiSettingsQuery : IQuery<TenantAiInfoDto>;
+
+public sealed class GetAiSettingsHandler(IAiService ai, ITenantContext tenant, ITenantRepository tenants) : IQueryHandler<GetAiSettingsQuery, TenantAiInfoDto>
 {
-    public async ValueTask<AiSettingsDto> Handle(GetAiSettingsQuery query, CancellationToken ct)
+    public async ValueTask<TenantAiInfoDto> Handle(GetAiSettingsQuery query, CancellationToken ct)
     {
-        var saved = await settings.GetAsync(ct);
-        AiProvidersInfo? info = null;
+        var t = tenant.TenantId is { } id ? await tenants.GetByIdAsync(id, ct) : null;
+        bool online;
         try
         {
-            info = await ai.GetProvidersAsync(ct);
+            online = await ai.IsHealthyAsync(ct);
         }
         catch (AiUnavailableException)
         {
-            // Servico fora do ar: a tela mostra o aviso e ainda permite salvar.
+            online = false;
         }
 
-        return new AiSettingsDto(
-            saved?.Provider.ToId(), saved?.Model, saved?.Effort, saved is not null, info is not null,
-            info?.DefaultProvider, info?.DefaultEffort, info?.Providers ?? []);
-    }
-}
-
-// ---------- Salvar ----------
-
-public sealed record UpdateAiSettingsCommand(AiProvider Provider, string Model, string Effort) : ICommand<Result>;
-
-internal sealed class UpdateAiSettingsValidator : AbstractValidator<UpdateAiSettingsCommand>
-{
-    public UpdateAiSettingsValidator()
-    {
-        RuleFor(x => x.Provider).IsInEnum().WithName("Provedor");
-        RuleFor(x => x.Model).NotEmpty().MaximumLength(100).WithName("Modelo");
-        RuleFor(x => x.Effort).NotEmpty().WithName("Esforço");
-    }
-}
-
-public sealed class UpdateAiSettingsHandler(IAiSettingsRepository settings, IUnitOfWork uow) : ICommandHandler<UpdateAiSettingsCommand, Result>
-{
-    public async ValueTask<Result> Handle(UpdateAiSettingsCommand c, CancellationToken ct)
-    {
-        var current = await settings.GetAsync(ct);
-        if (current is null)
-        {
-            var created = AiSettings.Create(c.Provider, c.Model, c.Effort);
-            if (created.IsFailure)
-            {
-                return created.Error;
-            }
-
-            settings.Add(created.Value);
-        }
-        else
-        {
-            var updated = current.Update(c.Provider, c.Model, c.Effort);
-            if (updated.IsFailure)
-            {
-                return updated;
-            }
-        }
-
-        await uow.SaveChangesAsync(ct);
-        return Result.Success();
-    }
-}
-
-// ---------- Testar ----------
-
-public sealed record TestAiConnectionCommand(AiProvider Provider, string Model, string Effort) : ICommand<AiConnectionTest>;
-
-public sealed class TestAiConnectionHandler(IAiService ai) : ICommandHandler<TestAiConnectionCommand, AiConnectionTest>
-{
-    public async ValueTask<AiConnectionTest> Handle(TestAiConnectionCommand c, CancellationToken ct)
-    {
-        var choice = new LlmChoice(c.Provider.ToId(), (c.Model ?? string.Empty).Trim(), (c.Effort ?? "medium").Trim().ToLowerInvariant());
-        try
-        {
-            return await ai.TestConnectionAsync(choice, ct);
-        }
-        catch (AiUnavailableException)
-        {
-            return new AiConnectionTest(false, choice.Provider, choice.Model, null,
-                "O serviço de IA (Vitta.AI) não respondeu. Confira se ele está rodando.");
-        }
+        var modules = TenantModules.All
+            .Select(m => new TenantModuleDto(m, TenantModules.Label(m), t is not null && ModuleGate.Allows(t, m))).ToList();
+        return new TenantAiInfoDto(online, modules);
     }
 }

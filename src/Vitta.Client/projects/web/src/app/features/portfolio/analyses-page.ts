@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@ang
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import {
+  AuthService,
   ANALYSIS_EMAIL_LABELS, ANALYSIS_TRIGGER_LABELS, PortfolioAnalysesApi, PortfolioAnalysisDto, PortfolioAnalysisListItemDto, formatMonth, UsersApi, variation,
 } from '@vitta/core';
 import { EmptyState } from '../../shared/empty-state';
@@ -32,12 +33,16 @@ const money = (v: number | null | undefined) =>
           </p>
         </div>
         <div class="actions">
-          <button class="btn" type="button" (click)="generate(false)" [disabled]="busy()"><vt-icon name="sparkles" [size]="16" /> Gerar agora</button>
-          <button class="btn btn--primary" type="button" (click)="generate(true)" [disabled]="busy()">
+          <button class="btn" type="button" (click)="generate(false)" [disabled]="busy() || !aiEnabled"><vt-icon name="sparkles" [size]="16" /> Gerar agora</button>
+          <button class="btn btn--primary" type="button" (click)="generate(true)" [disabled]="busy() || !aiEnabled">
             <vt-icon name="mail" [size]="16" /> {{ busy() ? 'Gerando…' : 'Gerar e enviar' }}
           </button>
         </div>
       </div>
+      @if (!aiEnabled) {
+        <div class="alert alert--warning" style="margin-bottom: 1rem"><vt-icon name="key" [size]="18" />
+          <span>A análise da carteira com IA não está no plano da sua corretora. Fale com a Vitta para liberar.</span></div>
+      }
 
       @if (loading()) {
         <div class="card"><div class="skeleton" style="height: 8rem"></div></div>
@@ -223,6 +228,8 @@ const money = (v: number | null | undefined) =>
   `,
 })
 export class AnalysesPage implements OnInit {
+  /** Modulo do plano (a API tambem recusa sem ele). */
+  protected readonly aiEnabled = inject(AuthService).hasModule('PortfolioAi');
   private readonly api = inject(PortfolioAnalysesApi);
   private readonly users = inject(UsersApi);
   private readonly toast = inject(ToastService);

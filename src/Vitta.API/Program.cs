@@ -35,7 +35,9 @@ builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Ad
 
 // ---- Autenticacao (JWT) ----
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
+builder.Services.AddScoped<HttpCurrentUser>();
+builder.Services.AddScoped<ICurrentUser>(sp => sp.GetRequiredService<HttpCurrentUser>());
+builder.Services.AddScoped<Vitta.Application.Abstractions.Platform.IActorContext>(sp => sp.GetRequiredService<HttpCurrentUser>());
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
 builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
     .Configure<IOptions<JwtOptions>>((bearer, jwt) =>
@@ -111,8 +113,11 @@ await app.Services.MigrateIfConfiguredAsync();
 await using (var scope = app.Services.CreateAsyncScope())
 {
     var seeder = scope.ServiceProvider.GetRequiredService<AdminUserSeeder>();
-    await seeder.SeedAsync(scope.ServiceProvider.GetRequiredService<IOptions<SeedAdminOptions>>().Value);
+    await seeder.SeedAsync(scope.ServiceProvider.GetRequiredService<IOptions<SeedAdminOptions>>().Value,
+        scope.ServiceProvider.GetRequiredService<TenancyOptions>());
     await seeder.SeedSuperAdminAsync(scope.ServiceProvider.GetRequiredService<IOptions<SuperAdminOptions>>().Value);
+    // Ajustes da area da Vitta (nome do remetente, modo simulado das redes) valem desde o inicio.
+    await scope.ServiceProvider.GetRequiredService<Vitta.Application.Features.Platform.PlatformRuntimeLoader>().LoadAsync();
 }
 
 app.MapHealthChecks("/health");
@@ -123,7 +128,8 @@ api.MapPublicEndpoints(); // pagina de captacao (sem login, com limite por IP)
 api.MapPublicSocialEndpoints(); // arte dos posts para a Meta/Google (URL assinada)
 
 api.MapGroup("").RequireAuthorization().MapInsurerEndpoints(); // catalogo global: corretoras leem, superadmin cadastra
-api.MapPlatformEndpoints(); // superadmin
+api.MapPlatformEndpoints(); // area da Vitta (superadmin)
+api.MapPlatformSharedEndpoints(); // saida do suporte, avisos e logos
 
 // Dia a dia: so usuarios de corretora (o banco ja filtra pela corretora do token).
 var secured = api.MapGroup("").RequireAuthorization(AuthPolicies.TenantMember);

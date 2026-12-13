@@ -6,10 +6,11 @@ namespace Vitta.Domain.Tenants;
 /// <summary>Corretora que usa a Vitta. Cada dado do sistema pertence a uma.</summary>
 public sealed partial class Tenant : AggregateRoot
 {
-    /// <summary>Corretora que ja existia antes da Vitta ser multi-corretora (todos os dados antigos foram para ela).</summary>
+    /// <summary>
+    /// Corretora que ja existia antes da Vitta ser multi-corretora (todos os dados antigos foram para ela). O nome e o
+    /// endereco dela sao dados comuns, editaveis na area da Vitta; so o Id fica fixo (a migration MultiTenant usa).
+    /// </summary>
     public static readonly Guid DefaultId = Guid.Parse("0199a000-0000-7000-8000-0000000000b1");
-    public const string DefaultName = "ARGleidson Corretora";
-    public const string DefaultSlug = "argleidson";
 
     private Tenant() { } // EF
 
@@ -18,11 +19,22 @@ public sealed partial class Tenant : AggregateRoot
     /// <summary>Identificador no endereco: {slug}.usevitta.duckdns.org. Nao muda depois de criado.</summary>
     public string Slug { get; private set; } = null!;
 
-    public bool IsActive { get; private set; }
+    /// <summary>Ativa, em teste ou suspensa. Suspensa: ninguem dela entra e as paginas publicas saem do ar.</summary>
+    public TenantStatus Status { get; private set; }
+
+    public bool IsActive => Status != TenantStatus.Suspended;
+
+    /// <summary>Administrador principal (contato da Vitta com a corretora). Nulo = o primeiro administrador ativo.</summary>
+    public Guid? PrimaryAdminUserId { get; private set; }
+
+    private List<TenantModule> _modules = [];
+
+    /// <summary>Modulos liberados pela Vitta (recursos pagos, como a IA). A API recusa o que nao estiver aqui.</summary>
+    public IReadOnlyList<TenantModule> Modules => _modules;
 
     public static Result<Tenant> Create(string name, string slug, Guid? id = null)
     {
-        var tenant = new Tenant { Id = id ?? Guid.CreateVersion7(), IsActive = true };
+        var tenant = new Tenant { Id = id ?? Guid.CreateVersion7(), Status = TenantStatus.Active, _modules = [.. TenantModules.All] };
         var renamed = tenant.Rename(name);
         if (renamed.IsFailure)
         {
@@ -59,15 +71,47 @@ public sealed partial class Tenant : AggregateRoot
         return Result.Success();
     }
 
-    public void Activate()
+    /// <summary>Muda o endereco ({slug}.dominio). Links antigos param de funcionar.</summary>
+    public Result ChangeSlug(string slug)
     {
-        IsActive = true;
+        var normalized = NormalizeSlug(slug);
+        if (!IsValidSlug(normalized))
+        {
+            return TenantErrors.InvalidSlug;
+        }
+
+        Slug = normalized;
+        Touch();
+        return Result.Success();
+    }
+
+    public Result SetStatus(TenantStatus status)
+    {
+        if (!Enum.IsDefined(status))
+        {
+            return TenantErrors.InvalidStatus;
+        }
+
+        Status = status;
+        Touch();
+        return Result.Success();
+    }
+
+    public void Activate() => SetStatus(TenantStatus.Active);
+
+    public void Deactivate() => SetStatus(TenantStatus.Suspended);
+
+    public void SetPrimaryAdmin(Guid? userId)
+    {
+        PrimaryAdminUserId = userId;
         Touch();
     }
 
-    public void Deactivate()
+    public bool HasModule(TenantModule module) => _modules.Contains(module);
+
+    public void SetModules(IEnumerable<TenantModule> modules)
     {
-        IsActive = false;
+        _modules = modules.Where(Enum.IsDefined).Distinct().Order().ToList();
         Touch();
     }
 
@@ -80,6 +124,46 @@ public static class TenantErrors
     public static readonly Error InvalidName = Error.Validation("Tenant.InvalidName", "Informe o nome da corretora (até 120 caracteres).");
     public static readonly Error InvalidSlug = Error.Validation("Tenant.InvalidSlug",
         "Endereço inválido: use de 3 a 40 letras minúsculas, números ou hífen (ex.: corretora-silva).");
+    public static readonly Error InvalidStatus = Error.Validation("Tenant.InvalidStatus", "Situação inválida.");
     public static readonly Error SlugAlreadyExists = Error.Conflict("Tenant.SlugAlreadyExists", "Já existe uma corretora com este endereço.");
     public static Error NotFound(Guid id) => Error.NotFound("Tenant.NotFound", "Corretora não encontrada.");
+}
+
+public enum TenantStatus
+{
+    Active = 1,
+
+    /// <summary>Teste gratis (tudo liberado ate o fim do teste).</summary>
+    Trial = 2,
+
+    Suspended = 3,
+}
+
+/// <summary>Recursos pagos que a Vitta libera por corretora.</summary>
+public enum TenantModule
+{
+    /// <summary>Analise da carteira com IA.</summary>
+    PortfolioAi = 1,
+
+    /// <summary>Posts das redes sociais escritos pela IA (gerar e refazer).</summary>
+    SocialAi = 2,
+
+    /// <summary>Leitura de planilhas com IA (sugestao de modelo de importacao).</summary>
+    SpreadsheetAi = 3,
+}
+
+public static class TenantModules
+{
+    public static readonly IReadOnlyList<TenantModule> All = Enum.GetValues<TenantModule>();
+
+    public static string Label(TenantModule module) => module switch
+    {
+        TenantModule.PortfolioAi => "Análise da carteira com IA",
+        TenantModule.SocialAi => "Redes sociais com IA",
+        TenantModule.SpreadsheetAi => "Leitura de planilhas com IA",
+        _ => module.ToString(),
+    };
+
+    public static Error NotEnabled(TenantModule module) => Error.Forbidden("Module.NotEnabled",
+        $"{Label(module)} não está no plano da sua corretora. Fale com a Vitta para liberar.");
 }

@@ -196,6 +196,7 @@ public class UsersAndAuthTests
     private sealed class FakeTokens : ITokenService
     {
         public AccessToken Create(User user) => new("token", Now.AddHours(12));
+        public AccessToken CreateSupport(User superAdmin, Guid tenantId, TimeSpan lifetime) => new("support", Now.Add(lifetime));
     }
 
     private sealed class FakeCurrentUser(Guid id) : ICurrentUser
@@ -213,6 +214,7 @@ public class UsersAndAuthTests
         public Task<Tenant?> GetByIdAsync(Guid id, CancellationToken ct = default) => Task.FromResult(tenants.FirstOrDefault(t => t.Id == id));
         public Task<Tenant?> GetBySlugAsync(string slug, CancellationToken ct = default) => Task.FromResult(tenants.FirstOrDefault(t => t.Slug == slug));
         public Task<IReadOnlyList<TenantSummary>> ListAsync(CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<bool> AnyAsync(CancellationToken ct = default) => Task.FromResult(tenants.Length > 0);
         public void Add(Tenant tenant) => throw new NotSupportedException();
     }
 
@@ -227,6 +229,8 @@ public class UsersAndAuthTests
         public Task<IReadOnlyList<User>> ListAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<User>>(Users);
         public Task<int> CountActiveAdminsAsync(CancellationToken ct = default) =>
             Task.FromResult(Users.Count(u => u.IsActive && u.Role == UserRole.Admin));
+        public Task<IReadOnlyList<User>> ListSuperAdminsAsync(CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<User>>(Users.Where(u => u.IsSuperAdmin).ToList());
         public void Add(User user) => Users.Add(user);
     }
 }

@@ -13,7 +13,8 @@ namespace Vitta.Application.Features.Imports;
 
 public sealed record ImportTemplateDto(
     Guid Id, string Name, ImportTemplateKind Kind, Guid? InsurerId, string? InsurerName, string? SheetName, int HeaderRow,
-    IReadOnlyList<ColumnMapping> Columns, bool CreatedByAi, string? AiNotes, DateTimeOffset CreatedAt, DateTimeOffset? LastUsedAt);
+    IReadOnlyList<ColumnMapping> Columns, bool CreatedByAi, string? AiNotes, DateTimeOffset CreatedAt, DateTimeOffset? LastUsedAt,
+    bool IsLibrary = false);
 
 public sealed record ImportFieldDto(string Field, string Label, bool Required, bool Multiple, string Description)
 {
@@ -27,18 +28,35 @@ public sealed record SpreadsheetAnalysisDto(
 // ---- Consultas ----
 public sealed record GetImportTemplatesQuery(ImportTemplateKind? Kind) : IQuery<IReadOnlyList<ImportTemplateDto>>;
 
-public sealed class GetImportTemplatesHandler(IImportTemplateQueries queries) : IQueryHandler<GetImportTemplatesQuery, IReadOnlyList<ImportTemplateDto>>
+/// <summary>Modelos da corretora + modelos ativos da biblioteca da Vitta (marcados, so leitura).</summary>
+public sealed class GetImportTemplatesHandler(IImportTemplateQueries queries, Abstractions.Platform.ILibraryTemplateRepository library, IInsurerRepository insurers)
+    : IQueryHandler<GetImportTemplatesQuery, IReadOnlyList<ImportTemplateDto>>
 {
-    public async ValueTask<IReadOnlyList<ImportTemplateDto>> Handle(GetImportTemplatesQuery q, CancellationToken ct) =>
-        await queries.ListAsync(q.Kind, ct);
+    public async ValueTask<IReadOnlyList<ImportTemplateDto>> Handle(GetImportTemplatesQuery q, CancellationToken ct)
+    {
+        var own = await queries.ListAsync(q.Kind, ct);
+        var names = await Platform.LibraryMapping.NamesAsync(insurers, ct);
+        var shared = (await library.ListAsync(q.Kind, false, ct)).Select(t => Platform.LibraryMapping.ToTenantDto(t, names));
+        return [.. own, .. shared];
+    }
 }
 
 public sealed record GetImportTemplateQuery(Guid Id) : IQuery<Result<ImportTemplateDto>>;
 
-public sealed class GetImportTemplateHandler(IImportTemplateQueries queries) : IQueryHandler<GetImportTemplateQuery, Result<ImportTemplateDto>>
+public sealed class GetImportTemplateHandler(IImportTemplateQueries queries, Abstractions.Platform.ILibraryTemplateRepository library, IInsurerRepository insurers)
+    : IQueryHandler<GetImportTemplateQuery, Result<ImportTemplateDto>>
 {
-    public async ValueTask<Result<ImportTemplateDto>> Handle(GetImportTemplateQuery q, CancellationToken ct) =>
-        await queries.GetAsync(q.Id, ct) is { } dto ? dto : ImportTemplateErrors.NotFound(q.Id);
+    public async ValueTask<Result<ImportTemplateDto>> Handle(GetImportTemplateQuery q, CancellationToken ct)
+    {
+        if (await queries.GetAsync(q.Id, ct) is { } dto)
+        {
+            return dto;
+        }
+
+        return await library.GetByIdAsync(q.Id, ct) is { IsActive: true } lib
+            ? Platform.LibraryMapping.ToTenantDto(lib, await Platform.LibraryMapping.NamesAsync(insurers, ct))
+            : ImportTemplateErrors.NotFound(q.Id);
+    }
 }
 
 public sealed record GetImportFieldsQuery(ImportTemplateKind Kind) : IQuery<IReadOnlyList<ImportFieldDto>>;
@@ -124,11 +142,12 @@ public sealed class DeleteImportTemplateHandler(IImportTemplateRepository templa
 }
 
 // ---- Analisar planilha de exemplo (IA) ----
-public sealed record AnalyzeSpreadsheetCommand(ImportTemplateKind Kind, string FileName, Stream File, string? SheetName)
+/// <param name="Platform">Equipe da Vitta montando um modelo da biblioteca (sem corretora: usa o padrao da Vitta).</param>
+public sealed record AnalyzeSpreadsheetCommand(ImportTemplateKind Kind, string FileName, Stream File, string? SheetName, bool Platform = false)
     : ICommand<Result<SpreadsheetAnalysisDto>>;
 
 public sealed class AnalyzeSpreadsheetHandler(
-    ISpreadsheetReader reader, IAiService ai, IAiSettingsRepository aiSettings, ILogger<AnalyzeSpreadsheetHandler> logger)
+    ISpreadsheetReader reader, IAiService ai, Platform.AiChoiceResolver aiChoice, Platform.ModuleGate modules, ILogger<AnalyzeSpreadsheetHandler> logger)
     : ICommandHandler<AnalyzeSpreadsheetCommand, Result<SpreadsheetAnalysisDto>>
 {
     /// <summary>Linhas enviadas para a IA e devolvidas para a pre-visualizacao.</summary>
@@ -155,16 +174,28 @@ public sealed class AnalyzeSpreadsheetHandler(
 
         var fields = ImportFields.For(c.Kind);
         SpreadsheetSuggestion suggestion;
-        try
+        if (!c.Platform && !await modules.HasAsync(Domain.Tenants.TenantModule.SpreadsheetAi, ct))
         {
-            var masked = preview.Select(r => r.Select(MaskForAi).ToArray()).ToList();
-            var llm = (await aiSettings.GetAsync(ct))?.ToChoice();
-            suggestion = await ai.AnalyzeSpreadsheetAsync(new SpreadsheetAnalysisRequest(c.Kind, c.FileName, data.SheetName, masked, fields, llm), ct);
+            // Sem o modulo: so a leitura pelos nomes das colunas, avisando que a IA e do plano.
+            var basic = Heuristic(c.Kind, preview);
+            suggestion = basic with
+            {
+                Notes = $"{Domain.Tenants.TenantModules.NotEnabled(Domain.Tenants.TenantModule.SpreadsheetAi).Message} Colunas reconhecidas pelos nomes. {basic.Notes}".Trim(),
+            };
         }
-        catch (AiUnavailableException ex)
+        else
         {
-            logger.LogWarning(ex, "Camada de IA indisponivel; usando heuristica para {FileName}", c.FileName);
-            suggestion = Heuristic(c.Kind, preview);
+            try
+            {
+                var masked = preview.Select(r => r.Select(MaskForAi).ToArray()).ToList();
+                var llm = await aiChoice.ResolveAsync(ct);
+                suggestion = await ai.AnalyzeSpreadsheetAsync(new SpreadsheetAnalysisRequest(c.Kind, c.FileName, data.SheetName, masked, fields, llm), ct);
+            }
+            catch (AiUnavailableException ex)
+            {
+                logger.LogWarning(ex, "Camada de IA indisponivel; usando heuristica para {FileName}", c.FileName);
+                suggestion = Heuristic(c.Kind, preview);
+            }
         }
 
         var headerRow = Math.Clamp(suggestion.HeaderRow, 0, preview.Count);

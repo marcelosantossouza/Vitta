@@ -39,7 +39,18 @@ class LlmChoice(BaseModel):
     effort: Effort | None = None
 
 
+class Usage(BaseModel):
+    """Tokens gastos no pedido (a Vitta.API conta por corretora para a cobranca)."""
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+    input_tokens: int = 0
+    output_tokens: int = 0
+
+
 class _Backend(Protocol):
+    usage: Usage
+
     def complete(self, system: str, prompt: str) -> str: ...
     def parse(self, system: str, prompt: str, output: type[T]) -> T: ...
 
@@ -50,6 +61,13 @@ class _AnthropicBackend:
         self._model = model
         self._effort = effort
         self._max_tokens = settings.max_tokens
+        self.usage = Usage()
+
+    def _count(self, response: object) -> None:
+        u = getattr(response, "usage", None)
+        if u is not None:
+            self.usage.input_tokens += int(getattr(u, "input_tokens", 0) or 0)
+            self.usage.output_tokens += int(getattr(u, "output_tokens", 0) or 0)
 
     def complete(self, system: str, prompt: str) -> str:
         try:
@@ -64,6 +82,7 @@ class _AnthropicBackend:
             raise LlmUnavailableError(f"Sem conexão com a Anthropic: {exc}") from exc
         except anthropic.APIStatusError as exc:
             raise LlmUnavailableError(f"Anthropic respondeu {exc.status_code}: {exc.message}") from exc
+        self._count(message)
         return "".join(block.text for block in message.content if block.type == "text")
 
     def parse(self, system: str, prompt: str, output: type[T]) -> T:
@@ -86,6 +105,7 @@ class _AnthropicBackend:
         except anthropic.APIStatusError as exc:
             raise LlmUnavailableError(f"Anthropic respondeu {exc.status_code}: {exc.message}") from exc
 
+        self._count(response)
         if response.stop_reason == "refusal" or response.parsed_output is None:
             raise LlmUnavailableError(f"Sem resposta estruturada (stop_reason={response.stop_reason}).")
         return response.parsed_output
@@ -103,6 +123,7 @@ class _GroqBackend:
         self._model = model
         self._effort = effort
         self._max_tokens = min(settings.max_tokens, 8192)
+        self.usage = Usage()
 
     def _chat(self, system: str, prompt: str, json_mode: bool) -> str:
         body: dict = {
@@ -122,7 +143,11 @@ class _GroqBackend:
         if response.status_code != 200:
             raise LlmUnavailableError(f"Groq respondeu {response.status_code}: {_error_message(response)}")
         try:
-            return response.json()["choices"][0]["message"]["content"] or ""
+            data = response.json()
+            u = data.get("usage") or {}
+            self.usage.input_tokens += int(u.get("prompt_tokens", 0) or 0)
+            self.usage.output_tokens += int(u.get("completion_tokens", 0) or 0)
+            return data["choices"][0]["message"]["content"] or ""
         except (ValueError, KeyError, IndexError, TypeError) as exc:
             raise LlmUnavailableError("Resposta inesperada da Groq.") from exc
 
@@ -150,10 +175,20 @@ def _error_message(response: httpx.Response) -> str:
         return response.text[:200]
 
 
+def default_provider(settings: Settings) -> ProviderId:
+    """Padrao inteligente: o provedor do .env se ele tiver chave; senao, o que tiver chave."""
+    preferred: ProviderId = "groq" if settings.provider == "groq" else "anthropic"
+    keys: dict[ProviderId, str | None] = {"anthropic": settings.anthropic_api_key, "groq": settings.groq_api_key}
+    if keys[preferred]:
+        return preferred
+    other: ProviderId = "anthropic" if preferred == "groq" else "groq"
+    return other if keys[other] else preferred
+
+
 class LlmClient:
     def __init__(self, settings: Settings, choice: LlmChoice | None = None) -> None:
         choice = choice or LlmChoice()
-        self.provider: ProviderId = choice.provider or ("groq" if settings.provider == "groq" else "anthropic")
+        self.provider: ProviderId = choice.provider or default_provider(settings)
         default_model = settings.groq_model if self.provider == "groq" else settings.model
         self.model = (choice.model or "").strip() or default_model
         self.effort = choice.effort or settings.effort
@@ -169,8 +204,14 @@ class LlmClient:
     def _require(self) -> _Backend:
         if self._backend is None:
             env = "VITTA_AI_GROQ_API_KEY" if self.provider == "groq" else "VITTA_AI_ANTHROPIC_API_KEY"
-            raise LlmUnavailableError(f"LLM desabilitado: defina {env} no .env do serviço de IA.")
+            raise LlmUnavailableError(
+                f"Sem chave para {self.provider}: defina {env} no .env do servidor (serviço de IA) ou escolha outro provedor na área da Vitta."
+            )
         return self._backend
+
+    @property
+    def usage(self) -> Usage | None:
+        return self._backend.usage if self._backend is not None else None
 
     def complete(self, system: str, prompt: str) -> str:
         return self._require().complete(system, prompt)

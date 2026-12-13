@@ -17,16 +17,10 @@ export interface AiProviderInfo {
   models: AiModelOption[];
 }
 
-export interface AiSettingsDto {
-  /** Escolha salva; nulos = padrões do servidor de IA. */
-  provider: AiProviderId | null;
-  model: string | null;
-  effort: AiEffort | null;
-  isCustom: boolean;
+/** O que a corretora vê da IA: fornecida pela Vitta, com os módulos do plano. */
+export interface TenantAiInfoDto {
   serviceOnline: boolean;
-  defaultProvider: AiProviderId | null;
-  defaultEffort: AiEffort | null;
-  providers: AiProviderInfo[];
+  modules: { module: import('./platform').TenantModule; label: string; enabled: boolean }[];
 }
 
 export interface AiSettingsInput {
@@ -60,11 +54,13 @@ export interface NotificationSettingsDto {
   /** "HH:mm", horário de Brasília. */
   sendAt: string;
   lastSentOn: string | null;
-  /** SMTP configurado no servidor (.env). */
+  /** E-mail fornecido pela Vitta está funcionando. */
   emailConfigured: boolean;
   emailFrom: string | null;
   /** Análise da carteira com IA por e-mail aos administradores (semanal e depois de mudanças). */
   analysisEmailEnabled: boolean;
+  /** Respostas dos clientes vão para este e-mail da corretora. */
+  replyTo: string | null;
 }
 
 export interface NotificationSettingsInput {
@@ -72,6 +68,7 @@ export interface NotificationSettingsInput {
   recipients: string[];
   sendAt: string;
   analysisEmailEnabled?: boolean;
+  replyTo?: string | null;
 }
 
 /** Página pública de captação (/simular). */

@@ -56,6 +56,11 @@ public abstract class VittaDbContext(DbContextOptions options, ITenantContext te
     public DbSet<SocialPost> SocialPosts => Set<SocialPost>();
     public DbSet<SocialPostImage> SocialPostImages => Set<SocialPostImage>();
     public DbSet<SocialPostPhoto> SocialPostPhotos => Set<SocialPostPhoto>();
+    public DbSet<Domain.Platform.PlatformSettings> PlatformSettings => Set<Domain.Platform.PlatformSettings>();
+    public DbSet<Domain.Platform.AuditEntry> AuditEntries => Set<Domain.Platform.AuditEntry>();
+    public DbSet<Domain.Platform.Announcement> Announcements => Set<Domain.Platform.Announcement>();
+    public DbSet<Domain.Platform.UsageCounter> UsageCounters => Set<Domain.Platform.UsageCounter>();
+    public DbSet<Domain.Platform.LibraryTemplate> LibraryTemplates => Set<Domain.Platform.LibraryTemplate>();
 
     /// <summary>Lido pelo filtro global a cada consulta (o EF parametriza a propriedade do contexto).</summary>
     public Guid? CurrentTenantId => tenant.TenantId;

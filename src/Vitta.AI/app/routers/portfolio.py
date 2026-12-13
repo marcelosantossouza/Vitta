@@ -3,7 +3,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 from app.config import Settings, get_settings
-from app.llm import LlmChoice, LlmClient, LlmUnavailableError
+from app.llm import LlmChoice, LlmClient, LlmUnavailableError, Usage
 
 router = APIRouter(prefix="/v1/portfolio", tags=["portfolio"])
 
@@ -73,6 +73,7 @@ class AnalysisResponse(CamelModel):
     highlights: list[str]
     attention: list[str]
     model: str
+    usage: Usage | None = None
 
 
 ANALYSIS_PROMPT = (
@@ -122,4 +123,5 @@ def analysis(req: AnalysisRequest, settings: Settings = Depends(get_settings)) -
         highlights=_items(result.highlights),
         attention=_items(result.attention),
         model=f"{llm.provider}/{llm.model}",
+        usage=llm.usage,
     )

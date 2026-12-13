@@ -31,11 +31,11 @@ const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
         @if (!d.emailConfigured) {
           <div class="alert alert--warning">
             <vt-icon name="alert" [size]="18" />
-            <span>O envio de e-mail ainda não está configurado no servidor. Você pode salvar a lista agora; os envios começam
-              quando o administrador preencher os dados de SMTP no <code>.env</code> (Email__Host, Email__Username, Email__Password, Email__From).</span>
+            <span>O envio de e-mails está temporariamente indisponível (a Vitta já foi avisada). Você pode salvar a lista agora;
+              os envios voltam sozinhos.</span>
           </div>
         } @else {
-          <p class="muted small" style="margin: 0">Enviado por <strong>{{ d.emailFrom }}</strong>
+          <p class="muted small" style="margin: 0">E-mail fornecido pela Vitta, enviado por <strong>{{ d.emailFrom }}</strong>
             @if (d.lastSentOn) { · último envio automático em {{ lastSent(d.lastSentOn) }} }</p>
         }
 
@@ -62,6 +62,13 @@ const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
           <span class="hint">Digite e tecle Enter. Dá para colar vários separados por vírgula ou espaço.</span>
           @if (draftError(); as e) { <span class="field-error">{{ e }}</span> }
         </div>
+
+        <label class="field">
+          Responder para (opcional)
+          <input type="email" inputmode="email" placeholder="contato@suacorretora.com.br" [value]="replyTo()"
+            (input)="replyTo.set($any($event.target).value)" maxlength="200" />
+          <span class="hint">Quando alguém responder um e-mail da Vitta (resumo, análise), a resposta chega neste endereço da corretora.</span>
+        </label>
 
         <label class="field time">
           Horário (Brasília)
@@ -130,6 +137,7 @@ export class NotificationSettings {
   protected readonly recipients = signal<string[]>([]);
   protected readonly sendAt = signal('07:00');
   protected readonly analysisEnabled = signal(true);
+  protected readonly replyTo = signal('');
   protected readonly draft = signal('');
   protected readonly draftError = signal<string | null>(null);
 
@@ -141,6 +149,7 @@ export class NotificationSettings {
         this.recipients.set(d.recipients);
         this.sendAt.set(d.sendAt);
         this.analysisEnabled.set(d.analysisEmailEnabled ?? true);
+        this.replyTo.set(d.replyTo ?? '');
         this.loading.set(false);
       },
       error: err => {
@@ -184,10 +193,16 @@ export class NotificationSettings {
       this.error.set('Adicione ao menos um e-mail para ligar o resumo diário.');
       return;
     }
+    const replyTo = this.replyTo().trim().toLowerCase();
+    if (replyTo && !EMAIL.test(replyTo)) {
+      this.error.set('O e-mail de resposta é inválido.');
+      return;
+    }
     this.error.set(null);
     this.saving.set(true);
     const input = {
       dailyEmailEnabled: this.enabled(), recipients: this.recipients(), sendAt: this.sendAt() || '07:00', analysisEmailEnabled: this.analysisEnabled(),
+      replyTo: replyTo || null,
     };
     this.api.saveNotifications(input).subscribe({
       next: () => {

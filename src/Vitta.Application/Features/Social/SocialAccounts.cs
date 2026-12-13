@@ -50,7 +50,7 @@ public sealed class GetSocialAccountsHandler(
             .Select(a => new SocialAccountDto(a.Channel, a.DisplayName, a.Status, a.LastError, a.UpdatedAt ?? a.CreatedAt, a.TokenExpiresAt)).ToList();
         var brand = await brands.GetAsync(ct);
         var server = new SocialServerStatus(protector.IsConfigured, !string.IsNullOrWhiteSpace(options.PublicBaseUrl),
-            options.IsConfigured(SocialNetwork.Meta), options.IsConfigured(SocialNetwork.Google), options.DryRun);
+            options.IsConfigured(SocialNetwork.Meta), options.IsConfigured(SocialNetwork.Google), options.EffectiveDryRun);
         var checklist = new SocialChecklist(!string.IsNullOrWhiteSpace(brand.Brand.Susep), brand.Logo is not null,
             brand.Brand.Name != "Corretora", await settings.GetAsync(ct) is not null);
         return new SocialAccountsDto(server, list, checklist);

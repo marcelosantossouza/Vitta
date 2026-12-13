@@ -44,12 +44,32 @@ public sealed partial class BrokerSite : AggregateRoot, ITenantOwned
 
     public static BrokerSite CreateDefault() => new();
 
-    public Result Update(BrokerSiteData d)
+    private static readonly Error InvalidHost =
+        Error.Validation("Site.InvalidHost", "Endereço inválido. Use só o domínio, ex.: corretora.usevitta.duckdns.org");
+
+    public static string? NormalizeHost(string? host) =>
+        Clean(host, 120)?.ToLowerInvariant().Replace("https://", "").Replace("http://", "").TrimEnd('/');
+
+    /// <summary>Dominio proprio (a equipe da Vitta define pela area da Vitta). Vazio remove.</summary>
+    public Result SetHost(string? value)
     {
-        var host = Clean(d.Host, 120)?.ToLowerInvariant().Replace("https://", "").Replace("http://", "").TrimEnd('/');
+        var host = NormalizeHost(value);
         if (host is not null && !HostPattern().IsMatch(host))
         {
-            return Error.Validation("Site.InvalidHost", "Endereço inválido. Use só o domínio, ex.: corretora.usevitta.duckdns.org");
+            return InvalidHost;
+        }
+
+        Host = host;
+        Touch();
+        return Result.Success();
+    }
+
+    public Result Update(BrokerSiteData d)
+    {
+        var host = NormalizeHost(d.Host);
+        if (host is not null && !HostPattern().IsMatch(host))
+        {
+            return InvalidHost;
         }
 
         var email = Clean(d.Email, 200);

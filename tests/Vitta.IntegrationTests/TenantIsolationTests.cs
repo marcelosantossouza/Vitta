@@ -33,7 +33,13 @@ public sealed class TenantIsolationTests : IDisposable
     public void Dispose() => _db.Dispose();
 
     /// <summary>Tipos que podem ficar sem TenantId (lista fechada). Entidade nova sem TenantId quebra este teste.</summary>
-    private static readonly Type[] Global = [typeof(Tenant), typeof(Insurer), typeof(User)];
+    private static readonly Type[] Global =
+    [
+        typeof(Tenant), typeof(Insurer), typeof(User),
+        // Area da Vitta: dados da plataforma (sem corretora), so o superadmin acessa.
+        typeof(Domain.Platform.PlatformSettings), typeof(Domain.Platform.AuditEntry), typeof(Domain.Platform.Announcement),
+        typeof(Domain.Platform.UsageCounter), typeof(Domain.Platform.LibraryTemplate),
+    ];
 
     [Fact]
     public void EveryEntity_BelongsToATenant_ExceptTheClosedList()

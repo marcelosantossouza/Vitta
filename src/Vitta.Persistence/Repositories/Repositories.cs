@@ -86,6 +86,10 @@ internal sealed class InsurerRepository(VittaDbContext db) : IInsurerRepository
     public async Task<IReadOnlyList<Insurer>> ListActiveAsync(CancellationToken ct = default) =>
         await db.Insurers.AsNoTracking().Where(i => i.IsActive).OrderBy(i => i.Name).ToListAsync(ct);
 
+    public async Task<IReadOnlyList<InsurerInfo>> ListInfoAsync(bool includeInactive, CancellationToken ct = default) =>
+        await db.Insurers.AsNoTracking().Where(i => includeInactive || i.IsActive).OrderBy(i => i.Name)
+            .Select(i => new InsurerInfo(i.Id, i.Code, i.Name, i.IsActive, i.Logo != null, i.LogoVersion)).ToListAsync(ct);
+
     public Task<Insurer?> GetByIdAsync(Guid id, CancellationToken ct = default) => db.Insurers.FirstOrDefaultAsync(i => i.Id == id, ct);
     public Task<bool> CodeExistsAsync(string code, CancellationToken ct = default) => db.Insurers.AnyAsync(i => i.Code == code, ct);
     public void Add(Insurer insurer) => db.Insurers.Add(insurer);
@@ -160,6 +164,8 @@ internal sealed class UserRepository(VittaDbContext db) : IUserRepository
         await db.Users.AsNoTracking().OrderBy(u => u.Name).ToListAsync(ct);
     public Task<int> CountActiveAdminsAsync(CancellationToken ct = default) =>
         db.Users.CountAsync(u => u.IsActive && u.Role == UserRole.Admin, ct);
+    public async Task<IReadOnlyList<User>> ListSuperAdminsAsync(CancellationToken ct = default) =>
+        await db.Users.IgnoreQueryFilters().Where(u => u.Role == UserRole.SuperAdmin).OrderBy(u => u.Name).ToListAsync(ct);
     public void Add(User user) => db.Users.Add(user);
 }
 
@@ -185,6 +191,7 @@ internal sealed class AiSettingsRepository(VittaDbContext db) : IAiSettingsRepos
 {
     public Task<AiSettings?> GetAsync(CancellationToken ct = default) => db.AiSettings.FirstOrDefaultAsync(ct);
     public void Add(AiSettings settings) => db.AiSettings.Add(settings);
+    public void Remove(AiSettings settings) => db.AiSettings.Remove(settings);
 }
 
 internal sealed class NotificationSettingsRepository(VittaDbContext db) : INotificationSettingsRepository
@@ -215,7 +222,7 @@ internal sealed class BrokerSiteRepository(VittaDbContext db) : IBrokerSiteRepos
     public async Task<Guid?> FindTenantIdByHostAsync(string host, CancellationToken ct = default) =>
         await (from s in db.BrokerSites.IgnoreQueryFilters()
                join t in db.Tenants on s.TenantId equals t.Id
-               where s.Host == host && t.IsActive
+               where s.Host == host && t.Status != Domain.Tenants.TenantStatus.Suspended
                select (Guid?)t.Id).FirstOrDefaultAsync(ct);
 
     public Task<bool> HostUsedByAnotherTenantAsync(string host, CancellationToken ct = default) =>
@@ -251,12 +258,20 @@ internal sealed class TenantRepository(VittaDbContext db) : ITenantRepository
     public Task<Tenant?> GetByIdAsync(Guid id, CancellationToken ct = default) => db.Tenants.FirstOrDefaultAsync(t => t.Id == id, ct);
     public Task<Tenant?> GetBySlugAsync(string slug, CancellationToken ct = default) => db.Tenants.FirstOrDefaultAsync(t => t.Slug == slug, ct);
 
-    public async Task<IReadOnlyList<TenantSummary>> ListAsync(CancellationToken ct = default) =>
-        await db.Tenants.AsNoTracking()
-            .OrderBy(t => t.Name)
-            .Select(t => new TenantSummary(t.Id, t.Name, t.Slug, t.IsActive, t.CreatedAt,
-                db.Users.IgnoreQueryFilters().Count(u => u.TenantId == t.Id)))
-            .ToListAsync(ct);
+    public async Task<IReadOnlyList<TenantSummary>> ListAsync(CancellationToken ct = default)
+    {
+        var users = (await db.Users.IgnoreQueryFilters().AsNoTracking().Where(u => u.TenantId != null)
+                .Select(u => new { TenantId = u.TenantId!.Value, u.LastLoginAt }).ToListAsync(ct))
+            .GroupBy(u => u.TenantId)
+            .ToDictionary(g => g.Key, g => (Count: g.Count(), Last: g.Max(u => u.LastLoginAt)));
+        return (await db.Tenants.AsNoTracking().ToListAsync(ct))
+            .OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(t => new TenantSummary(t.Id, t.Name, t.Slug, t.Status, t.CreatedAt,
+                users.TryGetValue(t.Id, out var u) ? u.Count : 0, users.TryGetValue(t.Id, out var v) ? v.Last : null))
+            .ToList();
+    }
+
+    public Task<bool> AnyAsync(CancellationToken ct = default) => db.Tenants.AnyAsync(ct);
 
     public void Add(Tenant tenant) => db.Tenants.Add(tenant);
 }

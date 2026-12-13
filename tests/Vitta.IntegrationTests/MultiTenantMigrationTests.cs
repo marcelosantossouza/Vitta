@@ -50,7 +50,7 @@ public sealed class MultiTenantMigrationTests : IDisposable
         await using var tenantCtx = _db.Context(Tenant.DefaultId);
         Assert.Equal(1, await tenantCtx.Clients.CountAsync());
         Assert.Equal(1, await tenantCtx.Users.CountAsync());
-        Assert.Equal("ARGleidson Corretora", (await tenantCtx.Tenants.SingleAsync()).Name);
+        Assert.Equal("Minha Corretora", (await tenantCtx.Tenants.SingleAsync()).Name);
     }
 
     /// <summary>Uma linha com valores quaisquer nas colunas obrigatorias (le o esquema da tabela).</summary>

@@ -19,6 +19,12 @@ public sealed class SocialOptions
     /// <summary>Simula as redes (login e publicacao) sem chamar Meta/Google. Padrao em desenvolvimento e testes.</summary>
     public bool DryRun { get; init; }
 
+    /// <summary>Escolha feita na area da Vitta (vale na hora, sem reiniciar). Nulo = <see cref="DryRun"/> do .env.</summary>
+    public bool? DryRunOverride { get; set; }
+
+    /// <summary>Modo simulado valendo agora.</summary>
+    public bool EffectiveDryRun => DryRunOverride ?? DryRun;
+
     public MetaOptions Meta { get; init; } = new();
     public GoogleOptions Google { get; init; } = new();
     public PhotoOptions Photos { get; init; } = new();
@@ -43,7 +49,7 @@ public sealed class SocialOptions
     }
 
     public bool IsConfigured(SocialNetwork network) =>
-        DryRun || network switch
+        EffectiveDryRun || network switch
         {
             SocialNetwork.Meta => !string.IsNullOrWhiteSpace(Meta.AppId) && !string.IsNullOrWhiteSpace(Meta.AppSecret),
             SocialNetwork.Google => !string.IsNullOrWhiteSpace(Google.ClientId) && !string.IsNullOrWhiteSpace(Google.ClientSecret),

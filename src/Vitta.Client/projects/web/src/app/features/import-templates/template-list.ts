@@ -48,17 +48,30 @@ import { ToastService } from '../../shared/toast.service';
               </thead>
               <tbody>
                 @for (t of visible(); track t.id) {
-                  <tr class="clickable" (click)="router.navigate(['/modelos', t.id])">
+                  <tr [class.clickable]="!t.isLibrary" (click)="!t.isLibrary && router.navigate(['/modelos', t.id])">
                     <td data-label="Nome">
                       <span class="name">
-                        <a class="primary-cell" [routerLink]="['/modelos', t.id]" (click)="$event.stopPropagation()">{{ t.name }}</a>
+                        @if (t.isLibrary) {
+                          <strong class="primary-cell">{{ t.name }}</strong>
+                          <span class="badge badge--info" title="Modelo pronto da biblioteca da Vitta: use direto na importação ou faça uma cópia para ajustar.">
+                            <vt-icon name="award" [size]="12" /> Da Vitta</span>
+                        } @else {
+                          <a class="primary-cell" [routerLink]="['/modelos', t.id]" (click)="$event.stopPropagation()">{{ t.name }}</a>
+                        }
                         @if (t.createdByAi) { <span class="badge badge--primary"><vt-icon name="sparkles" [size]="12" /> Criado com IA</span> }
                       </span>
+                      @if (t.isLibrary && t.aiNotes) { <small class="muted lib-notes">{{ t.aiNotes }}</small> }
                     </td>
                     <td data-label="Tipo"><span class="badge" [class.badge--info]="t.kind === 'Portfolio'">{{ kindLabels[t.kind] || t.kind }}</span></td>
                     <td data-label="Seguradora">{{ t.insurerName || '—' }}</td>
                     <td data-label="Último uso" class="nowrap">{{ lastUsed(t) }}</td>
                     <td class="actions">
+                      @if (t.isLibrary) {
+                        <button class="btn btn--sm" type="button" title="Cria um modelo seu, igual a este, que você pode editar"
+                          [disabled]="copying() === t.id" (click)="copy(t, $event)">
+                          <vt-icon name="copy" [size]="14" /> {{ copying() === t.id ? 'Copiando…' : 'Fazer cópia' }}
+                        </button>
+                      } @else {
                       <button class="btn btn--ghost btn--icon" type="button" title="Editar" aria-label="Editar modelo"
                         (click)="$event.stopPropagation(); router.navigate(['/modelos', t.id])">
                         <vt-icon name="edit" [size]="16" />
@@ -67,6 +80,7 @@ import { ToastService } from '../../shared/toast.service';
                       <button class="btn btn--ghost btn--icon" type="button" title="Excluir" aria-label="Excluir modelo" (click)="remove(t, $event)">
                         <vt-icon name="trash" [size]="16" />
                       </button>
+                      }
                       }
                     </td>
                   </tr>
@@ -86,6 +100,7 @@ import { ToastService } from '../../shared/toast.service';
     </div>
   `,
   styles: `
+    .lib-notes { display: block; margin-top: 0.2rem; max-width: 40rem; }
     .name { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; justify-content: flex-end; }
     @media (min-width: 721px) { .name { justify-content: flex-start; } }
   `,
@@ -102,6 +117,7 @@ export class TemplateList {
   protected readonly templates = signal<ImportTemplateDto[]>([]);
   protected readonly loading = signal(true);
   protected readonly filter = signal<ImportTemplateKind | ''>('');
+  protected readonly copying = signal<string | null>(null);
   protected readonly visible = computed(() => {
     const kind = this.filter();
     return this.templates().filter(t => !kind || t.kind === kind);
@@ -124,7 +140,25 @@ export class TemplateList {
     });
   }
 
+  /** Modelo da biblioteca vira um modelo proprio (editavel) da corretora. */
+  protected copy(t: ImportTemplateDto, event: Event): void {
+    event.stopPropagation();
+    this.copying.set(t.id);
+    this.api.copy(t.id).subscribe({
+      next: r => {
+        this.copying.set(null);
+        this.toast.success('Cópia criada. Ajuste o que precisar.');
+        void this.router.navigate(['/modelos', r.id]);
+      },
+      error: err => {
+        this.copying.set(null);
+        this.toast.error(err, 'Não foi possível copiar o modelo.');
+      },
+    });
+  }
+
   protected lastUsed(t: ImportTemplateDto): string {
+    if (t.isLibrary) return '—';
     return t.lastUsedAt ? new Date(t.lastUsedAt).toLocaleDateString('pt-BR') : 'Nunca usado';
   }
 

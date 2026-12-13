@@ -142,7 +142,7 @@ public sealed record ImportPortfolioCommand(Guid? InsurerId, DateOnly ReferenceM
 public sealed class ImportPortfolioHandler(
     IInsurerRepository insurers,
     IPortfolioImportRepository imports,
-    IImportTemplateRepository templates,
+    Platform.ImportTemplateSource templates,
     IPolicyRepository policies,
     IClientRepository clients,
     ISpreadsheetReader reader,
@@ -155,7 +155,7 @@ public sealed class ImportPortfolioHandler(
         ImportTemplate? template = null;
         if (c.TemplateId is { } templateId)
         {
-            template = await templates.GetByIdAsync(templateId, ct);
+            template = await templates.GetAsync(templateId, ct);
             if (template is null)
             {
                 return ImportTemplateErrors.NotFound(templateId);

@@ -81,3 +81,27 @@ def test_test_endpoint_without_key_is_not_ok() -> None:
     finally:
         app.dependency_overrides.clear()
     assert body["ok"] is False and body["latencyMs"] is None
+
+
+def test_default_provider_falls_back_to_the_one_with_a_key():
+    from app.config import Settings
+    from app.llm import LlmClient, default_provider
+
+    only_groq = Settings(_env_file=None, provider="anthropic", anthropic_api_key=None, groq_api_key="gsk-x")
+    assert default_provider(only_groq) == "groq"
+    assert LlmClient(only_groq).provider == "groq"
+
+    both = Settings(_env_file=None, provider="anthropic", anthropic_api_key="sk-x", groq_api_key="gsk-x")
+    assert default_provider(both) == "anthropic"
+
+    none = Settings(_env_file=None, provider="groq", anthropic_api_key=None, groq_api_key=None)
+    assert default_provider(none) == "groq"
+
+
+def test_usage_starts_at_zero_and_is_none_without_key():
+    from app.config import Settings
+    from app.llm import LlmClient
+
+    assert LlmClient(Settings(_env_file=None, anthropic_api_key=None, groq_api_key=None)).usage is None
+    usage = LlmClient(Settings(_env_file=None, anthropic_api_key="sk-x")).usage
+    assert usage is not None and usage.input_tokens == 0

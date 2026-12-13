@@ -1,11 +1,13 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using Vitta.Application.Abstractions.Ai;
+using Vitta.Application.Abstractions.Platform;
 
 namespace Vitta.Infrastructure.Ai;
 
 /// <summary>Cliente HTTP para o servico Python de IA (FastAPI em src/Vitta.AI).</summary>
-internal sealed class HttpAiService(HttpClient http) : IAiService
+/// <remarks>Cada chamada que deu certo e contada por corretora (chamadas e tokens), para a cobranca.</remarks>
+internal sealed class HttpAiService(HttpClient http, IUsageRecorder usage) : IAiService
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -46,8 +48,7 @@ internal sealed class HttpAiService(HttpClient http) : IAiService
                 throw new AiUnavailableException($"Serviço de IA respondeu {(int)response.StatusCode}.");
             }
 
-            var result = await response.Content.ReadFromJsonAsync<AnalyzeResponse>(Json, cancellationToken)
-                ?? throw new AiUnavailableException("Resposta vazia do serviço de IA.");
+            var result = await ReadAndCountAsync<AnalyzeResponse>(response, "ai:spreadsheet", cancellationToken);
             return new SpreadsheetSuggestion(
                 result.HeaderRow,
                 (result.Columns ?? []).Select(c => new SuggestedColumn(c.Field, c.ColumnNumber)).ToList(),
@@ -89,8 +90,7 @@ internal sealed class HttpAiService(HttpClient http) : IAiService
                 throw new AiUnavailableException($"Serviço de IA respondeu {(int)response.StatusCode}.");
             }
 
-            return await response.Content.ReadFromJsonAsync<AiConnectionTest>(Json, cancellationToken)
-                ?? throw new AiUnavailableException("Resposta vazia do serviço de IA.");
+            return await ReadAndCountAsync<AiConnectionTest>(response, "ai:test", cancellationToken);
         }
         catch (Exception ex) when (IsTransport(ex, cancellationToken))
         {
@@ -99,16 +99,16 @@ internal sealed class HttpAiService(HttpClient http) : IAiService
     }
 
     public Task<PortfolioAnalysisResult> AnalyzePortfolioAsync(PortfolioAnalysisRequest request, CancellationToken cancellationToken = default) =>
-        PostAsync<PortfolioAnalysisRequest, PortfolioAnalysisResult>("v1/portfolio/analysis", request, cancellationToken);
+        PostAsync<PortfolioAnalysisRequest, PortfolioAnalysisResult>("v1/portfolio/analysis", "ai:portfolio", request, cancellationToken);
 
     public Task<SocialPostsResult> GenerateSocialPostsAsync(SocialPostsRequest request, CancellationToken cancellationToken = default) =>
-        PostAsync<SocialPostsRequest, SocialPostsResult>("v1/social/posts", request, cancellationToken);
+        PostAsync<SocialPostsRequest, SocialPostsResult>("v1/social/posts", "ai:social", request, cancellationToken);
 
     public Task<SocialRewriteResult> RewriteSocialPostAsync(SocialRewriteRequest request, CancellationToken cancellationToken = default) =>
-        PostAsync<SocialRewriteRequest, SocialRewriteResult>("v1/social/rewrite", request, cancellationToken);
+        PostAsync<SocialRewriteRequest, SocialRewriteResult>("v1/social/rewrite", "ai:social", request, cancellationToken);
 
     /// <summary>POST com JSON; qualquer falha (fora do ar, 503 sem chave, resposta estranha) vira <see cref="AiUnavailableException"/>.</summary>
-    private async Task<TResponse> PostAsync<TRequest, TResponse>(string path, TRequest body, CancellationToken cancellationToken)
+    private async Task<TResponse> PostAsync<TRequest, TResponse>(string path, string metric, TRequest body, CancellationToken cancellationToken)
     {
         try
         {
@@ -119,13 +119,35 @@ internal sealed class HttpAiService(HttpClient http) : IAiService
                 throw new AiUnavailableException($"Serviço de IA respondeu {(int)response.StatusCode}{(detail is null ? "" : $": {detail}")}.");
             }
 
-            return await response.Content.ReadFromJsonAsync<TResponse>(Json, cancellationToken)
-                ?? throw new AiUnavailableException("Resposta vazia do serviço de IA.");
+            return await ReadAndCountAsync<TResponse>(response, metric, cancellationToken);
         }
         catch (Exception ex) when (IsTransport(ex, cancellationToken))
         {
             throw new AiUnavailableException("Serviço de IA indisponível.", ex);
         }
+    }
+
+    /// <summary>Le a resposta e conta o uso (o servico devolve "usage": {inputTokens, outputTokens} quando o LLM respondeu).</summary>
+    private async Task<T> ReadAndCountAsync<T>(HttpResponseMessage response, string metric, CancellationToken ct)
+    {
+        var text = await response.Content.ReadAsStringAsync(ct);
+        var result = JsonSerializer.Deserialize<T>(text, Json) ?? throw new AiUnavailableException("Resposta vazia do serviço de IA.");
+        long input = 0, output = 0;
+        try
+        {
+            using var doc = JsonDocument.Parse(text);
+            if (doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("usage", out var u) && u.ValueKind == JsonValueKind.Object)
+            {
+                input = u.TryGetProperty("inputTokens", out var i) && i.TryGetInt64(out var iv) ? iv : 0;
+                output = u.TryGetProperty("outputTokens", out var o) && o.TryGetInt64(out var ov) ? ov : 0;
+            }
+        }
+        catch (JsonException)
+        {
+        }
+
+        await usage.RecordAsync(metric, 1, input, output, ct);
+        return result;
     }
 
     /// <summary>FastAPI devolve {"detail": "..."} nos erros.</summary>

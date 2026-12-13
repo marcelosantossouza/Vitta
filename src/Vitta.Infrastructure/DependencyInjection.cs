@@ -36,7 +36,9 @@ public static class DependencyInjection
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<ISpreadsheetReader, SpreadsheetReader>();
         services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));
-        services.AddSingleton<IEmailSender, SmtpEmailSender>();
+        services.AddSingleton<PlatformRuntime>();
+        services.AddSingleton<Vitta.Application.Abstractions.Platform.IBackupStatusReader, Platform.BackupStatusReader>();
+        services.AddScoped<IEmailSender, SmtpEmailSender>();
 
         // Postador de redes sociais: cifra dos tokens (chave no .env) e arte com a marca.
         var social = configuration.GetSection(SocialOptions.SectionName).Get<SocialOptions>() ?? new SocialOptions();
@@ -44,16 +46,14 @@ public static class DependencyInjection
         services.AddSingleton<ISecretProtector, AesGcmSecretProtector>();
         services.AddSingleton<IPostArtRenderer, PostArtRenderer>();
         services.AddHttpClient<IStockPhotoService, PexelsPhotoService>(http => http.Timeout = TimeSpan.FromSeconds(30));
-        if (social.DryRun)
-        {
-            services.AddSingleton<IMetaClient, DryRunMetaClient>();
-            services.AddSingleton<IGoogleBusinessClient, DryRunGoogleClient>();
-        }
-        else
-        {
-            services.AddHttpClient<IMetaClient, MetaGraphClient>(http => http.Timeout = TimeSpan.FromSeconds(60));
-            services.AddHttpClient<IGoogleBusinessClient, GoogleBusinessClient>(http => http.Timeout = TimeSpan.FromSeconds(60));
-        }
+        // Os dois modos ficam registrados: a area da Vitta liga/desliga o simulado na hora (SocialOptions.EffectiveDryRun).
+        services.AddSingleton<DryRunMetaClient>();
+        services.AddSingleton<DryRunGoogleClient>();
+        services.AddHttpClient<MetaGraphClient>(http => http.Timeout = TimeSpan.FromSeconds(60));
+        services.AddHttpClient<GoogleBusinessClient>(http => http.Timeout = TimeSpan.FromSeconds(60));
+        services.AddTransient<IMetaClient>(sp => social.EffectiveDryRun ? sp.GetRequiredService<DryRunMetaClient>() : sp.GetRequiredService<MetaGraphClient>());
+        services.AddTransient<IGoogleBusinessClient>(sp =>
+            social.EffectiveDryRun ? sp.GetRequiredService<DryRunGoogleClient>() : sp.GetRequiredService<GoogleBusinessClient>());
         return services;
     }
 }

@@ -22,7 +22,7 @@ public sealed record ImportProspectsCommand(Guid TemplateId, string FileName, St
     : ICommand<Result<ProspectImportResultDto>>;
 
 public sealed class ImportProspectsHandler(
-    IImportTemplateRepository templates,
+    Platform.ImportTemplateSource templates,
     IProspectRepository prospects,
     IProspectImportRepository imports,
     ISpreadsheetReader reader,
@@ -33,7 +33,7 @@ public sealed class ImportProspectsHandler(
 
     public async ValueTask<Result<ProspectImportResultDto>> Handle(ImportProspectsCommand c, CancellationToken ct)
     {
-        var template = await templates.GetByIdAsync(c.TemplateId, ct);
+        var template = await templates.GetAsync(c.TemplateId, ct);
         if (template is null)
         {
             return ImportTemplateErrors.NotFound(c.TemplateId);

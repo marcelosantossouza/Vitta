@@ -44,4 +44,30 @@ internal sealed class JwtTokenService(IOptions<JwtOptions> options, TimeProvider
 
         return new AccessToken(new JsonWebTokenHandler().CreateToken(descriptor), expires);
     }
+
+    /// <summary>Claim "sup" = corretora do modo suporte; a API transforma em administrador daquela corretora.</summary>
+    public AccessToken CreateSupport(User superAdmin, Guid tenantId, TimeSpan lifetime)
+    {
+        var o = options.Value;
+        var expires = time.GetUtcNow().Add(lifetime);
+        var descriptor = new SecurityTokenDescriptor
+        {
+            Issuer = o.Issuer,
+            Audience = o.Audience,
+            Expires = expires.UtcDateTime,
+            Subject = new ClaimsIdentity(
+            [
+                new Claim(JwtRegisteredClaimNames.Sub, superAdmin.Id.ToString()),
+                new Claim(JwtRegisteredClaimNames.Email, superAdmin.Email),
+                new Claim(JwtRegisteredClaimNames.Name, superAdmin.Name),
+                new Claim("role", superAdmin.Role.ToString()),
+                new Claim(SupportClaim, tenantId.ToString()),
+            ]),
+            SigningCredentials = new SigningCredentials(o.SigningKey(), SecurityAlgorithms.HmacSha256),
+        };
+
+        return new AccessToken(new JsonWebTokenHandler().CreateToken(descriptor), expires);
+    }
+
+    public const string SupportClaim = "sup";
 }

@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 
 from app.config import Settings, get_settings
-from app.llm import LlmChoice, LlmClient, LlmUnavailableError
+from app.llm import LlmChoice, LlmClient, LlmUnavailableError, Usage, default_provider
 
 router = APIRouter(prefix="/v1/llm", tags=["llm"])
 
@@ -42,6 +42,7 @@ class TestResponse(CamelModel):
     model: str
     latency_ms: int | None
     message: str
+    usage: Usage | None = None
 
 
 # Sugestoes para a tela. O campo de modelo aceita qualquer id: o botao "Testar conexao" confirma se existe.
@@ -64,7 +65,7 @@ class _Ping(BaseModel):
 @router.get("/providers", response_model=ProvidersResponse, response_model_by_alias=True)
 def providers(settings: Settings = Depends(get_settings)) -> ProvidersResponse:
     return ProvidersResponse(
-        default_provider="groq" if settings.provider == "groq" else "anthropic",
+        default_provider=default_provider(settings),
         default_effort=settings.effort,
         providers=[
             ProviderInfo(
@@ -85,7 +86,7 @@ def test(choice: LlmChoice, settings: Settings = Depends(get_settings)) -> TestR
     llm = LlmClient(settings, choice)
     if not llm.enabled:
         return TestResponse(ok=False, provider=llm.provider, model=llm.model, latency_ms=None,
-                            message="Chave deste provedor não configurada no servidor de IA.")
+                            message="Chave deste provedor não configurada no .env do servidor (serviço de IA).")
     started = time.perf_counter()
     try:
         llm.parse("Você é um verificador de conexão.", 'Responda com {"ok": true}.', _Ping)
@@ -93,4 +94,4 @@ def test(choice: LlmChoice, settings: Settings = Depends(get_settings)) -> TestR
         return TestResponse(ok=False, provider=llm.provider, model=llm.model, latency_ms=None, message=str(exc)[:500])
     elapsed = int((time.perf_counter() - started) * 1000)
     return TestResponse(ok=True, provider=llm.provider, model=llm.model, latency_ms=elapsed,
-                        message="Conexão funcionando.")
+                        message="Conexão funcionando.", usage=llm.usage)

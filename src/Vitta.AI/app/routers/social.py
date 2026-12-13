@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 from app.config import Settings, get_settings
-from app.llm import LlmChoice, LlmClient, LlmUnavailableError
+from app.llm import LlmChoice, LlmClient, LlmUnavailableError, Usage
 
 router = APIRouter(prefix="/v1/social", tags=["social"])
 
@@ -66,6 +66,7 @@ class GeneratedPost(CamelModel):
 class GenerateResponse(CamelModel):
     posts: list[GeneratedPost]
     model: str
+    usage: Usage | None = None
 
 
 class CurrentPost(CamelModel):
@@ -89,6 +90,7 @@ class RewriteRequest(CamelModel):
 class RewriteResponse(CamelModel):
     post: GeneratedPost
     model: str
+    usage: Usage | None = None
 
 
 # Saida estruturada pedida ao LLM (snake_case: e o que o modelo ve no schema).
@@ -227,7 +229,7 @@ def generate(req: GenerateRequest, settings: Settings = Depends(get_settings)) -
     posts = [_clean(p) for p in batch.posts if p.headline.strip() and p.caption.strip()]
     if len(posts) < len(req.slots):
         raise HTTPException(status_code=503, detail=f"A IA devolveu {len(posts)} de {len(req.slots)} posts.")
-    return GenerateResponse(posts=posts[: len(req.slots)], model=f"{llm.provider}/{llm.model}")
+    return GenerateResponse(posts=posts[: len(req.slots)], model=f"{llm.provider}/{llm.model}", usage=llm.usage)
 
 
 @router.post("/rewrite", response_model=RewriteResponse, response_model_by_alias=True)
@@ -240,4 +242,4 @@ def rewrite(req: RewriteRequest, settings: Settings = Depends(get_settings)) -> 
     posts = [_clean(p) for p in batch.posts if p.headline.strip() and p.caption.strip()]
     if not posts:
         raise HTTPException(status_code=503, detail="A IA não devolveu o post.")
-    return RewriteResponse(post=posts[0], model=f"{llm.provider}/{llm.model}")
+    return RewriteResponse(post=posts[0], model=f"{llm.provider}/{llm.model}", usage=llm.usage)

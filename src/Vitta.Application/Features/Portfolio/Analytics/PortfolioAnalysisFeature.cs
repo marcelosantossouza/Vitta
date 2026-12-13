@@ -140,7 +140,9 @@ public sealed class GeneratePortfolioAnalysisHandler(
     IPortfolioChangeClock changes,
     IPortfolioAnalysisRepository analyses,
     IAiService ai,
-    IAiSettingsRepository aiSettings,
+    INotificationSettingsRepository notificationSettings,
+    Platform.AiChoiceResolver aiChoice,
+    Platform.ModuleGate modules,
     IEmailSender email,
     IUserRepository users,
     ITenantRepository tenants,
@@ -155,6 +157,11 @@ public sealed class GeneratePortfolioAnalysisHandler(
 
     public async ValueTask<Result<PortfolioAnalysisDto>> Handle(GeneratePortfolioAnalysisCommand c, CancellationToken ct)
     {
+        if (await modules.EnsureAsync(Domain.Tenants.TenantModule.PortfolioAi, ct) is { IsFailure: true } gate)
+        {
+            return gate.Error;
+        }
+
         var today = time.Today();
         var metrics = PortfolioMetricsCalculator.Compute(await source.LoadAsync(ct), null, Months, today);
         if (!metrics.HasData)
@@ -170,7 +177,7 @@ public sealed class GeneratePortfolioAnalysisHandler(
         try
         {
             var result = await ai.AnalyzePortfolioAsync(
-                new PortfolioAnalysisRequest(brokerName, PortfolioAnalysisFacts.Build(metrics, today), (await aiSettings.GetAsync(ct))?.ToChoice()), ct);
+                new PortfolioAnalysisRequest(brokerName, PortfolioAnalysisFacts.Build(metrics, today), await aiChoice.ResolveAsync(ct)), ct);
             analysis.SetCommentary(result.Summary, result.Highlights, result.Attention, result.Model);
         }
         catch (AiUnavailableException ex)
@@ -192,7 +199,8 @@ public sealed class GeneratePortfolioAnalysisHandler(
 
     private async Task SendAsync(PortfolioAnalysis analysis, PortfolioMetricsDto metrics, string brokerName, CancellationToken ct) =>
         // So administradores da corretora (a analise traz valores de comissao).
-        await PortfolioAnalysisDelivery.SendAsync(email, logger, analysis, metrics, brokerName, await PortfolioAnalysisDelivery.AdminEmailsAsync(users, ct), ct);
+        await PortfolioAnalysisDelivery.SendAsync(email, logger, analysis, metrics, brokerName, await PortfolioAnalysisDelivery.AdminEmailsAsync(users, ct), ct,
+            (await notificationSettings.GetAsync(ct))?.ReplyTo);
 }
 
 /// <summary>Envio por e-mail de uma analise (automatico ou pelo botao), registrando status e destinatarios.</summary>
@@ -209,7 +217,7 @@ public static class PortfolioAnalysisDelivery
 
     public static async Task SendAsync(
         IEmailSender email, ILogger logger, PortfolioAnalysis analysis, PortfolioMetricsDto metrics, string brokerName, IReadOnlyList<string> recipients,
-        CancellationToken ct)
+        CancellationToken ct, string? replyTo = null)
     {
         if (recipients.Count == 0)
         {
@@ -225,7 +233,7 @@ public static class PortfolioAnalysisDelivery
 
         try
         {
-            await email.SendAsync(PortfolioAnalysisEmail.Build(recipients, brokerName, analysis, metrics, email.AppUrl), ct);
+            await email.SendAsync(PortfolioAnalysisEmail.Build(recipients, brokerName, analysis, metrics, email.AppUrl) with { ReplyTo = replyTo }, ct);
             analysis.SetEmail(AnalysisEmailStatus.Sent, recipients);
         }
         catch (EmailSendException ex)
@@ -247,6 +255,7 @@ public sealed class SendPortfolioAnalysisHandler(
     IUserRepository users,
     ITenantRepository tenants,
     ITenantContext tenant,
+    INotificationSettingsRepository notificationSettings,
     IUnitOfWork uow,
     ILogger<SendPortfolioAnalysisHandler> logger) : ICommandHandler<SendPortfolioAnalysisCommand, Result<PortfolioAnalysisDto>>
 {
@@ -270,7 +279,7 @@ public sealed class SendPortfolioAnalysisHandler(
         }
 
         var brokerName = tenant.TenantId is { } tid ? (await tenants.GetByIdAsync(tid, ct))?.Name ?? "Corretora" : "Corretora";
-        await PortfolioAnalysisDelivery.SendAsync(email, logger, analysis, metrics, brokerName, recipients, ct);
+        await PortfolioAnalysisDelivery.SendAsync(email, logger, analysis, metrics, brokerName, recipients, ct, (await notificationSettings.GetAsync(ct))?.ReplyTo);
         await uow.SaveChangesAsync(ct);
         return PortfolioAnalysisDto.From(analysis);
     }
@@ -280,12 +289,14 @@ public sealed class SendPortfolioAnalysisHandler(
 public sealed record RunScheduledPortfolioAnalysisCommand : ICommand<Result<bool>>;
 
 public sealed class RunScheduledPortfolioAnalysisHandler(
-    INotificationSettingsRepository settings, IPortfolioChangeClock changes, IPortfolioAnalysisRepository analyses, ISender sender, TimeProvider time)
+    INotificationSettingsRepository settings, IPortfolioChangeClock changes, IPortfolioAnalysisRepository analyses, ISender sender, TimeProvider time,
+    Platform.ModuleGate modules)
     : ICommandHandler<RunScheduledPortfolioAnalysisCommand, Result<bool>>
 {
     public async ValueTask<Result<bool>> Handle(RunScheduledPortfolioAnalysisCommand c, CancellationToken ct)
     {
-        if (await settings.GetAsync(ct) is { AnalysisEmailEnabled: false })
+        // Sem o modulo (fora do plano): o agendador simplesmente nao gera.
+        if (!await modules.HasAsync(Domain.Tenants.TenantModule.PortfolioAi, ct) || await settings.GetAsync(ct) is { AnalysisEmailEnabled: false })
         {
             return false;
         }

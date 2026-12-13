@@ -42,6 +42,11 @@ export class ImportTemplatesApi {
     return this.http.put<void>(`${this.baseUrl}/${id}`, request);
   }
 
+  /** Copia um modelo da biblioteca da Vitta para a corretora (vira um modelo próprio, editável). */
+  copy(id: string): Observable<IdResponse> {
+    return this.http.post<IdResponse>(`${this.baseUrl}/${id}/copy`, {});
+  }
+
   delete(id: string): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/${id}`);
   }

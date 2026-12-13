@@ -296,6 +296,9 @@ internal static class ImportTemplateEndpoints
             (await s.Send(ToCommand(id, i), ct)).ToNoContent());
         g.MapDelete("/{id:guid}", async (Guid id, ISender s, CancellationToken ct) => (await s.Send(new DeleteImportTemplateCommand(id), ct)).ToNoContent())
             .RequireAuthorization(AuthPolicies.CanDelete);
+        // Copia propria de um modelo da biblioteca da Vitta (para ajustar).
+        g.MapPost("/{id:guid}/copy", async (Guid id, ISender s, CancellationToken ct) =>
+            (await s.Send(new Vitta.Application.Features.Platform.CopyLibraryTemplateCommand(id), ct)).ToCreated("/api/import-templates"));
 
         // Le uma planilha de exemplo e pede para a camada de IA sugerir o modelo (nada e gravado aqui).
         g.MapPost("/analyze", async ([FromForm] ImportTemplateKind kind, [FromForm] string? sheetName, IFormFile file, ISender s, CancellationToken ct) =>
@@ -316,8 +319,7 @@ internal static class ImportTemplateEndpoints
 
 internal static class SettingsEndpoints
 {
-    public sealed record AiSettingsInput(AiProvider Provider, string Model, string Effort);
-    public sealed record NotificationsInput(bool DailyEmailEnabled, IReadOnlyList<string>? Recipients, string SendAt, bool? AnalysisEmailEnabled = null);
+    public sealed record NotificationsInput(bool DailyEmailEnabled, IReadOnlyList<string>? Recipients, string SendAt, bool? AnalysisEmailEnabled = null, string? ReplyTo = null);
     public sealed record LeadPageInput(bool Enabled, string? BrokerName, string? Headline, string? WhatsApp);
     public sealed record SiteInput(
         bool Enabled, string? Host, string? About, string? Address, string? Phone, string? Email, string? Hours,
@@ -327,10 +329,6 @@ internal static class SettingsEndpoints
     {
         var g = app.MapGroup("/settings").WithTags("Configuracoes").RequireAuthorization(AuthPolicies.Admin);
         g.MapGet("/ai", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetAiSettingsQuery(), ct)));
-        g.MapPut("/ai", async (AiSettingsInput i, ISender s, CancellationToken ct) =>
-            (await s.Send(new UpdateAiSettingsCommand(i.Provider, i.Model, i.Effort), ct)).ToNoContent());
-        g.MapPost("/ai/test", async (AiSettingsInput i, ISender s, CancellationToken ct) =>
-            Results.Ok(await s.Send(new TestAiConnectionCommand(i.Provider, i.Model, i.Effort), ct)));
 
         g.MapGet("/lead-page", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetLeadCaptureSettingsQuery(), ct)));
         g.MapPut("/lead-page", async (LeadPageInput i, ISender s, CancellationToken ct) =>
@@ -356,7 +354,7 @@ internal static class SettingsEndpoints
 
         g.MapGet("/notifications", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetNotificationSettingsQuery(), ct)));
         g.MapPut("/notifications", async (NotificationsInput i, ISender s, CancellationToken ct) =>
-            (await s.Send(new UpdateNotificationSettingsCommand(i.DailyEmailEnabled, i.Recipients ?? [], i.SendAt, i.AnalysisEmailEnabled), ct)).ToNoContent());
+            (await s.Send(new UpdateNotificationSettingsCommand(i.DailyEmailEnabled, i.Recipients ?? [], i.SendAt, i.AnalysisEmailEnabled, i.ReplyTo), ct)).ToNoContent());
         g.MapPost("/notifications/send-now", async (ISender s, CancellationToken ct) =>
             (await s.Send(new SendDailyDigestCommand(Scheduled: false), ct)).ToOk());
     }
@@ -464,26 +462,5 @@ internal static class PublicEndpoints
             (await s.Send(new SubmitLeadCommand(i.Name, i.Phone, i.Email, i.City, i.State, i.BirthDate, i.Interest, i.Origin, i.Consent, i.Website), ct))
                 .ToNoContent())
             .RequireRateLimiting(RateLimitPolicy);
-    }
-}
-
-/// <summary>Equipe da Vitta: corretoras.</summary>
-internal static class PlatformEndpoints
-{
-    public sealed record TenantInput(string Name, string Slug, string AdminName, string AdminEmail, string AdminPassword);
-    public sealed record RenameInput(string Name);
-
-    public static void MapPlatformEndpoints(this IEndpointRouteBuilder app)
-    {
-        var g = app.MapGroup("/platform/tenants").WithTags("Plataforma").RequireAuthorization(AuthPolicies.SuperAdmin);
-        g.MapGet("/", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetTenantsQuery(), ct)));
-        g.MapPost("/", async (TenantInput i, ISender s, CancellationToken ct) =>
-            (await s.Send(new CreateTenantCommand(i.Name, i.Slug, i.AdminName, i.AdminEmail, i.AdminPassword), ct)).ToCreated("/api/platform/tenants"));
-        g.MapPut("/{id:guid}", async (Guid id, RenameInput i, ISender s, CancellationToken ct) =>
-            (await s.Send(new RenameTenantCommand(id, i.Name), ct)).ToNoContent());
-        g.MapPost("/{id:guid}/activate", async (Guid id, ISender s, CancellationToken ct) =>
-            (await s.Send(new SetTenantActiveCommand(id, true), ct)).ToNoContent());
-        g.MapPost("/{id:guid}/deactivate", async (Guid id, ISender s, CancellationToken ct) =>
-            (await s.Send(new SetTenantActiveCommand(id, false), ct)).ToNoContent());
     }
 }

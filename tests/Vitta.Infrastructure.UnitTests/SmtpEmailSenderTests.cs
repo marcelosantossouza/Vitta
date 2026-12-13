@@ -12,7 +12,7 @@ public class SmtpEmailSenderTests
         var sender = new SmtpEmailSender(Options.Create(new EmailOptions
         {
             Host = "smtp.gmail.com", Username = "vitta@example.com", Password = "x", From = "vitta@example.com", FromName = "Vitta",
-        }));
+        }), new PlatformRuntime(), new NoUsage());
 
         using var mail = sender.Build(new EmailMessage(["a@x.com", "b@x.com"], "Assunto", "<p>Oi</p>", "Oi"), "a@x.com");
 
@@ -22,5 +22,25 @@ public class SmtpEmailSenderTests
         Assert.Equal("Vitta", mail.From!.DisplayName);
         Assert.Equal("<mailto:vitta@example.com?subject=Descadastrar>", mail.Headers["List-Unsubscribe"]);
         Assert.Equal("text/html", Assert.Single(mail.AlternateViews).ContentType.MediaType);
+    }
+
+    [Fact]
+    public void Build_UsesTenantReplyTo_AndPlatformFromName()
+    {
+        var runtime = new PlatformRuntime { EmailFromName = "Equipe Vitta" };
+        var sender = new SmtpEmailSender(Options.Create(new EmailOptions
+        {
+            Host = "smtp.gmail.com", Username = "vitta@example.com", Password = "x", From = "vitta@example.com", FromName = "Vitta",
+        }), runtime, new NoUsage());
+
+        using var mail = sender.Build(new EmailMessage(["a@x.com"], "Assunto", "<p>Oi</p>", "Oi", ReplyTo: "contato@corretora.com"), "a@x.com");
+
+        Assert.Equal("contato@corretora.com", Assert.Single(mail.ReplyToList).Address);
+        Assert.Equal("Equipe Vitta", mail.From!.DisplayName);
+    }
+
+    private sealed class NoUsage : Vitta.Application.Abstractions.Platform.IUsageRecorder
+    {
+        public Task RecordAsync(string metric, long count = 1, long inputTokens = 0, long outputTokens = 0, CancellationToken ct = default) => Task.CompletedTask;
     }
 }

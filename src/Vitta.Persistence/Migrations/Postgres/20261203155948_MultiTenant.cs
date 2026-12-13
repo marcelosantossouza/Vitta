@@ -12,7 +12,7 @@ namespace Vitta.Persistence.Migrations.Postgres
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            // Ajustado a mao: TenantId entra com valor padrao = ARGleidson Corretora (corretora criada abaixo), entao
+            // Ajustado a mao: TenantId entra com valor padrao = Minha Corretora (corretora criada abaixo), entao
             // TODOS os dados que ja existem (inclusive usuarios) passam a ser dela numa so operacao.
             migrationBuilder.DropIndex(
                 name: "IX_site_images_Kind",
@@ -177,7 +177,7 @@ namespace Vitta.Persistence.Migrations.Postgres
                 schema: "vitta",
                 table: "tenants",
                 columns: new[] { "Id", "CreatedAt", "IsActive", "Name", "Slug", "UpdatedAt" },
-                values: new object[] { new Guid("0199a000-0000-7000-8000-0000000000b1"), new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), true, "ARGleidson Corretora", "argleidson", null });
+                values: new object[] { new Guid("0199a000-0000-7000-8000-0000000000b1"), new DateTimeOffset(new DateTime(2026, 12, 3, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)), true, "Minha Corretora", "corretora", null });
 
             migrationBuilder.CreateIndex(
                 name: "IX_users_TenantId",

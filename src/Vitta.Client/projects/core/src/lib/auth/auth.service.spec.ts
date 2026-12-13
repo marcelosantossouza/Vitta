@@ -39,7 +39,7 @@ describe('AuthService', () => {
     expect(JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY)!).accessToken).toBe('abc');
   });
 
-  it('pagina inicial: painel para a corretora, corretoras para a equipe da Vitta', () => {
+  it('pagina inicial: painel para a corretora, area da Vitta para a equipe', () => {
     localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ accessToken: 'a', expiresAt: inFuture(), user: { ...user, role: 'Admin' } }));
     expect(setup().service.homeUrl()).toBe('/painel');
 
@@ -48,7 +48,28 @@ describe('AuthService', () => {
     const { service } = setup();
     expect(service.isSuperAdmin()).toBe(true);
     expect(service.isAdmin()).toBe(false);
-    expect(service.homeUrl()).toBe('/plataforma');
+    expect(service.homeUrl()).toBe('/vitta');
+  });
+
+  it('suporte: guarda a sessao da equipe e volta para ela ao sair', () => {
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ accessToken: 'super', expiresAt: inFuture(), user: { ...user, role: 'SuperAdmin' } }));
+    const { service } = setup();
+    service.startSupport({ accessToken: 'sup', expiresAt: inFuture(), user: { ...user, role: 'Admin', mustChangePassword: false, support: true, tenantName: 'Corretora X' } });
+
+    expect(service.token).toBe('sup');
+    expect(service.isSupport()).toBe(true);
+    expect(service.isAdmin()).toBe(true);
+
+    expect(service.endSupport()).toBe(true);
+    expect(service.token).toBe('super');
+    expect(service.isSuperAdmin()).toBe(true);
+  });
+
+  it('modulos: sem lista libera; com lista, so o que esta nela', () => {
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ accessToken: 'a', expiresAt: inFuture(), user: { ...user, role: 'Admin', modules: ['PortfolioAi'] } }));
+    const { service } = setup();
+    expect(service.hasModule('PortfolioAi')).toBe(true);
+    expect(service.hasModule('SocialAi')).toBe(false);
   });
 
   it('restaura sessao valida do localStorage', () => {

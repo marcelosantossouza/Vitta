@@ -53,10 +53,11 @@ services:
       Auth__SuperAdmin__Password: ${SUPERADMIN_PASSWORD:-}
       # Cada corretora ganha {slug}.<dominio base>; o dominio principal mostra a corretora padrao.
       Tenancy__BaseDomain: ${TENANCY_BASE_DOMAIN:-${VITTA_DOMAIN}}
-      Tenancy__DefaultSlug: ${TENANCY_DEFAULT_SLUG:-argleidson}
+      # Corretora mostrada no dominio principal (vazio = so a pagina da Vitta). Ex.: o slug da primeira corretora.
+      Tenancy__DefaultSlug: ${TENANCY_DEFAULT_SLUG:-}
       Cors__Origins__0: https://${VITTA_DOMAIN}
       TZ: America/Sao_Paulo
-      # E-mail diario (Configuracoes > E-mail diario). Hostinger: smtp.hostinger.com, porta 587.
+      # E-mail da plataforma (resumos, analises, comunicados). Gmail: smtp.gmail.com, porta 587, senha de app.
       Email__Host: ${SMTP_HOST:-}
       Email__Port: ${SMTP_PORT:-587}
       Email__Username: ${SMTP_USERNAME:-}
@@ -74,6 +75,10 @@ services:
       Social__Google__ClientSecret: ${GOOGLE_CLIENT_SECRET:-}
       # Fotos dos posts (gratis em https://www.pexels.com/api/). Vazio = arte so com a cor da marca.
       Social__Photos__PexelsApiKey: ${PEXELS_API_KEY:-}
+      # Area da Vitta > Saude: le os backups (so leitura) e o resultado de scripts/restore-test.sh.
+      Backup__Directory: /backups
+    volumes:
+      - ./backups:/backups:ro
 
   backup:
     image: vitta-backup:latest

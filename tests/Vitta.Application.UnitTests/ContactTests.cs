@@ -74,6 +74,7 @@ public class ContactTests
         public Task<bool> AnySuperAdminAsync(CancellationToken ct = default) => Task.FromResult(users.Any(u => u.IsSuperAdmin));
         public Task<IReadOnlyList<User>> ListAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<User>>(users);
         public Task<int> CountActiveAdminsAsync(CancellationToken ct = default) => Task.FromResult(0);
+        public Task<IReadOnlyList<User>> ListSuperAdminsAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<User>>(users.Where(u => u.IsSuperAdmin).ToList());
         public void Add(User user) { }
     }
 }
