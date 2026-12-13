@@ -145,6 +145,8 @@
           }
         </section>
 
+        <vt-billing-panel [tenantId]="d.tenant.id" />
+
         <section class="card block">
           <h2><vt-icon name="image" [size]="18" /> Marca da corretora
             @if (d.brand && !d.brand.chosen) { <span class="badge badge--warning">Ainda não escolhida</span> }</h2>

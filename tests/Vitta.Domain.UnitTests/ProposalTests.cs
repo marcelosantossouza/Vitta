@@ -65,3 +65,46 @@ public sealed class ProposalTests
         Assert.False(p.IsExpired(Today.AddDays(16)));
     }
 }
+
+public sealed class BillingTests
+{
+    private static readonly DateOnly Today = new(2026, 12, 13);
+
+    [Theory]
+    [InlineData("529.982.247-25", "52998224725")]
+    [InlineData("11.222.333/0001-81", "11222333000181")]
+    [InlineData("111.111.111-11", null)]
+    [InlineData("529.982.247-26", null)]
+    [InlineData("123", null)]
+    public void TaxDocument_ValidatesCpfAndCnpj(string input, string? expected) => Assert.Equal(expected, TaxDocument.Normalize(input));
+
+    [Fact]
+    public void Subscription_State_OverdueWarningThenReadOnly_CanceledBlocks()
+    {
+        var s = Subscription.Create(Guid.NewGuid(), "simulado", "cus", "52998224725", DateTimeOffset.UtcNow);
+        s.Start("sub", PaymentMethod.Pix, BillingCycle.Annual, 1970, Today, DateTimeOffset.UtcNow);
+        Assert.Equal(BillingState.Ok, s.State(Today, 10));
+        Assert.Equal(164.17m, s.MonthlyEquivalent);
+
+        s.Reconcile(Today.AddDays(-9));
+        Assert.Equal(BillingState.Warning, s.State(Today, 10));
+        Assert.Equal(BillingState.ReadOnly, s.State(Today.AddDays(1), 10));
+        Assert.True(Subscription.Blocks(s.State(Today.AddDays(1), 10)));
+
+        s.Reconcile(null);
+        Assert.Equal(BillingState.Ok, s.State(Today.AddDays(1), 10));
+
+        s.Cancel("saiu", DateTimeOffset.UtcNow);
+        s.Reconcile(Today); // cancelada nao volta sozinha
+        Assert.Equal(BillingState.Canceled, s.State(Today, 10));
+    }
+
+    [Fact]
+    public void Settings_Validate()
+    {
+        Assert.True(BillingSettings.Default.Validate().IsSuccess);
+        Assert.True((BillingSettings.Default with { ReadOnlyAfterDays = 0 }).Validate().IsFailure);
+        Assert.True((BillingSettings.Default with { IssRate = 11 }).Validate().IsFailure);
+        Assert.True((BillingSettings.Default with { ServiceInvoiceEnabled = true, ServiceDescription = " " }).Normalized().Validate().IsFailure);
+    }
+}

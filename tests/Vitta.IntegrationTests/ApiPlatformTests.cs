@@ -434,3 +434,155 @@ public sealed class ApiProposalTests(ApiTenancyTests.Api api) : IClassFixture<Ap
         Assert.Equal(HttpStatusCode.Unauthorized, (await Client().GetAsync("/api/platform/proposals")).StatusCode);
     }
 }
+
+/// <summary>Cobranca (#19) com o gateway simulado e webhooks no formato do Asaas.</summary>
+public sealed class ApiBillingTests(ApiTenancyTests.Api api) : IClassFixture<ApiTenancyTests.Api>
+{
+    private const string Password = "Senha@forte1";
+    private const string WebhookToken = "token-do-webhook-de-teste";
+    private const string Cpf = "529.982.247-25";
+
+    private HttpClient Client(string? token = null)
+    {
+        var http = api.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://vitta.test") });
+        if (token is not null)
+        {
+            http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+
+        return http;
+    }
+
+    private async Task<string> LoginAsync(string email)
+    {
+        var res = await Client().PostAsJsonAsync("/api/auth/login", new { email, password = Password });
+        return (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString()!;
+    }
+
+    private async Task<(HttpClient Super, Guid Id, HttpClient Admin)> CreateAsync(string status = "Active")
+    {
+        var super = Client(await LoginAsync("equipe@vitta.test"));
+        var slug = "cobra-" + Guid.NewGuid().ToString("N")[..6];
+        var res = await super.PostAsJsonAsync("/api/platform/tenants",
+            new { name = "Cobrança " + slug, slug, adminName = "Admin", adminEmail = $"a@{slug}.test", adminPassword = Password, status, plan = "Medium" });
+        Assert.Equal(HttpStatusCode.Created, res.StatusCode);
+        var id = (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        return (super, id, Client(await LoginAsync($"a@{slug}.test")));
+    }
+
+    private async Task<HttpResponseMessage> WebhookAsync(string json, string? token = WebhookToken)
+    {
+        var http = Client();
+        var req = new HttpRequestMessage(HttpMethod.Post, "/api/billing/webhook") { Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json") };
+        if (token is not null)
+        {
+            req.Headers.Add("asaas-access-token", token);
+        }
+
+        return await http.SendAsync(req);
+    }
+
+    private static string Payment(string evt, string id, Guid tenant, string status, DateOnly due, decimal value = 197) =>
+        JsonSerializer.Serialize(new
+        {
+            @event = evt,
+            payment = new
+            {
+                id, customer = "cus_x", subscription = "sub_x", value, billingType = "PIX", status, dueDate = due.ToString("yyyy-MM-dd"),
+                paymentDate = status == "RECEIVED" ? DateTime.UtcNow.ToString("yyyy-MM-dd") : null, invoiceUrl = "https://sandbox.asaas.com/i/" + id,
+                externalReference = tenant.ToString(), description = "Vitta - plano Média (mensal)",
+            },
+        });
+
+    private static Task<HttpResponseMessage> WriteAsync(HttpClient admin) =>
+        admin.PostAsJsonAsync("/api/clients", new { name = "Cliente teste", document = (string?)null });
+
+    [Fact]
+    public async Task Admin_StartsSubscription_ThenOverdue_GoesReadOnly_AndPaymentUnlocks()
+    {
+        var (_, id, admin) = await CreateAsync();
+        var start = await admin.PostAsJsonAsync("/api/my-plan/billing/start", new { method = "Pix", taxId = Cpf });
+        Assert.Equal(HttpStatusCode.OK, start.StatusCode);
+        var b = await start.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Simulated", b.GetProperty("mode").GetString());
+        var sub = b.GetProperty("subscription");
+        Assert.Equal("Ok", sub.GetProperty("state").GetString());
+        Assert.Equal(197m, sub.GetProperty("amount").GetDecimal());
+        Assert.Equal("***.982.247-**", sub.GetProperty("taxId").GetString());
+        var invoices = b.GetProperty("invoices").EnumerateArray().ToList();
+        Assert.Contains(invoices, i => i.GetProperty("kind").GetString() == "Setup" && i.GetProperty("amount").GetDecimal() == 300m);
+        Assert.Contains(invoices, i => i.GetProperty("kind").GetString() == "Subscription" && i.GetProperty("status").GetString() == "Pending");
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync("/api/my-plan/billing/start", new { method = "Pix", taxId = Cpf })).StatusCode);
+
+        // Venceu ha 3 dias: aviso, ainda edita.
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        Assert.Equal(HttpStatusCode.OK, (await WebhookAsync(Payment("PAYMENT_OVERDUE", "pay_a1", id, "OVERDUE", today.AddDays(-3)))).StatusCode);
+        var warn = await admin.GetFromJsonAsync<JsonElement>("/api/my-plan/billing");
+        Assert.Equal("Warning", warn.GetProperty("subscription").GetProperty("state").GetString());
+        var limit = warn.GetProperty("readOnlyAfterDays").GetInt32(); // outro teste da classe pode mudar a regra
+        Assert.Equal(limit - 3, warn.GetProperty("subscription").GetProperty("readOnlyInDays").GetInt32());
+        Assert.NotEqual(HttpStatusCode.Forbidden, (await WriteAsync(admin)).StatusCode);
+
+        // Fatura mais antiga venceu alem do limite: so leitura (le, mas nao grava; nada e apagado).
+        await WebhookAsync(Payment("PAYMENT_OVERDUE", "pay_a0", id, "OVERDUE", today.AddDays(-limit - 2)));
+        var blocked = await WriteAsync(admin);
+        Assert.Equal(HttpStatusCode.Forbidden, blocked.StatusCode);
+        Assert.Contains("só leitura", await blocked.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync("/api/clients")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync("/api/my-plan/billing")).StatusCode);
+
+        // Pagou as duas: volta a editar.
+        await WebhookAsync(Payment("PAYMENT_RECEIVED", "pay_a0", id, "RECEIVED", today.AddDays(-limit - 2)));
+        await WebhookAsync(Payment("PAYMENT_RECEIVED", "pay_a1", id, "RECEIVED", today.AddDays(-3)));
+        var ok = await admin.GetFromJsonAsync<JsonElement>("/api/my-plan/billing");
+        Assert.Equal("Ok", ok.GetProperty("subscription").GetProperty("state").GetString());
+        Assert.NotEqual(HttpStatusCode.Forbidden, (await WriteAsync(admin)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Webhook_RequiresToken_AndIgnoresUnknownCharges()
+    {
+        var body = Payment("PAYMENT_RECEIVED", "pay_zz", Guid.NewGuid(), "RECEIVED", DateOnly.FromDateTime(DateTime.UtcNow));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await WebhookAsync(body, token: null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await WebhookAsync(body, token: "errado")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await WebhookAsync(body)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await WebhookAsync("não é json")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Super_StartsForTrialTenant_PaymentEndsTrial_CancelMakesReadOnly_FinanceShowsIt()
+    {
+        var (super, id, admin) = await CreateAsync(status: "Trial");
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await super.PostAsJsonAsync($"/api/platform/tenants/{id}/billing/start", new { method = "Boleto", taxId = "111.111.111-11" })).StatusCode);
+        var start = await super.PostAsJsonAsync($"/api/platform/tenants/{id}/billing/start", new { method = "Boleto", taxId = "11.222.333/0001-81", setupFee = 0 });
+        Assert.Equal(HttpStatusCode.OK, start.StatusCode);
+        var b = await start.Content.ReadFromJsonAsync<JsonElement>();
+        var first = b.GetProperty("invoices").EnumerateArray().Single();
+        Assert.Equal("Subscription", first.GetProperty("kind").GetString());
+
+        // Gateway simulado: a equipe "paga" a fatura -> corretora sai do teste gratis.
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await super.PostAsJsonAsync($"/api/platform/finance/invoices/{first.GetProperty("id").GetGuid()}/simulate", new { status = "Paid" })).StatusCode);
+        var tenant = await super.GetFromJsonAsync<JsonElement>($"/api/platform/tenants/{id}");
+        Assert.Equal("Active", tenant.GetProperty("tenant").GetProperty("status").GetString());
+
+        var finance = await super.GetFromJsonAsync<JsonElement>("/api/platform/finance");
+        Assert.True(finance.GetProperty("receivedThisMonth").GetDecimal() >= 197m);
+        Assert.Contains(finance.GetProperty("subscriptions").EnumerateArray(), s => s.GetProperty("tenantId").GetGuid() == id);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await super.PostAsJsonAsync($"/api/platform/tenants/{id}/billing/cancel", new { reason = "Pediu para sair" })).StatusCode);
+        var blocked = await WriteAsync(admin);
+        Assert.Equal(HttpStatusCode.Forbidden, blocked.StatusCode);
+        Assert.Contains("cancelada", await blocked.Content.ReadAsStringAsync());
+        finance = await super.GetFromJsonAsync<JsonElement>("/api/platform/finance");
+        Assert.Contains(finance.GetProperty("canceled").EnumerateArray(), s => s.GetProperty("tenantId").GetGuid() == id && s.GetProperty("cancelReason").GetString() == "Pediu para sair");
+
+        // Regras: dias ate so leitura e nota fiscal.
+        var rules = new { readOnlyAfterDays = 15, serviceInvoiceEnabled = true, serviceDescription = "Licença Vitta", municipalServiceCode = "01.07", issRate = 2, serviceInvoiceNotes = (string?)null };
+        Assert.Equal(HttpStatusCode.NoContent, (await super.PutAsJsonAsync("/api/platform/finance/settings", rules)).StatusCode);
+        Assert.Equal(15, (await super.GetFromJsonAsync<JsonElement>("/api/platform/finance")).GetProperty("settings").GetProperty("readOnlyAfterDays").GetInt32());
+        Assert.Equal(HttpStatusCode.BadRequest, (await super.PutAsJsonAsync("/api/platform/finance/settings", rules with { readOnlyAfterDays = 0 })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync("/api/platform/finance")).StatusCode);
+    }
+}

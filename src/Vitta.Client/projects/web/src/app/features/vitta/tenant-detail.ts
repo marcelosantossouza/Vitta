@@ -5,6 +5,7 @@ import {
   PlanCatalog, PlanTier, PlatformApi, problemMessage,
   TENANT_STATUS_LABELS, TenantDetailDto, TenantModule, TenantStatus, TenantUserDto, USER_ROLE_LABELS,
 } from '@vitta/core';
+import { BillingPanel } from '../../shared/billing-panel';
 import { BrandPicker } from '../../shared/brand-picker';
 import { Icon } from '../../shared/icon';
 import { resizeImage } from '../../shared/image-resize';
@@ -15,7 +16,7 @@ import { ago, compact, dateTime, generatePassword, num, slugify, statusBadge, wh
 /** Detalhe da corretora na area da Vitta: dados editaveis, numeros, usuarios, IA, suporte e auditoria. */
 @Component({
   selector: 'vt-tenant-detail',
-  imports: [Icon, RouterLink, AiChoicePicker, BrandPicker],
+  imports: [Icon, RouterLink, AiChoicePicker, BrandPicker, BillingPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tenant-detail.html',
   styleUrl: './tenant-detail.scss',

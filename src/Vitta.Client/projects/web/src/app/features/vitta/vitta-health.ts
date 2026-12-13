@@ -4,7 +4,7 @@ import { Icon } from '../../shared/icon';
 import { ToastService } from '../../shared/toast.service';
 import { ago, dateTime, HEALTH_BADGE, HEALTH_LABEL } from './vitta-shared';
 
-const JOB_LABELS: Record<string, string> = { digest: 'Resumo diário por e-mail', analysis: 'Análise da carteira com IA', social: 'Publicação nas redes sociais' };
+const JOB_LABELS: Record<string, string> = { digest: 'Resumo diário por e-mail', analysis: 'Análise da carteira com IA', social: 'Publicação nas redes sociais', plans: 'Porte das corretoras', billing: 'Valor das assinaturas' };
 
 /** Saude da plataforma: servicos, backup, teste de restauracao e agendadores. */
 @Component({

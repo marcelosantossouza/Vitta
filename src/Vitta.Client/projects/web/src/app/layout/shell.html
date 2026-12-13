@@ -92,7 +92,13 @@
       <button class="btn btn--sm" type="button" (click)="exitSupport()">Sair do suporte</button>
     </div>
   }
-  @if (planNotice(); as n) {
+  @if (billingNotice(); as n) {
+    <div class="announcement announcement--plan" [class.announcement--danger]="n.danger" role="alert">
+      <vt-icon [name]="n.icon" [size]="16" />
+      <div><strong>{{ n.title }}</strong><p>{{ n.text }}</p></div>
+      @if (isAdmin()) { <a class="btn btn--sm" routerLink="/meu-plano">Ver faturas</a> }
+    </div>
+  } @else if (planNotice(); as n) {
     <div class="announcement announcement--plan" role="note">
       <vt-icon [name]="n.icon" [size]="16" />
       <div><strong>{{ n.title }}</strong><p>{{ n.text }}</p></div>

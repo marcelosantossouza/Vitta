@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, startWith } from 'rxjs';
-import { AnnouncementDto, AuthService, PlanApi, TenantPlanDto, PlatformSharedApi, SUPER_ADMIN_HOME, TenantModule, USER_ROLE_LABELS } from '@vitta/core';
+import { AnnouncementDto, AuthService, BillingApi, BillingDto, PlanApi, TenantPlanDto, PlatformSharedApi, SUPER_ADMIN_HOME, TenantModule, USER_ROLE_LABELS } from '@vitta/core';
 import { Icon, IconName } from '../shared/icon';
 import { BrandStore } from '../shared/brand-store';
 import { BrandWelcome } from './brand-welcome';
@@ -99,6 +99,7 @@ export class Shell {
       items: [
         { path: '/vitta/corretoras', label: 'Corretoras', icon: 'building' },
         { path: '/vitta/propostas', label: 'Propostas', icon: 'clipboard' },
+        { path: '/vitta/financeiro', label: 'Financeiro', icon: 'trending-up' },
         { path: '/vitta/planos', label: 'Planos e preços', icon: 'money' },
         { path: '/vitta/comunicados', label: 'Comunicados', icon: 'megaphone' },
       ],
@@ -145,6 +146,22 @@ export class Shell {
     return null;
   });
 
+  /** Aviso da cobranca (#19) para todos da corretora: atraso, so leitura ou assinatura cancelada. */
+  private readonly billing = signal<BillingDto | null>(null);
+  protected readonly billingNotice = computed<{ icon: IconName; title: string; text: string; danger: boolean } | null>(() => {
+    const s = this.billing()?.subscription;
+    if (!s || this.auth.isSupport() || this.onPlanPage()) return null;
+    const who = this.auth.isAdmin() ? 'Regularize em Meu plano.' : 'Avise o administrador da corretora.';
+    if (s.state === 'Warning')
+      return { icon: 'alert', danger: false, title: `Pagamento em atraso há ${s.daysOverdue} dia(s)`,
+        text: `Em ${s.readOnlyInDays ?? 0} dia(s) o sistema fica só leitura (nada é apagado). ${who}` };
+    if (s.state === 'ReadOnly')
+      return { icon: 'alert', danger: true, title: 'Sistema só leitura por falta de pagamento', text: `Seus dados estão guardados e dá para consultar tudo. ${who}` };
+    if (s.state === 'Canceled')
+      return { icon: 'info', danger: true, title: 'Assinatura cancelada: sistema só leitura', text: `Seus dados estão guardados. ${who}` };
+    return null;
+  });
+
   protected locked(item: NavItem): boolean {
     return !!item.module && !this.auth.hasModule(item.module);
   }
@@ -152,6 +169,7 @@ export class Shell {
   /** Marca da corretora (cor e logo no topo do menu). */
   protected readonly brandStore = inject(BrandStore);
   private readonly planApi = inject(PlanApi);
+  private readonly billingApi = inject(BillingApi);
   protected readonly brandColor = computed(() => this.brandStore.brand()?.color ?? null);
   /** Primeiro acesso do administrador: pergunta cor e logo (nao no modo suporte). */
   protected readonly askBrand = computed(() =>
@@ -178,6 +196,7 @@ export class Shell {
     if (!this.auth.isSuperAdmin()) {
       this.brandStore.load();
       if (this.auth.isAdmin()) this.planApi.mine().subscribe({ next: d => this.plan.set(d.status), error: () => undefined });
+      this.billingApi.mine().subscribe({ next: d => this.billing.set(d), error: () => undefined });
       this.shared.announcements().subscribe({
         next: list => this.announcements.set(list.filter(a => !this.dismissed().includes(a.id))),
         error: () => undefined,

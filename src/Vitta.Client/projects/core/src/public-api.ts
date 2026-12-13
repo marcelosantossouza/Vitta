@@ -23,6 +23,7 @@ export * from './lib/models/social';
 export * from './lib/models/brand';
 export * from './lib/models/plan';
 export * from './lib/models/proposal';
+export * from './lib/models/billing';
 
 export * from './lib/api/auth-api';
 export * from './lib/api/dashboard-api';
@@ -42,6 +43,7 @@ export * from './lib/api/social-api';
 export * from './lib/api/brand-api';
 export * from './lib/api/plan-api';
 export * from './lib/api/proposal-api';
+export * from './lib/api/billing-api';
 
 export * from './lib/auth/auth.service';
 export * from './lib/auth/auth.interceptor';

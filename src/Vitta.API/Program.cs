@@ -82,6 +82,7 @@ builder.Services.AddHostedService<Vitta.API.Infrastructure.DailyDigestScheduler>
 builder.Services.AddHostedService<Vitta.API.Infrastructure.SocialPublishScheduler>();
 builder.Services.AddHostedService<Vitta.API.Infrastructure.PortfolioAnalysisScheduler>();
 builder.Services.AddHostedService<Vitta.API.Infrastructure.PlanUsageScheduler>();
+builder.Services.AddHostedService<Vitta.API.Infrastructure.BillingScheduler>();
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
@@ -133,7 +134,8 @@ api.MapPlatformEndpoints(); // area da Vitta (superadmin)
 api.MapPlatformSharedEndpoints(); // saida do suporte, avisos e logos
 
 // Dia a dia: so usuarios de corretora (o banco ja filtra pela corretora do token).
-var secured = api.MapGroup("").RequireAuthorization(AuthPolicies.TenantMember);
+var secured = api.MapGroup("").RequireAuthorization(AuthPolicies.TenantMember)
+    .AddEndpointFilter<Vitta.API.Infrastructure.ReadOnlyBillingFilter>(); // inadimplente alem do limite: so leitura (#19)
 secured.MapDashboardEndpoints();
 secured.MapClientEndpoints();
 secured.MapPolicyEndpoints();

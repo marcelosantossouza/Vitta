@@ -29,7 +29,62 @@ internal sealed class PlatformSettingsConfiguration : IEntityTypeConfiguration<P
                     (a, c) => JsonSerializer.Serialize(a, PlanJson.Options) == JsonSerializer.Serialize(c, PlanJson.Options),
                     v => v == null ? 0 : JsonSerializer.Serialize(v, PlanJson.Options).GetHashCode(),
                     v => v == null ? null : JsonSerializer.Deserialize<PlanCatalog>(JsonSerializer.Serialize(v, PlanJson.Options), PlanJson.Options)));
+        b.Ignore(x => x.Billing);
+        b.Property(x => x.BillingSettings)
+            .HasColumnName("Billing")
+            .HasConversion(
+                v => v == null ? null : JsonSerializer.Serialize(v, PlanJson.Options),
+                v => v == null ? null : JsonSerializer.Deserialize<BillingSettings>(v, PlanJson.Options),
+                new ValueComparer<BillingSettings?>(
+                    (a, c) => JsonSerializer.Serialize(a, PlanJson.Options) == JsonSerializer.Serialize(c, PlanJson.Options),
+                    v => v == null ? 0 : JsonSerializer.Serialize(v, PlanJson.Options).GetHashCode(),
+                    v => v == null ? null : JsonSerializer.Deserialize<BillingSettings>(JsonSerializer.Serialize(v, PlanJson.Options), PlanJson.Options)));
         b.Ignore(x => x.DomainEvents);
+    }
+}
+
+internal sealed class SubscriptionConfiguration : IEntityTypeConfiguration<Subscription>
+{
+    public void Configure(EntityTypeBuilder<Subscription> b)
+    {
+        b.ToTable("billing_subscriptions");
+        b.HasKey(x => x.Id);
+        b.HasIndex(x => x.TenantId).IsUnique();
+        b.HasIndex(x => x.ExternalId);
+        b.HasIndex(x => x.CustomerId);
+        b.Property(x => x.Gateway).HasMaxLength(20);
+        b.Property(x => x.CustomerId).HasMaxLength(80);
+        b.Property(x => x.ExternalId).HasMaxLength(80);
+        b.Property(x => x.TaxId).HasMaxLength(14);
+        b.Property(x => x.Method).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.Cycle).HasConversion<string>().HasMaxLength(10);
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+        b.Property(x => x.Amount).HasPrecision(12, 2);
+        b.Property(x => x.CancelReason).HasMaxLength(300);
+        b.Ignore(x => x.MonthlyEquivalent);
+        b.HasOne<Domain.Tenants.Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
+{
+    public void Configure(EntityTypeBuilder<Invoice> b)
+    {
+        b.ToTable("billing_invoices");
+        b.HasKey(x => x.Id);
+        b.HasIndex(x => x.ExternalId).IsUnique();
+        b.HasIndex(x => x.TenantId);
+        b.Property(x => x.ExternalId).HasMaxLength(80);
+        b.Property(x => x.SubscriptionExternalId).HasMaxLength(80);
+        b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.Description).HasMaxLength(200);
+        b.Property(x => x.Amount).HasPrecision(12, 2);
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+        b.Property(x => x.Method).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.PayUrl).HasMaxLength(500);
+        b.Property(x => x.ServiceInvoiceId).HasMaxLength(80);
+        b.Property(x => x.ServiceInvoiceUrl).HasMaxLength(500);
+        b.HasOne<Domain.Tenants.Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 

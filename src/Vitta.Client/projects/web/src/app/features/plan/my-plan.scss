@@ -48,3 +48,5 @@
   li { display: flex; gap: 0.45rem; align-items: flex-start; vt-icon { color: var(--vt-primary); margin-top: 2px; flex-shrink: 0; } } }
 .foot { margin-top: 1rem; }
 @media (max-width: 1000px) { .top, .options { grid-template-columns: 1fr; } }
+
+.billing { display: block; margin-top: 1rem; }

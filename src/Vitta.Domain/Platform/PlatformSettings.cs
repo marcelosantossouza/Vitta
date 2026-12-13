@@ -37,6 +37,25 @@ public sealed class PlatformSettings : AggregateRoot
 
     public PlanCatalog Plans => PlanCatalog ?? Platform.PlanCatalog.Default;
 
+    /// <summary>Regras da cobranca (nulo = <see cref="BillingSettings.Default"/>).</summary>
+    public BillingSettings? BillingSettings { get; private set; }
+
+    public BillingSettings Billing => BillingSettings ?? Platform.BillingSettings.Default;
+
+    public Result SetBilling(BillingSettings settings)
+    {
+        var normalized = settings.Normalized();
+        var valid = normalized.Validate();
+        if (valid.IsFailure)
+        {
+            return valid;
+        }
+
+        BillingSettings = normalized;
+        Touch();
+        return Result.Success();
+    }
+
     public Result SetPlans(PlanCatalog catalog)
     {
         var normalized = catalog.Normalized();

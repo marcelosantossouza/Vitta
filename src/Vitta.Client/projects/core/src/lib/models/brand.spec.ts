@@ -16,3 +16,15 @@ describe('marca da corretora', () => {
     expect(looksLikeVitta('#334155')).toBe(false);
   });
 });
+
+import { validTaxId } from './billing';
+
+describe('validTaxId', () => {
+  it('aceita CPF e CNPJ válidos e recusa os inválidos', () => {
+    expect(validTaxId('529.982.247-25')).toBe(true);
+    expect(validTaxId('11.222.333/0001-81')).toBe(true);
+    expect(validTaxId('111.111.111-11')).toBe(false);
+    expect(validTaxId('529.982.247-26')).toBe(false);
+    expect(validTaxId('123')).toBe(false);
+  });
+});

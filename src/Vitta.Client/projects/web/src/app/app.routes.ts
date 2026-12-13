@@ -76,6 +76,7 @@ export const routes: Routes = [
           { path: 'modelos', title: 'Modelos de planilha — Vitta', loadComponent: () => import('./features/vitta/vitta-templates').then(m => m.VittaTemplates) },
           { path: 'modelos/novo', title: 'Novo modelo — Vitta', data: { library: true }, loadComponent: () => import('./features/import-templates/template-wizard').then(m => m.TemplateWizard) },
           { path: 'modelos/:id', title: 'Editar modelo — Vitta', data: { library: true }, loadComponent: () => import('./features/import-templates/template-wizard').then(m => m.TemplateWizard) },
+          { path: 'financeiro', title: 'Financeiro — Vitta', loadComponent: () => import('./features/vitta/vitta-finance').then(m => m.VittaFinance) },
           { path: 'propostas', title: 'Propostas — Vitta', loadComponent: () => import('./features/vitta/proposals-page').then(m => m.ProposalsPage) },
           { path: 'propostas/nova', title: 'Nova proposta — Vitta', loadComponent: () => import('./features/vitta/proposal-editor').then(m => m.ProposalEditor) },
           { path: 'propostas/:id', title: 'Proposta — Vitta', loadComponent: () => import('./features/vitta/proposal-editor').then(m => m.ProposalEditor) },

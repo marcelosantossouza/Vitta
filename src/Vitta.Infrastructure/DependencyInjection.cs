@@ -46,6 +46,29 @@ public static class DependencyInjection
         services.AddSingleton<ISecretProtector, AesGcmSecretProtector>();
         services.AddSingleton<IPostArtRenderer, PostArtRenderer>();
         services.AddSingleton<Application.Features.Platform.IProposalPdfRenderer, Platform.ProposalPdfRenderer>();
+
+        // Cobranca (#19): Asaas com a chave do .env; sem chave, simulado (dev/testes) ou desligado.
+        var billing = configuration.GetSection(Billing.BillingOptions.SectionName).Get<Billing.BillingOptions>() ?? new Billing.BillingOptions();
+        services.AddSingleton(billing.Asaas);
+        services.AddSingleton<Application.Features.Platform.IBillingWebhookReader, Billing.AsaasWebhookReader>();
+        if (!string.IsNullOrWhiteSpace(billing.Asaas.ApiKey))
+        {
+            services.AddHttpClient<Application.Features.Platform.IPaymentGateway, Billing.AsaasPaymentGateway>(http =>
+            {
+                http.BaseAddress = new Uri(billing.Asaas.EffectiveBaseUrl);
+                http.Timeout = TimeSpan.FromSeconds(30);
+                http.DefaultRequestHeaders.Add("access_token", billing.Asaas.ApiKey);
+                http.DefaultRequestHeaders.UserAgent.ParseAdd("Vitta/1.0");
+            });
+        }
+        else if (billing.Simulated)
+        {
+            services.AddSingleton<Application.Features.Platform.IPaymentGateway, Billing.SimulatedPaymentGateway>();
+        }
+        else
+        {
+            services.AddSingleton<Application.Features.Platform.IPaymentGateway, Billing.DisabledPaymentGateway>();
+        }
         services.AddHttpClient<IStockPhotoService, PexelsPhotoService>(http => http.Timeout = TimeSpan.FromSeconds(30));
         // Os dois modos ficam registrados: a area da Vitta liga/desliga o simulado na hora (SocialOptions.EffectiveDryRun).
         services.AddSingleton<DryRunMetaClient>();

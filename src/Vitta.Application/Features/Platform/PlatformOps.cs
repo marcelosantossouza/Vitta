@@ -71,7 +71,8 @@ public sealed record PlatformHealthDto(DateTimeOffset CheckedAt, IReadOnlyList<H
 public sealed record GetPlatformHealthQuery : IQuery<PlatformHealthDto>;
 
 public sealed class GetPlatformHealthHandler(
-    IAiService ai, IEmailSender email, SocialOptions social, ISecretProtector protector, IBackupStatusReader backup, IJobMonitor jobs, TimeProvider time)
+    IAiService ai, IEmailSender email, SocialOptions social, ISecretProtector protector, IBackupStatusReader backup, IJobMonitor jobs, TimeProvider time,
+    IPaymentGateway gateway, IBillingWebhookReader webhook)
     : IQueryHandler<GetPlatformHealthQuery, PlatformHealthDto>
 {
     private static string Ago(TimeSpan span) => span.TotalHours < 1 ? "há menos de 1 hora"
@@ -109,6 +110,15 @@ public sealed class GetPlatformHealthHandler(
                 : new HealthCheckDto("social", "Redes sociais", "error", "Publicação real sem Social__TokenKey no .env."));
 
         var b = backup.Read();
+        checks.Add(gateway.Mode switch
+        {
+            BillingMode.Production when !webhook.Configured =>
+                new HealthCheckDto("billing", "Cobrança (Asaas)", "error", "Asaas em produção sem ASAAS_WEBHOOK_TOKEN: pagamentos não chegam ao Vitta."),
+            BillingMode.Production => new HealthCheckDto("billing", "Cobrança (Asaas)", "ok", "Asaas em produção, webhook configurado."),
+            BillingMode.Sandbox => new HealthCheckDto("billing", "Cobrança (Asaas)", "warn", "Asaas em sandbox (testes): nenhuma cobrança é real."),
+            BillingMode.Simulated => new HealthCheckDto("billing", "Cobrança", "warn", "Modo simulado: nada é cobrado (só desenvolvimento)."),
+            _ => new HealthCheckDto("billing", "Cobrança", "warn", "Sem ASAAS_API_KEY no .env: assinaturas não são cobradas."),
+        });
         checks.Add(!b.Configured
             ? new HealthCheckDto("backup", "Backup do banco", "warn", "A API não enxerga a pasta de backups (Backup__Directory).")
             : b.LastBackupAt is not { } last
@@ -140,6 +150,8 @@ public sealed class GetPlatformHealthHandler(
         "digest" => "Tarefa: resumo diário",
         "analysis" => "Tarefa: análise da carteira",
         "social" => "Tarefa: postador das redes",
+        "plans" => "Tarefa: porte das corretoras",
+        "billing" => "Tarefa: valor das assinaturas",
         _ => "Tarefa: " + job,
     };
 }

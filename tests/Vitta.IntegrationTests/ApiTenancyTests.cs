@@ -23,6 +23,8 @@ public sealed class ApiTenancyTests : IClassFixture<ApiTenancyTests.Api>
             builder.UseSetting("Database:MigrateOnStartup", "true");
             builder.UseSetting("ConnectionStrings:Vitta", _db.ConnectionString);
             builder.UseSetting("Auth:Jwt:Key", "chave-de-teste-com-pelo-menos-32-caracteres!!");
+            builder.UseSetting("Billing:Simulated", "true");
+            builder.UseSetting("Billing:Asaas:WebhookToken", "token-do-webhook-de-teste");
             builder.UseSetting("Auth:SeedAdmin:Email", "admin@corretora.test");
             builder.UseSetting("Auth:SeedAdmin:Password", Password);
             builder.UseSetting("Auth:SuperAdmin:Email", "equipe@vitta.test");

@@ -19,6 +19,9 @@ internal static class PlatformEndpoints
     public sealed record ProposalInput(Domain.Platform.ProposalLead Lead, Domain.Platform.ProposalTerms Terms, DateOnly? ValidUntil);
     public sealed record SendInput(bool Email);
     public sealed record DeclineInput(string? Reason);
+    public sealed record SimulateInput(Domain.Platform.InvoiceStatus Status);
+    public sealed record StartBillingInput(Domain.Platform.PaymentMethod Method, string TaxId, decimal? SetupFee, DateOnly? FirstDueDate);
+    public sealed record CancelBillingInput(string? Reason);
     public sealed record TenantUpdateInput(string Name, string Slug, TenantStatus Status, string? Domain, Guid? PrimaryAdminUserId, IReadOnlyList<TenantModule>? Modules);
     public sealed record PasswordInput(string TemporaryPassword);
     public sealed record SupportInput(string Reason);
@@ -61,7 +64,19 @@ internal static class PlatformEndpoints
         pr.MapGet("/{id:guid}/pdf", async (Guid id, ISender s, CancellationToken ct) =>
             await s.Send(new GetProposalPdfQuery(id, null), ct) is { } pdf ? Results.File(pdf.Data, "application/pdf", pdf.FileName) : Results.NotFound());
 
+        // Financeiro (#19): receita, inadimplentes, cancelamentos, regras e nota fiscal.
+        p.MapGet("/finance", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetFinanceQuery(), ct)));
+        p.MapPut("/finance/settings", async (Domain.Platform.BillingSettings settings, ISender s, CancellationToken ct) =>
+            (await s.Send(new SaveBillingSettingsCommand(settings), ct)).ToNoContent());
+        p.MapPost("/finance/invoices/{id:guid}/simulate", async (Guid id, SimulateInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new SimulateInvoiceCommand(id, i.Status), ct)).ToNoContent());
+
         var t = p.MapGroup("/tenants");
+        t.MapGet("/{id:guid}/billing", async (Guid id, ISender s, CancellationToken ct) => (await s.Send(new GetBillingQuery(id), ct)).ToOk());
+        t.MapPost("/{id:guid}/billing/start", async (Guid id, StartBillingInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new StartSubscriptionCommand(id, i.Method, i.TaxId, i.SetupFee, i.FirstDueDate), ct)).ToOk());
+        t.MapPost("/{id:guid}/billing/cancel", async (Guid id, CancelBillingInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new CancelSubscriptionCommand(id, i.Reason), ct)).ToNoContent());
         t.MapGet("/", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetTenantsQuery(), ct)));
         t.MapPost("/", async (TenantInput i, ISender s, CancellationToken ct) =>
             (await s.Send(new CreateTenantCommand(i.Name, i.Slug, i.AdminName, i.AdminEmail, i.AdminPassword, i.Status, i.BrandColor, i.Plan), ct)).ToCreated("/api/platform/tenants"));
@@ -199,6 +214,37 @@ internal static class PlatformEndpoints
         // Meu plano (#18): plano, uso, limites e precos para a corretora.
         app.MapGet("/my-plan", async (ISender s, CancellationToken ct) => (await s.Send(new GetMyPlanQuery(), ct)).ToOk())
             .WithTags("Configuracoes").RequireAuthorization(AuthPolicies.Admin);
+
+        // Assinatura e faturas (#19) em Meu plano. Fica fora do filtro de so leitura: e por aqui que a corretora regulariza.
+        var billing = app.MapGroup("/my-plan/billing").WithTags("Configuracoes");
+        billing.MapGet("/", async (ISender s, CancellationToken ct) => (await s.Send(new GetBillingQuery(null), ct)).ToOk())
+            .RequireAuthorization(AuthPolicies.TenantMember);
+        billing.MapPost("/start", async (StartBillingInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new StartSubscriptionCommand(null, i.Method, i.TaxId), ct)).ToOk()).RequireAuthorization(AuthPolicies.Admin);
+
+        // Webhook do gateway (Asaas): sem login, protegido pelo token do cabecalho asaas-access-token.
+        app.MapPost("/billing/webhook", async (HttpContext http, IBillingWebhookReader reader, ISender s, CancellationToken ct) =>
+        {
+            if (!reader.Configured)
+            {
+                return Results.NotFound();
+            }
+
+            if (!reader.Authorized(http.Request.Headers["asaas-access-token"].FirstOrDefault()))
+            {
+                return Results.Unauthorized();
+            }
+
+            using var body = new StreamReader(http.Request.Body);
+            var e = reader.Read(await body.ReadToEndAsync(ct));
+            if (e is null)
+            {
+                return Results.BadRequest();
+            }
+
+            var handled = await s.Send(new HandleBillingEventCommand(e), ct);
+            return handled.IsSuccess ? Results.Ok() : handled.ToProblem();
+        }).AllowAnonymous().WithTags("Publico");
 
         // Marca da corretora (#23): todo usuario ve a cor e o logo no topo do menu.
         app.MapGet("/brand", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new Application.Features.Settings.GetBrandQuery(), ct)))

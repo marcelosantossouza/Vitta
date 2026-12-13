@@ -52,6 +52,45 @@ internal sealed class ProposalRepository(VittaDbContext db) : Application.Featur
     public void Add(Proposal proposal) => db.Proposals.Add(proposal);
 }
 
+internal sealed class BillingRepository(VittaDbContext db) : Application.Features.Platform.IBillingRepository
+{
+    public Task<Subscription?> GetSubscriptionAsync(Guid tenantId, CancellationToken ct = default) =>
+        db.Subscriptions.FirstOrDefaultAsync(s => s.TenantId == tenantId, ct);
+
+    public async Task<Subscription?> FindSubscriptionAsync(string? externalId, string? customerId, CancellationToken ct = default)
+    {
+        if (!string.IsNullOrEmpty(externalId) && await db.Subscriptions.FirstOrDefaultAsync(s => s.ExternalId == externalId, ct) is { } byId)
+        {
+            return byId;
+        }
+
+        return string.IsNullOrEmpty(customerId) ? null : await db.Subscriptions.FirstOrDefaultAsync(s => s.CustomerId == customerId, ct);
+    }
+
+    public async Task<IReadOnlyList<Subscription>> ListSubscriptionsAsync(CancellationToken ct = default) =>
+        await db.Subscriptions.AsNoTracking().ToListAsync(ct);
+
+    public Task<Invoice?> GetInvoiceAsync(string externalId, CancellationToken ct = default) =>
+        db.Invoices.FirstOrDefaultAsync(i => i.ExternalId == externalId, ct);
+
+    public Task<Invoice?> GetInvoiceByIdAsync(Guid id, CancellationToken ct = default) => db.Invoices.FirstOrDefaultAsync(i => i.Id == id, ct);
+
+    public async Task<IReadOnlyList<Invoice>> ListInvoicesAsync(Guid? tenantId, CancellationToken ct = default)
+    {
+        var q = db.Invoices.AsNoTracking();
+        if (tenantId is { } id)
+        {
+            q = q.Where(i => i.TenantId == id);
+        }
+
+        // Ordena em memoria (Sqlite nao ordena DateOnly/DateTimeOffset de forma confiavel).
+        return (await q.ToListAsync(ct)).OrderByDescending(i => i.DueDate).ThenByDescending(i => i.CreatedAt).ToList();
+    }
+
+    public void Add(Subscription subscription) => db.Subscriptions.Add(subscription);
+    public void Add(Invoice invoice) => db.Invoices.Add(invoice);
+}
+
 internal sealed class AuditRepository(VittaDbContext db) : IAuditRepository
 {
     public void Add(AuditEntry entry) => db.AuditEntries.Add(entry);

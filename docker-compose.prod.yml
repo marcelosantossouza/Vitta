@@ -75,6 +75,10 @@ services:
       Social__Google__ClientSecret: ${GOOGLE_CLIENT_SECRET:-}
       # Fotos dos posts (gratis em https://www.pexels.com/api/). Vazio = arte so com a cor da marca.
       Social__Photos__PexelsApiKey: ${PEXELS_API_KEY:-}
+      # Cobranca (Asaas). Sem ASAAS_API_KEY nada e cobrado. Comece em sandbox; webhook: https://<dominio>/api/billing/webhook
+      Billing__Asaas__ApiKey: ${ASAAS_API_KEY:-}
+      Billing__Asaas__WebhookToken: ${ASAAS_WEBHOOK_TOKEN:-}
+      Billing__Asaas__Environment: ${ASAAS_ENVIRONMENT:-sandbox}
       # Area da Vitta > Saude: le os backups (so leitura) e o resultado de scripts/restore-test.sh.
       Backup__Directory: /backups
     volumes:
