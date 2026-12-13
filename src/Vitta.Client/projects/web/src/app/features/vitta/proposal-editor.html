@@ -1,0 +1,161 @@
+<div class="page">
+  <a class="back" routerLink="/vitta/propostas"><vt-icon name="chevron-left" [size]="16" /> Propostas</a>
+  <div class="page-header">
+    <div>
+      <h1>{{ isNew ? 'Nova proposta' : 'Proposta ' + (proposal()?.item?.number ?? '') }}
+        @if (proposal(); as p) {
+          @if (p.item.expired) { <span class="badge badge--danger">Vencida</span> }
+          @else { <span class="badge">{{ statusLabel[p.item.status] }}</span> }
+        }
+      </h1>
+      <p class="subtitle">Preencha o básico: o porte, o plano e o preço saem sozinhos. Ajuste o que quiser antes de enviar.</p>
+    </div>
+  </div>
+
+  <div class="layout">
+    <section class="card block">
+      <h2><vt-icon name="building" [size]="18" /> Corretora</h2>
+      <div class="grid">
+        <label class="field span">Nome da corretora
+          <input [value]="lead().brokerName" (input)="setLead({ brokerName: $any($event.target).value })" maxlength="120" [disabled]="closed()" /></label>
+        <label class="field">Contato
+          <input [value]="lead().contactName" (input)="setLead({ contactName: $any($event.target).value })" maxlength="120" [disabled]="closed()" /></label>
+        <label class="field">E-mail
+          <input type="email" [value]="lead().email" (input)="setLead({ email: $any($event.target).value })" maxlength="200" [disabled]="closed()" /></label>
+        <label class="field">WhatsApp
+          <input type="tel" [value]="lead().phone ?? ''" (input)="setLead({ phone: $any($event.target).value })" placeholder="(21) 99999-0000" [disabled]="closed()" /></label>
+        <label class="field">Seguradoras
+          <input [value]="lead().insurers ?? ''" (input)="setLead({ insurers: $any($event.target).value })" placeholder="Ex.: MAG, Icatu, Prudential" [disabled]="closed()" /></label>
+        <label class="field">Apólices ativas
+          <input type="number" min="0" [value]="lead().activePolicies" (input)="setLead({ activePolicies: +$any($event.target).value })" [disabled]="closed()" /></label>
+        <label class="field">Usuários
+          <input type="number" min="1" [value]="lead().users" (input)="setLead({ users: +$any($event.target).value })" [disabled]="closed()" /></label>
+      </div>
+      <div class="checks">
+        <label class="check"><input type="checkbox" [checked]="lead().wantsAi" (change)="setLead({ wantsAi: $any($event.target).checked })" [disabled]="closed()" /> Interesse em análise com IA</label>
+        <label class="check"><input type="checkbox" [checked]="lead().wantsSocial" (change)="setLead({ wantsSocial: $any($event.target).checked })" [disabled]="closed()" /> Interesse em redes sociais com IA</label>
+      </div>
+
+      @if (suggestion(); as s) {
+        <div class="suggestion">
+          <div class="suggestion__head"><vt-icon name="sparkles" [size]="16" /> Porte <strong>{{ s.classifiedName }}</strong> · sugestão: plano <strong>{{ s.planName }}</strong>
+            @if (differs() && !closed()) { <button class="btn btn--sm btn--ghost" type="button" (click)="useSuggestion()">Usar sugestão</button> }</div>
+          <ul>@for (r of s.reasons; track r) { <li>{{ r }}</li> }</ul>
+        </div>
+      }
+    </section>
+
+    <section class="card block">
+      <h2><vt-icon name="money" [size]="18" /> Condições</h2>
+      @if (terms(); as t) {
+        @if (catalog(); as c) {
+          <div class="grid">
+            <label class="field">Plano
+              <select (change)="choosePlan($any($event.target).value)" [disabled]="closed()">
+                @for (p of c.plans; track p.tier) { <option [value]="p.tier" [selected]="p.tier === t.tier">{{ p.name }}</option> }
+              </select></label>
+            <label class="field">Cobrança
+              <select (change)="setTerms({ cycle: $any($event.target).value })" [disabled]="closed()">
+                <option value="Monthly" [selected]="t.cycle === 'Monthly'">Mensal</option>
+                <option value="Annual" [selected]="t.cycle === 'Annual'">Anual (paga {{ t.annualMonthsCharged }} meses)</option>
+              </select></label>
+            <label class="field">Mensalidade (R$)
+              <input type="number" min="0" [value]="t.monthlyPrice" (input)="setTerms({ monthlyPrice: +$any($event.target).value })" [disabled]="closed()" /></label>
+            <label class="field">Implantação (R$)
+              <input type="number" min="0" [value]="t.setupFee" (input)="setTerms({ setupFee: +$any($event.target).value })" [disabled]="closed()" /></label>
+            <label class="field">Usuários extras
+              <input type="number" min="0" [value]="t.extraUsers" (input)="setTerms({ extraUsers: +$any($event.target).value })" [disabled]="closed()" /></label>
+            <label class="field">Preço do extra (R$/mês)
+              <input type="number" min="0" [value]="t.extraUserPrice" (input)="setTerms({ extraUserPrice: +$any($event.target).value })" [disabled]="closed()" /></label>
+            <label class="field">Teste grátis (dias)
+              <input type="number" min="0" max="90" [value]="t.trialDays" (input)="setTerms({ trialDays: +$any($event.target).value })" [disabled]="closed()" /></label>
+            <label class="field">Válida até
+              <input type="date" [value]="validUntil()" (input)="validUntil.set($any($event.target).value)" [disabled]="closed()" />
+              <span class="hint">Vazio = 15 dias.</span></label>
+          </div>
+          <label class="check"><input type="checkbox" [checked]="t.founder" (change)="toggleFounder($any($event.target).checked)" [disabled]="closed()" />
+            Preço de fundador ({{ money(c.founderPrice) }}/mês garantido por {{ c.founderMonths }} meses)</label>
+          <label class="field">Observações (aparecem na proposta)
+            <textarea rows="2" maxlength="2000" [value]="t.notes ?? ''" (input)="setTerms({ notes: $any($event.target).value })" [disabled]="closed()"></textarea></label>
+        }
+        @if (totals(); as tot) {
+          <div class="total">
+            <div><span class="muted small">{{ t.cycle === 'Annual' ? 'Total por ano' : 'Total por mês' }}</span>
+              <strong>{{ money(t.cycle === 'Annual' ? tot.annual : tot.monthly) }}</strong></div>
+            <div class="muted small">
+              @if (t.cycle === 'Annual') { equivale a {{ money(tot.annual / 12) }}/mês · } @else { anual: {{ money(tot.annual) }} · }
+              implantação {{ t.setupFee ? money(t.setupFee) : 'grátis' }}
+            </div>
+          </div>
+        }
+      } @else { <div class="skeleton" style="height: 10rem"></div> }
+
+      @if (error(); as e) { <div class="alert alert--danger"><vt-icon name="alert" [size]="18" /><span>{{ e }}</span></div> }
+      @if (!closed()) {
+        <div class="form-actions">
+          <button class="btn btn--primary" type="button" (click)="save()" [disabled]="saving() || !terms()">{{ saving() ? 'Salvando…' : isNew ? 'Criar proposta' : 'Salvar alterações' }}</button>
+        </div>
+      }
+    </section>
+  </div>
+
+  @if (proposal(); as p) {
+    <section class="card block send">
+      <h2><vt-icon name="arrow-right" [size]="18" /> Enviar e acompanhar</h2>
+      <div class="link-row">
+        <code class="mono">{{ fullLink() }}</code>
+        <button class="btn btn--sm" type="button" (click)="copyLink()"><vt-icon name="copy" [size]="14" /> Copiar link</button>
+        <button class="btn btn--sm" type="button" (click)="openPage()"><vt-icon name="external" [size]="14" /> Ver página</button>
+        <button class="btn btn--sm" type="button" (click)="downloadPdf()"><vt-icon name="upload" [size]="14" /> Baixar PDF</button>
+      </div>
+      @if (!closed()) {
+        <div class="send-actions">
+          <button class="btn btn--primary" type="button" (click)="sendEmail()" [disabled]="busy() || !p.emailConfigured"
+            [title]="p.emailConfigured ? '' : 'Configure o e-mail da plataforma'"><vt-icon name="mail" [size]="16" /> Enviar por e-mail</button>
+          <button class="btn whatsapp" type="button" (click)="sendWhatsApp()" [disabled]="busy() || !whatsAppUrl()"><vt-icon name="whatsapp" [size]="16" /> Enviar pelo WhatsApp</button>
+          <span class="grow"></span>
+          <button class="btn" type="button" (click)="accept()" [disabled]="busy()"><vt-icon name="check" [size]="16" /> Aceita: criar corretora</button>
+          <button class="btn btn--ghost" type="button" (click)="declineOpen.set(true)" [disabled]="busy()">Recusada</button>
+        </div>
+        @if (!p.emailConfigured) { <p class="muted small">O e-mail da plataforma não está configurado: envie pelo WhatsApp ou copie o link.</p> }
+      }
+      <ol class="timeline">
+        <li><strong>Criada</strong> {{ dateTime(p.item.createdAt) }} por {{ p.createdBy }}</li>
+        @if (p.item.sentAt) { <li><strong>Enviada</strong> {{ dateTime(p.item.sentAt) }}</li> }
+        @if (p.item.viewedAt) { <li><strong>Vista pela corretora</strong> {{ dateTime(p.item.viewedAt) }}</li> }
+        @if (p.item.status === 'Accepted') { <li><strong>Aceita</strong> {{ dateTime(p.item.decidedAt) }} · <a [routerLink]="['/vitta/corretoras', p.item.tenantId]">abrir a corretora</a></li> }
+        @if (p.item.status === 'Declined') { <li><strong>Recusada</strong> {{ dateTime(p.item.decidedAt) }}@if (p.declineReason) { · “{{ p.declineReason }}” }</li> }
+        @if (p.item.expired) { <li><strong>Venceu</strong> em {{ date(p.item.validUntil) }}</li> }
+      </ol>
+    </section>
+  }
+</div>
+
+@if (accepted(); as a) {
+  <div class="dialog-backdrop">
+    <div class="dialog">
+      <div class="dialog__header"><h2>Corretora criada</h2></div>
+      <p>A <strong>{{ lead().brokerName }}</strong> já está na Vitta em teste grátis, no endereço <code>{{ a.slug }}</code>.</p>
+      <p>Login: <strong>{{ a.adminEmail }}</strong><br />Senha provisória: <code class="pass">{{ a.temporaryPassword }}</code></p>
+      <p class="muted small">{{ a.emailed ? 'O acesso também foi enviado por e-mail.' : 'Envie o acesso ao contato (o e-mail da plataforma não enviou).' }} No primeiro acesso a senha é trocada.</p>
+      <div class="form-actions">
+        <a class="btn" [routerLink]="['/vitta/corretoras', a.tenantId]">Abrir a corretora</a>
+        <button class="btn btn--primary" type="button" (click)="accepted.set(null)">Fechar</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (declineOpen()) {
+  <div class="dialog-backdrop" (click)="declineOpen.set(false)">
+    <div class="dialog" (click)="$event.stopPropagation()">
+      <div class="dialog__header"><h2>Proposta recusada</h2></div>
+      <label class="field">Motivo (opcional)
+        <textarea rows="3" maxlength="500" [value]="declineReason()" (input)="declineReason.set($any($event.target).value)" placeholder="Ex.: achou caro, vai pensar no ano que vem"></textarea></label>
+      <div class="form-actions">
+        <button class="btn btn--ghost" type="button" (click)="declineOpen.set(false)">Cancelar</button>
+        <button class="btn btn--primary" type="button" (click)="decline()" [disabled]="busy()">Marcar como recusada</button>
+      </div>
+    </div>
+  </div>
+}

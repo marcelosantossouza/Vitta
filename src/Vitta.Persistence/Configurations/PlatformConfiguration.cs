@@ -52,6 +52,53 @@ internal sealed class PlanUsageConfiguration : IEntityTypeConfiguration<PlanUsag
     }
 }
 
+internal sealed class ProposalConfiguration : IEntityTypeConfiguration<Proposal>
+{
+    public void Configure(EntityTypeBuilder<Proposal> b)
+    {
+        b.ToTable("proposals");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Token).HasMaxLength(40).IsRequired();
+        b.HasIndex(x => x.Token).IsUnique();
+        b.Property(x => x.Number).HasMaxLength(20).IsRequired();
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.CreatedBy).HasMaxLength(200).IsRequired();
+        b.Property(x => x.DeclineReason).HasMaxLength(500);
+        b.HasIndex(x => x.CreatedAt);
+        b.Ignore(x => x.DomainEvents);
+        b.OwnsOne(x => x.Lead, l =>
+        {
+            l.Property(p => p.BrokerName).HasColumnName("BrokerName").HasMaxLength(120).IsRequired();
+            l.Property(p => p.ContactName).HasColumnName("ContactName").HasMaxLength(120).IsRequired();
+            l.Property(p => p.Email).HasColumnName("Email").HasMaxLength(200).IsRequired();
+            l.Property(p => p.Phone).HasColumnName("Phone").HasMaxLength(30);
+            l.Property(p => p.ActivePolicies).HasColumnName("ActivePolicies");
+            l.Property(p => p.Users).HasColumnName("Users");
+            l.Property(p => p.Insurers).HasColumnName("Insurers").HasMaxLength(500);
+            l.Property(p => p.WantsAi).HasColumnName("WantsAi");
+            l.Property(p => p.WantsSocial).HasColumnName("WantsSocial");
+        });
+        b.Navigation(x => x.Lead).IsRequired();
+        b.OwnsOne(x => x.Terms, t =>
+        {
+            t.Property(p => p.Tier).HasColumnName("Tier").HasConversion<string>().HasMaxLength(20);
+            t.Property(p => p.Cycle).HasColumnName("Cycle").HasConversion<string>().HasMaxLength(20);
+            t.Property(p => p.MonthlyPrice).HasColumnName("MonthlyPrice").HasPrecision(10, 2);
+            t.Property(p => p.ExtraUsers).HasColumnName("ExtraUsers");
+            t.Property(p => p.ExtraUserPrice).HasColumnName("ExtraUserPrice").HasPrecision(10, 2);
+            t.Property(p => p.SetupFee).HasColumnName("SetupFee").HasPrecision(10, 2);
+            t.Property(p => p.Founder).HasColumnName("Founder");
+            t.Property(p => p.FounderMonths).HasColumnName("FounderMonths");
+            t.Property(p => p.AnnualMonthsCharged).HasColumnName("AnnualMonthsCharged");
+            t.Property(p => p.TrialDays).HasColumnName("TrialDays");
+            t.Property(p => p.Notes).HasColumnName("Notes").HasMaxLength(2000);
+            t.Ignore(p => p.MonthlyTotal);
+            t.Ignore(p => p.AnnualTotal);
+        });
+        b.Navigation(x => x.Terms).IsRequired();
+    }
+}
+
 internal sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEntry>
 {
     public void Configure(EntityTypeBuilder<AuditEntry> b)

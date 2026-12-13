@@ -45,6 +45,7 @@ public static class DependencyInjection
         services.AddSingleton(social);
         services.AddSingleton<ISecretProtector, AesGcmSecretProtector>();
         services.AddSingleton<IPostArtRenderer, PostArtRenderer>();
+        services.AddSingleton<Application.Features.Platform.IProposalPdfRenderer, Platform.ProposalPdfRenderer>();
         services.AddHttpClient<IStockPhotoService, PexelsPhotoService>(http => http.Timeout = TimeSpan.FromSeconds(30));
         // Os dois modos ficam registrados: a area da Vitta liga/desliga o simulado na hora (SocialOptions.EffectiveDryRun).
         services.AddSingleton<DryRunMetaClient>();

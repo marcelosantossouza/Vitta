@@ -38,6 +38,20 @@ internal sealed class PlanUsageRepository(VittaDbContext db) : IPlanUsageReposit
     public void Add(PlanUsage usage) => db.PlanUsages.Add(usage);
 }
 
+internal sealed class ProposalRepository(VittaDbContext db) : Application.Features.Platform.IProposalRepository
+{
+    public Task<Proposal?> GetByIdAsync(Guid id, CancellationToken ct = default) => db.Proposals.FirstOrDefaultAsync(p => p.Id == id, ct);
+    public Task<Proposal?> GetByTokenAsync(string token, CancellationToken ct = default) => db.Proposals.FirstOrDefaultAsync(p => p.Token == token, ct);
+
+    public async Task<IReadOnlyList<Proposal>> ListAsync(CancellationToken ct = default) =>
+        (await db.Proposals.AsNoTracking().ToListAsync(ct)).OrderByDescending(p => p.CreatedAt).ToList();
+
+    public Task<int> CountInYearAsync(int year, CancellationToken ct = default) =>
+        db.Proposals.CountAsync(p => p.Number.StartsWith(year + "-"), ct);
+
+    public void Add(Proposal proposal) => db.Proposals.Add(proposal);
+}
+
 internal sealed class AuditRepository(VittaDbContext db) : IAuditRepository
 {
     public void Add(AuditEntry entry) => db.AuditEntries.Add(entry);

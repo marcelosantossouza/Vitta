@@ -31,6 +31,19 @@ export const routes: Routes = [
     path: 'corretora',
     loadComponent: () => import('./features/broker-home/broker-home').then(m => m.BrokerHome),
   },
+  // Publica (sem login): proposta da Vitta para uma corretora (link aleatorio). ?previa=1 = equipe conferindo.
+  {
+    path: 'proposta/:token',
+    title: 'Proposta Vitta',
+    loadComponent: () => import('./features/proposal-page/proposal-page').then(m => m.ProposalPage),
+  },
+  // Area da Vitta: apresentacao em tela cheia (fora do menu).
+  {
+    path: 'apresentacao',
+    title: 'Apresentação — Vitta',
+    canActivate: [authGuard, superAdminGuard],
+    loadComponent: () => import('./features/vitta/presentation').then(m => m.Presentation),
+  },
   // Publica (sem login): pagina de captacao da corretora. ?origem=instagram etc.
   {
     path: 'simular',
@@ -63,6 +76,9 @@ export const routes: Routes = [
           { path: 'modelos', title: 'Modelos de planilha — Vitta', loadComponent: () => import('./features/vitta/vitta-templates').then(m => m.VittaTemplates) },
           { path: 'modelos/novo', title: 'Novo modelo — Vitta', data: { library: true }, loadComponent: () => import('./features/import-templates/template-wizard').then(m => m.TemplateWizard) },
           { path: 'modelos/:id', title: 'Editar modelo — Vitta', data: { library: true }, loadComponent: () => import('./features/import-templates/template-wizard').then(m => m.TemplateWizard) },
+          { path: 'propostas', title: 'Propostas — Vitta', loadComponent: () => import('./features/vitta/proposals-page').then(m => m.ProposalsPage) },
+          { path: 'propostas/nova', title: 'Nova proposta — Vitta', loadComponent: () => import('./features/vitta/proposal-editor').then(m => m.ProposalEditor) },
+          { path: 'propostas/:id', title: 'Proposta — Vitta', loadComponent: () => import('./features/vitta/proposal-editor').then(m => m.ProposalEditor) },
           { path: 'planos', title: 'Planos — Vitta', loadComponent: () => import('./features/vitta/vitta-plans').then(m => m.VittaPlans) },
           { path: 'ia', title: 'IA — Vitta', loadComponent: () => import('./features/vitta/vitta-ai').then(m => m.VittaAi) },
           { path: 'email', title: 'E-mail — Vitta', loadComponent: () => import('./features/vitta/vitta-services').then(m => m.VittaEmail) },

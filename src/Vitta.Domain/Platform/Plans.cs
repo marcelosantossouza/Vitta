@@ -62,18 +62,16 @@ public sealed record PlanCatalog(
 
     public PlanDefinition Get(PlanTier tier) => Plans.FirstOrDefault(p => p.Tier == tier) ?? Default.Plans.First(p => p.Tier == tier);
 
-    /// <summary>Menor plano em que a carteira e a equipe cabem (sem usuario extra).</summary>
+    /// <summary>
+    /// Porte da corretora: o plano que comporta as apolices ativas; se a equipe passa dos usuarios incluidos, sobe so quando
+    /// o plano maior sai mais barato do que pagar os usuarios extras.
+    /// </summary>
     public PlanTier Classify(int activePolicies, int users)
     {
-        foreach (var plan in Plans.OrderBy(p => p.Tier))
-        {
-            if ((plan.MaxPolicies is null || activePolicies <= plan.MaxPolicies) && users <= plan.IncludedUsers)
-            {
-                return plan.Tier;
-            }
-        }
-
-        return PlanTier.Large;
+        var byPolicies = FitByPolicies(activePolicies);
+        return Plans.Where(p => p.Tier >= byPolicies)
+            .OrderBy(p => Quote(p.Tier, users).Monthly).ThenBy(p => p.Tier)
+            .First().Tier;
     }
 
     /// <summary>Plano que comporta as apolices ativas (usuarios a mais sao cobrados como extra, nao mudam o plano).</summary>

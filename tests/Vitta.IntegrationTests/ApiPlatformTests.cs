@@ -336,3 +336,101 @@ public sealed class ApiPlanTests(ApiTenancyTests.Api api) : IClassFixture<ApiTen
         Assert.Equal(HttpStatusCode.NoContent, (await super.PutAsJsonAsync("/api/platform/plans", catalog)).StatusCode);
     }
 }
+
+/// <summary>Propostas (#21): sugestao, envio, pagina publica, PDF, aceite cria a corretora com teste gratis.</summary>
+public sealed class ApiProposalTests(ApiTenancyTests.Api api) : IClassFixture<ApiTenancyTests.Api>
+{
+    private const string Password = "Senha@forte1";
+
+    private HttpClient Client(string? token = null)
+    {
+        var http = api.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://vitta.test") });
+        if (token is not null)
+        {
+            http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+
+        return http;
+    }
+
+    private async Task<HttpClient> SuperAsync()
+    {
+        var res = await Client().PostAsJsonAsync("/api/auth/login", new { email = "equipe@vitta.test", password = Password });
+        return Client((await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString());
+    }
+
+    private static object Lead(string broker, string email, int policies = 800, int users = 6, bool social = false) =>
+        new { brokerName = broker, contactName = "Paula Souza", email, phone = "(21) 99999-1234", activePolicies = policies, users, insurers = "MAG, Icatu", wantsAi = true, wantsSocial = social };
+
+    [Fact]
+    public async Task Suggest_ClassifiesSize_AndSocialPushesToLarge()
+    {
+        var super = await SuperAsync();
+        var s = await (await super.PostAsJsonAsync("/api/platform/proposals/suggest", Lead("X", "x@x.test"))).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Medium", s.GetProperty("classifiedTier").GetString());
+        var terms = s.GetProperty("terms");
+        Assert.True(terms.GetProperty("founder").GetBoolean());
+        Assert.Equal(117m, terms.GetProperty("monthlyPrice").GetDecimal());
+        Assert.Equal(1, terms.GetProperty("extraUsers").GetInt32());
+
+        var social = await (await super.PostAsJsonAsync("/api/platform/proposals/suggest", Lead("X", "x@x.test", 200, 2, social: true))).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Small", social.GetProperty("classifiedTier").GetString());
+        Assert.Equal("Large", social.GetProperty("terms").GetProperty("tier").GetString());
+    }
+
+    [Fact]
+    public async Task FullFlow_Create_Send_View_Pdf_Accept()
+    {
+        var super = await SuperAsync();
+        var email = $"paula{Guid.NewGuid():N}"[..14] + "@corretora.test";
+        var suggestion = await (await super.PostAsJsonAsync("/api/platform/proposals/suggest", Lead("Corretora Ária & Filhos", email))).Content.ReadFromJsonAsync<JsonElement>();
+        var created = await super.PostAsJsonAsync("/api/platform/proposals",
+            new { lead = Lead("Corretora Ária & Filhos", email), terms = suggestion.GetProperty("terms"), validUntil = (DateOnly?)null });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        // WhatsApp: marca como enviada e devolve o texto pronto com o link.
+        var sent = await (await super.PostAsJsonAsync($"/api/platform/proposals/{id}/send", new { email = false })).Content.ReadFromJsonAsync<JsonElement>();
+        var link = sent.GetProperty("link").GetString()!;
+        Assert.Contains("/proposta/", link);
+        Assert.Contains("Ária", sent.GetProperty("whatsAppText").GetString());
+        var token = link[(link.LastIndexOf('/') + 1)..];
+
+        var anon = Client();
+        var pub = await anon.GetFromJsonAsync<JsonElement>($"/api/public/proposals/{token}");
+        Assert.Equal("Média", pub.GetProperty("plan").GetProperty("name").GetString());
+        Assert.Equal("Viewed", (await super.GetFromJsonAsync<JsonElement>($"/api/platform/proposals/{id}")).GetProperty("item").GetProperty("status").GetString());
+
+        var pdf = await anon.GetAsync($"/api/public/proposals/{token}/pdf");
+        Assert.Equal("application/pdf", pdf.Content.Headers.ContentType!.MediaType);
+        Assert.StartsWith("%PDF", System.Text.Encoding.ASCII.GetString((await pdf.Content.ReadAsByteArrayAsync())[..4]));
+
+        // A corretora aceita pelo link: vira corretora em teste gratis, plano Media com preco de fundador.
+        var accepted = await anon.PostAsync($"/api/public/proposals/{token}/accept", null);
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+        var a = await accepted.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("corretora-aria-filhos", a.GetProperty("slug").GetString());
+        Assert.Equal(JsonValueKind.Null, a.GetProperty("temporaryPassword").ValueKind);
+        var tenantId = a.GetProperty("tenantId").GetGuid();
+        var plan = await super.GetFromJsonAsync<JsonElement>($"/api/platform/tenants/{tenantId}/plan");
+        Assert.True(plan.GetProperty("inTrial").GetBoolean());
+        Assert.Equal(117m, plan.GetProperty("founderPrice").GetDecimal());
+
+        Assert.Equal(HttpStatusCode.Conflict, (await anon.PostAsync($"/api/public/proposals/{token}/accept", null)).StatusCode);
+        var list = await super.GetFromJsonAsync<JsonElement>("/api/platform/proposals");
+        Assert.Contains(list.EnumerateArray(), p => p.GetProperty("id").GetGuid() == id && p.GetProperty("status").GetString() == "Accepted");
+    }
+
+    [Fact]
+    public async Task Decline_AndUnknownToken()
+    {
+        var super = await SuperAsync();
+        var suggestion = await (await super.PostAsJsonAsync("/api/platform/proposals/suggest", Lead("Recusa", "r@r.test"))).Content.ReadFromJsonAsync<JsonElement>();
+        var id = (await (await super.PostAsJsonAsync("/api/platform/proposals",
+            new { lead = Lead("Recusa", "r@r.test"), terms = suggestion.GetProperty("terms") })).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.NoContent, (await super.PostAsJsonAsync($"/api/platform/proposals/{id}/decline", new { reason = "Achou caro" })).StatusCode);
+        Assert.Equal("Achou caro", (await super.GetFromJsonAsync<JsonElement>($"/api/platform/proposals/{id}")).GetProperty("declineReason").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, (await Client().GetAsync("/api/public/proposals/nao-existe")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Client().GetAsync("/api/platform/proposals")).StatusCode);
+    }
+}

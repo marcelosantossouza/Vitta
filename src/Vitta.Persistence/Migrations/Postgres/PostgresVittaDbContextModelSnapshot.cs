@@ -489,6 +489,67 @@ namespace Vitta.Persistence.Migrations.Postgres
                     b.ToTable("platform_settings", "vitta");
                 });
 
+            modelBuilder.Entity("Vitta.Domain.Platform.Proposal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeclineReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("ValidUntil")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset?>("ViewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("Token")
+                        .IsUnique();
+
+                    b.ToTable("proposals", "vitta");
+                });
+
             modelBuilder.Entity("Vitta.Domain.Platform.UsageCounter", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1832,6 +1893,137 @@ namespace Vitta.Persistence.Migrations.Postgres
                         .WithMany()
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Vitta.Domain.Platform.Proposal", b =>
+                {
+                    b.OwnsOne("Vitta.Domain.Platform.ProposalLead", "Lead", b1 =>
+                        {
+                            b1.Property<Guid>("ProposalId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<int>("ActivePolicies")
+                                .HasColumnType("integer")
+                                .HasColumnName("ActivePolicies");
+
+                            b1.Property<string>("BrokerName")
+                                .IsRequired()
+                                .HasMaxLength(120)
+                                .HasColumnType("character varying(120)")
+                                .HasColumnName("BrokerName");
+
+                            b1.Property<string>("ContactName")
+                                .IsRequired()
+                                .HasMaxLength(120)
+                                .HasColumnType("character varying(120)")
+                                .HasColumnName("ContactName");
+
+                            b1.Property<string>("Email")
+                                .IsRequired()
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)")
+                                .HasColumnName("Email");
+
+                            b1.Property<string>("Insurers")
+                                .HasMaxLength(500)
+                                .HasColumnType("character varying(500)")
+                                .HasColumnName("Insurers");
+
+                            b1.Property<string>("Phone")
+                                .HasMaxLength(30)
+                                .HasColumnType("character varying(30)")
+                                .HasColumnName("Phone");
+
+                            b1.Property<int>("Users")
+                                .HasColumnType("integer")
+                                .HasColumnName("Users");
+
+                            b1.Property<bool>("WantsAi")
+                                .HasColumnType("boolean")
+                                .HasColumnName("WantsAi");
+
+                            b1.Property<bool>("WantsSocial")
+                                .HasColumnType("boolean")
+                                .HasColumnName("WantsSocial");
+
+                            b1.HasKey("ProposalId");
+
+                            b1.ToTable("proposals", "vitta");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ProposalId");
+                        });
+
+                    b.OwnsOne("Vitta.Domain.Platform.ProposalTerms", "Terms", b1 =>
+                        {
+                            b1.Property<Guid>("ProposalId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<int>("AnnualMonthsCharged")
+                                .HasColumnType("integer")
+                                .HasColumnName("AnnualMonthsCharged");
+
+                            b1.Property<string>("Cycle")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("Cycle");
+
+                            b1.Property<decimal>("ExtraUserPrice")
+                                .HasPrecision(10, 2)
+                                .HasColumnType("numeric(10,2)")
+                                .HasColumnName("ExtraUserPrice");
+
+                            b1.Property<int>("ExtraUsers")
+                                .HasColumnType("integer")
+                                .HasColumnName("ExtraUsers");
+
+                            b1.Property<bool>("Founder")
+                                .HasColumnType("boolean")
+                                .HasColumnName("Founder");
+
+                            b1.Property<int>("FounderMonths")
+                                .HasColumnType("integer")
+                                .HasColumnName("FounderMonths");
+
+                            b1.Property<decimal>("MonthlyPrice")
+                                .HasPrecision(10, 2)
+                                .HasColumnType("numeric(10,2)")
+                                .HasColumnName("MonthlyPrice");
+
+                            b1.Property<string>("Notes")
+                                .HasMaxLength(2000)
+                                .HasColumnType("character varying(2000)")
+                                .HasColumnName("Notes");
+
+                            b1.Property<decimal>("SetupFee")
+                                .HasPrecision(10, 2)
+                                .HasColumnType("numeric(10,2)")
+                                .HasColumnName("SetupFee");
+
+                            b1.Property<string>("Tier")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("Tier");
+
+                            b1.Property<int>("TrialDays")
+                                .HasColumnType("integer")
+                                .HasColumnName("TrialDays");
+
+                            b1.HasKey("ProposalId");
+
+                            b1.ToTable("proposals", "vitta");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ProposalId");
+                        });
+
+                    b.Navigation("Lead")
+                        .IsRequired();
+
+                    b.Navigation("Terms")
                         .IsRequired();
                 });
 

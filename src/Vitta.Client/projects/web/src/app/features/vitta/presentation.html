@@ -1,0 +1,227 @@
+<div class="deck" role="region" aria-roledescription="apresentação" [attr.aria-label]="'Slide ' + (index() + 1) + ' de ' + slides.length + ': ' + current().title">
+  <header class="bar">
+    <vt-logo />
+    <span class="progress" aria-hidden="true"><span [style.width.%]="((index() + 1) / slides.length) * 100"></span></span>
+    <span class="count">{{ index() + 1 }} / {{ slides.length }}</span>
+    <button class="icon-btn" type="button" (click)="toggleFullscreen()" title="Tela cheia (F)" aria-label="Tela cheia"><vt-icon name="external" [size]="18" /></button>
+    <button class="icon-btn" type="button" (click)="close()" title="Sair (Esc)" aria-label="Sair"><vt-icon name="x" [size]="18" /></button>
+  </header>
+
+  <main class="stage" aria-live="polite">
+    @switch (current().key) {
+      @case ('cover') {
+        <section class="slide cover">
+          <p class="eyebrow">Para corretoras de seguros de vida</p>
+          <h1>A carteira da sua corretora,<br />clara todo mês.</h1>
+          <p class="lead">Importação das planilhas das seguradoras, perdas e adiamentos, comissão, análise com IA e ferramentas para vender mais. Tudo num lugar só.</p>
+          <div class="cover-actions">
+            <button class="btn btn--primary btn--lg" type="button" (click)="next()">Começar <vt-icon name="arrow-right" [size]="18" /></button>
+            <span class="muted small">Use as setas do teclado · F para tela cheia</span>
+          </div>
+        </section>
+      }
+      @case ('problem') {
+        <section class="slide">
+          <p class="eyebrow">O dia a dia da corretora</p>
+          <h2>Muito tempo na planilha, pouco tempo com o cliente.</h2>
+          <div class="cards four">
+            @for (p of problems; track p.title) {
+              <div class="card tile"><span class="tile__icon warn"><vt-icon [name]="p.icon" [size]="22" /></span><h3>{{ p.title }}</h3><p>{{ p.text }}</p></div>
+            }
+          </div>
+        </section>
+      }
+      @case ('book') {
+        <section class="slide split">
+          <div class="copy">
+            <p class="eyebrow">Carteira mês a mês</p>
+            <h2>Envie a planilha de cada seguradora. O Vitta monta a carteira.</h2>
+            <ul class="bullets">
+              <li>Lê o formato de cada seguradora (modelos prontos ou criados pela IA).</li>
+              <li>Entradas, saídas e apólices ativas em cada mês.</li>
+              <li>Clientes, apólices e ocorrências num só cadastro.</li>
+            </ul>
+          </div>
+          <div class="screen card">
+            <div class="screen__head"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span>Carteira</span></div>
+            <div class="kpis">
+              <div class="card kpi"><span class="kpi__icon"><vt-icon name="policy" /></span><div><span class="kpi__label">Apólices ativas</span><strong class="kpi__value">1.248</strong><span class="kpi__hint">+12 no mês</span></div></div>
+              <div class="card kpi"><span class="kpi__icon"><vt-icon name="users" /></span><div><span class="kpi__label">Clientes</span><strong class="kpi__value">986</strong><span class="kpi__hint">com apólice ativa</span></div></div>
+            </div>
+            <h4>Apólices ativas por mês</h4>
+            <vt-line-chart [points]="activePoints" [format]="num" seriesName="Apólices ativas" label="Apólices ativas por mês (exemplo)" [height]="200" />
+          </div>
+        </section>
+      }
+      @case ('loss') {
+        <section class="slide split">
+          <div class="copy">
+            <p class="eyebrow">Perda x adiamento</p>
+            <h2>Saber quem cancelou e quem só atrasou muda tudo.</h2>
+            <ul class="bullets">
+              <li>Cada saída é separada: perda de verdade ou adiamento que volta a pagar.</li>
+              <li>Os adiamentos viram lista de contato antes de virarem perda.</li>
+              <li>Ocorrências por cliente, com histórico.</li>
+            </ul>
+          </div>
+          <div class="screen card">
+            <div class="screen__head"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span>Saídas por mês</span></div>
+            <vt-column-chart [labels]="lossLabels" [series]="lossSeries" [format]="num" [labelLast]="false" label="Perdas e adiamentos por mês (exemplo)" [height]="240" />
+            <table class="mini-table">
+              <thead><tr><th>Mês</th>@for (l of lossLabels; track l) { <th>{{ l }}</th> }</tr></thead>
+              <tbody>
+                @for (s of lossSeries; track s.key) {
+                  <tr><th><span class="swatch" [style.background]="s.color"></span>{{ s.label }}</th>@for (v of s.values; track $index) { <td>{{ v }}</td> }</tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+      @case ('commission') {
+        <section class="slide split">
+          <div class="copy">
+            <p class="eyebrow">Comissão</p>
+            <h2>Quanto a carteira rende, por mês e por seguradora.</h2>
+            <ul class="bullets">
+              <li>Comissão estimada da carteira ativa, sem esperar o extrato.</li>
+              <li>Quais seguradoras pesam mais no resultado.</li>
+              <li>Evolução ao longo do ano.</li>
+            </ul>
+          </div>
+          <div class="screen card">
+            <div class="screen__head"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span>Comissão</span></div>
+            <h4>Comissão mensal</h4>
+            <vt-line-chart [points]="commissionPoints" [format]="brl" [axisFormat]="brlK" seriesName="Comissão" label="Comissão mensal (exemplo)" [height]="180" />
+            <h4>Por seguradora (dezembro)</h4>
+            <vt-bar-list [rows]="byInsurer" />
+          </div>
+        </section>
+      }
+      @case ('ai') {
+        <section class="slide split">
+          <div class="copy">
+            <p class="eyebrow">Análise da carteira com IA</p>
+            <h2>Um resumo do que mudou e o que fazer, direto no WhatsApp.</h2>
+            <ul class="bullets">
+              <li>A IA lê a carteira e aponta riscos, oportunidades e clientes a contatar.</li>
+              <li>Mensal no plano Pequena; semanal na Média e na Grande.</li>
+              <li>Também cria o modelo de leitura de uma planilha nova.</li>
+            </ul>
+          </div>
+          <div class="screen card ai">
+            <div class="screen__head"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span>Análise da carteira</span></div>
+            <div class="ai-msg">
+              <span class="ai-msg__icon"><vt-icon name="sparkles" [size]="18" /></span>
+              <div>
+                <strong>Resumo da semana</strong>
+                <p>A carteira cresceu 1% (+12 apólices). As saídas caíram, mas 21 clientes estão em atraso: 8 deles são da Seguradora B e vencem nos próximos 10 dias.</p>
+                <p><strong>Prioridade:</strong> ligar para os 8 clientes da Seguradora B antes do cancelamento. Comissão em risco: R$ 1.940/mês.</p>
+                <p><strong>Oportunidade:</strong> 34 clientes têm só uma apólice e mais de 3 anos de casa; bom momento para oferecer complemento.</p>
+              </div>
+            </div>
+            <p class="muted small">Texto de exemplo.</p>
+          </div>
+        </section>
+      }
+      @case ('growth') {
+        <section class="slide split">
+          <div class="copy">
+            <p class="eyebrow">Prospecção, indicações e captação</p>
+            <h2>Vender mais sem sair do sistema.</h2>
+            <ul class="bullets">
+              <li>Funil de prospecção com próximos contatos.</li>
+              <li>Indicações dos clientes, com quem indicou quem.</li>
+              <li>Página de captação da corretora com simulação e formulário.</li>
+            </ul>
+          </div>
+          <div class="screen card">
+            <div class="screen__head"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span>Prospecção</span></div>
+            <h4>Funil do trimestre</h4>
+            <vt-bar-list [rows]="funnel" />
+            <p class="muted small">Planos Média e Grande.</p>
+          </div>
+        </section>
+      }
+      @case ('social') {
+        <section class="slide split">
+          <div class="copy">
+            <p class="eyebrow">Redes sociais com IA</p>
+            <h2>Posts prontos com a cara da corretora.</h2>
+            <ul class="bullets">
+              <li>A IA escreve o texto e monta a arte com a cor e o logo da corretora.</li>
+              <li>Agenda e publica no Instagram e no Facebook.</li>
+              <li>Calendário de temas do seguro de vida.</li>
+            </ul>
+          </div>
+          <div class="screen card social">
+            <div class="post">
+              <div class="post__art"><span>Seguro de vida não é sobre morte.<br />É sobre quem fica.</span></div>
+              <p><strong>corretora.exemplo</strong> Proteger a família cabe no orçamento. Fale com a gente e faça uma simulação sem compromisso. 💙</p>
+            </div>
+            <p class="muted small">Plano Grande.</p>
+          </div>
+        </section>
+      }
+      @case ('gains') {
+        <section class="slide">
+          <p class="eyebrow">O que a corretora ganha</p>
+          <h2>Menos operação, mais carteira.</h2>
+          <div class="cards four">
+            @for (g of gains; track g.title) {
+              <div class="card tile"><span class="tile__icon"><vt-icon [name]="g.icon" [size]="22" /></span><h3>{{ g.title }}</h3><p>{{ g.text }}</p></div>
+            }
+          </div>
+        </section>
+      }
+      @case ('plans') {
+        <section class="slide">
+          <p class="eyebrow">Planos e preços</p>
+          <h2>Um plano para cada tamanho de corretora.</h2>
+          @if (catalog(); as c) {
+            <div class="plans">
+              @for (p of c.plans; track p.tier; let i = $index) {
+                <div class="card plan" [class.plan--hl]="p.tier === c.founderTier">
+                  @if (p.tier === c.founderTier) { <span class="badge badge--primary">Recomendado</span> }
+                  <h3>{{ p.name }}</h3>
+                  <p class="price"><strong>{{ money(p.monthlyPrice) }}</strong><span>/mês</span></p>
+                  <ul>
+                    <li><vt-icon name="policy" [size]="15" /> {{ limitLabel(p, c.plans[i - 1]) }}</li>
+                    <li><vt-icon name="users" [size]="15" /> {{ p.includedUsers }} usuários (extra {{ money(p.extraUserPrice) }})</li>
+                    <li><vt-icon name="sparkles" [size]="15" /> Análise com IA {{ freq[p.analysisFrequency] }}</li>
+                    @for (m of p.modules; track m) { @if (m !== 'PortfolioAi') { <li><vt-icon name="check" [size]="15" /> {{ moduleLabel[m] }}</li> } }
+                    <li><vt-icon name="clock" [size]="15" /> Implantação {{ p.setupFee ? money(p.setupFee) : 'grátis' }}</li>
+                  </ul>
+                </div>
+              }
+            </div>
+            <p class="plans-note">Anual: paga {{ c.annualMonthsCharged }} meses e usa 12 · {{ c.trialDays }} dias grátis com tudo liberado ·
+              <strong>Fundador:</strong> plano {{ founderPlanName() }} por {{ money(c.founderPrice) }}/mês garantido por {{ c.founderMonths }} meses</p>
+          } @else { <div class="skeleton" style="height: 18rem"></div> }
+        </section>
+      }
+      @case ('start') {
+        <section class="slide cover">
+          <p class="eyebrow">Como começar</p>
+          <h2>Comece hoje, sem pagar nada nos primeiros {{ catalog()?.trialDays ?? 14 }} dias.</h2>
+          <ol class="steps">
+            <li><strong>1</strong><span>Você recebe a proposta por e-mail ou WhatsApp.</span></li>
+            <li><strong>2</strong><span>Aceita pelo link e recebe o acesso.</span></li>
+            <li><strong>3</strong><span>A Vitta ajuda a importar a carteira.</span></li>
+          </ol>
+          <button class="btn btn--primary btn--lg" type="button" (click)="sendProposal()"><vt-icon name="mail" [size]="18" /> Enviar proposta</button>
+        </section>
+      }
+    }
+  </main>
+
+  <footer class="nav">
+    <button class="icon-btn" type="button" (click)="prev()" [disabled]="index() === 0" aria-label="Anterior"><vt-icon name="chevron-left" [size]="22" /></button>
+    <div class="dots">
+      @for (s of slides; track s.key; let i = $index) {
+        <button type="button" [class.active]="i === index()" (click)="go(i)" [attr.aria-label]="s.title" [title]="s.title"></button>
+      }
+    </div>
+    <button class="icon-btn" type="button" (click)="next()" [disabled]="index() === slides.length - 1" aria-label="Próximo"><vt-icon name="chevron-right" [size]="22" /></button>
+  </footer>
+</div>

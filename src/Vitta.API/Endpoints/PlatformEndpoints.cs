@@ -16,6 +16,9 @@ internal static class PlatformEndpoints
     public sealed record TenantInput(string Name, string Slug, string AdminName, string AdminEmail, string AdminPassword, TenantStatus? Status = null, string? BrandColor = null, Domain.Platform.PlanTier? Plan = null);
     public sealed record TenantPlanInput(Domain.Platform.PlanTier Tier, Domain.Platform.BillingCycle Cycle, DateTimeOffset? TrialEndsAt, decimal? Founder, DateOnly? FounderUntil, bool? ApplyModules);
     public sealed record BrandInput(string Color);
+    public sealed record ProposalInput(Domain.Platform.ProposalLead Lead, Domain.Platform.ProposalTerms Terms, DateOnly? ValidUntil);
+    public sealed record SendInput(bool Email);
+    public sealed record DeclineInput(string? Reason);
     public sealed record TenantUpdateInput(string Name, string Slug, TenantStatus Status, string? Domain, Guid? PrimaryAdminUserId, IReadOnlyList<TenantModule>? Modules);
     public sealed record PasswordInput(string TemporaryPassword);
     public sealed record SupportInput(string Reason);
@@ -42,6 +45,21 @@ internal static class PlatformEndpoints
         // ---- Corretoras ----
         p.MapGet("/plans", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetPlanCatalogQuery(), ct)));
         p.MapPut("/plans", async (Domain.Platform.PlanCatalog i, ISender s, CancellationToken ct) => (await s.Send(new SavePlanCatalogCommand(i), ct)).ToNoContent());
+
+        var pr = p.MapGroup("/proposals");
+        pr.MapGet("/", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetProposalsQuery(), ct)));
+        pr.MapPost("/suggest", async (Domain.Platform.ProposalLead lead, ISender s, CancellationToken ct) => Results.Ok(await s.Send(new SuggestProposalQuery(lead), ct)));
+        pr.MapPost("/", async (ProposalInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new SaveProposalCommand(null, i.Lead, i.Terms, i.ValidUntil), ct)).ToCreated("/api/platform/proposals"));
+        pr.MapGet("/{id:guid}", async (Guid id, ISender s, CancellationToken ct) => (await s.Send(new GetProposalQuery(id), ct)).ToOk());
+        pr.MapPut("/{id:guid}", async (Guid id, ProposalInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new SaveProposalCommand(id, i.Lead, i.Terms, i.ValidUntil), ct)).ToNoContent());
+        pr.MapPost("/{id:guid}/send", async (Guid id, SendInput i, ISender s, CancellationToken ct) => (await s.Send(new SendProposalCommand(id, i.Email), ct)).ToOk());
+        pr.MapPost("/{id:guid}/accept", async (Guid id, ISender s, CancellationToken ct) => (await s.Send(new AcceptProposalCommand(id, null, false), ct)).ToOk());
+        pr.MapPost("/{id:guid}/decline", async (Guid id, DeclineInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new DeclineProposalCommand(id, null, i.Reason), ct)).ToNoContent());
+        pr.MapGet("/{id:guid}/pdf", async (Guid id, ISender s, CancellationToken ct) =>
+            await s.Send(new GetProposalPdfQuery(id, null), ct) is { } pdf ? Results.File(pdf.Data, "application/pdf", pdf.FileName) : Results.NotFound());
 
         var t = p.MapGroup("/tenants");
         t.MapGet("/", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetTenantsQuery(), ct)));
@@ -167,6 +185,17 @@ internal static class PlatformEndpoints
             .WithTags("Area da Vitta").RequireAuthorization();
         app.MapGet("/announcements", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetVisibleAnnouncementsQuery(), ct)))
             .WithTags("Area da Vitta").RequireAuthorization(AuthPolicies.TenantMember);
+        // Proposta publica (#21): link aleatorio, sem login e sem corretora.
+        var pub = app.MapGroup("/public/proposals").WithTags("Publico").AllowAnonymous();
+        pub.MapGet("/{token}", async (string token, bool? preview, ISender s, CancellationToken ct) =>
+            await s.Send(new GetPublicProposalQuery(token, preview ?? false), ct) is { } p ? Results.Ok(p) : Results.NotFound());
+        pub.MapGet("/{token}/pdf", async (string token, ISender s, CancellationToken ct) =>
+            await s.Send(new GetProposalPdfQuery(null, token), ct) is { } pdf ? Results.File(pdf.Data, "application/pdf", pdf.FileName) : Results.NotFound());
+        pub.MapPost("/{token}/accept", async (string token, ISender s, CancellationToken ct) =>
+            (await s.Send(new AcceptProposalCommand(null, token, true), ct)).ToOk()).RequireRateLimiting(PublicEndpoints.RateLimitPolicy);
+        pub.MapPost("/{token}/decline", async (string token, DeclineInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new DeclineProposalCommand(null, token, i.Reason), ct)).ToNoContent()).RequireRateLimiting(PublicEndpoints.RateLimitPolicy);
+
         // Meu plano (#18): plano, uso, limites e precos para a corretora.
         app.MapGet("/my-plan", async (ISender s, CancellationToken ct) => (await s.Send(new GetMyPlanQuery(), ct)).ToOk())
             .WithTags("Configuracoes").RequireAuthorization(AuthPolicies.Admin);

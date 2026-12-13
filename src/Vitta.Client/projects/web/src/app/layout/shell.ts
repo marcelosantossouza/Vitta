@@ -98,6 +98,7 @@ export class Shell {
       title: 'Clientes da Vitta',
       items: [
         { path: '/vitta/corretoras', label: 'Corretoras', icon: 'building' },
+        { path: '/vitta/propostas', label: 'Propostas', icon: 'clipboard' },
         { path: '/vitta/planos', label: 'Planos e preços', icon: 'money' },
         { path: '/vitta/comunicados', label: 'Comunicados', icon: 'megaphone' },
       ],

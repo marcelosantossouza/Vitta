@@ -1,0 +1,99 @@
+<div class="wrap">
+  <header class="top">
+    <vt-logo />
+    @if (data(); as d) { <span class="number">Proposta nº {{ d.number }}</span> }
+  </header>
+
+  @if (preview) { <div class="preview-bar"><vt-icon name="info" [size]="15" /> Prévia da equipe da Vitta: abrir assim não marca como vista e os botões ficam desligados.</div> }
+
+  @if (notFound()) {
+    <section class="card center">
+      <h1>Proposta não encontrada</h1>
+      <p class="muted">Confira o link ou peça um novo à equipe da Vitta.</p>
+    </section>
+  } @else if (data(); as d) {
+    @if (accepted(); as a) {
+      <section class="card center done">
+        <span class="done__icon"><vt-icon name="check" [size]="28" /></span>
+        <h1>Bem-vinda à Vitta, {{ d.brokerName }}!</h1>
+        <p>A corretora já foi criada com {{ d.terms.trialDays }} dias de teste grátis, com tudo liberado.</p>
+        <p class="muted">{{ a.emailed ? 'Enviamos o acesso para ' + a.adminEmail + '. No primeiro acesso você cria a sua senha.' : 'A equipe da Vitta vai enviar o seu acesso para ' + a.adminEmail + '.' }}</p>
+        <a class="btn btn--primary" href="/entrar">Ir para o login</a>
+      </section>
+    } @else {
+      <section class="hero">
+        <p class="eyebrow">Olá, {{ firstName() }}!</p>
+        <h1>Proposta da Vitta para a {{ d.brokerName }}</h1>
+        <p class="muted">Emitida em {{ date(d.issuedOn) }} · válida até <strong>{{ date(d.validUntil) }}</strong></p>
+        @if (d.expired) { <div class="alert alert--warning"><vt-icon name="clock" [size]="18" /><span>Esta proposta venceu. Fale com a equipe da Vitta para receber uma nova.</span></div> }
+        @if (d.status === 'Accepted') { <div class="alert alert--success"><vt-icon name="check" [size]="18" /><span>Proposta aceita. O acesso foi enviado por e-mail.</span></div> }
+        @if (d.status === 'Declined' || declined()) { <div class="alert alert--info"><vt-icon name="info" [size]="18" /><span>Obrigado pela resposta! Se mudar de ideia, é só chamar a equipe da Vitta.</span></div> }
+      </section>
+
+      <div class="grid">
+        <section class="card plan">
+          <span class="badge badge--primary">Plano {{ d.plan.name }}</span>
+          @if (d.plan.tagline) { <p class="muted">{{ d.plan.tagline }}</p> }
+          <p class="price">
+            <strong>{{ money(d.terms.cycle === 'Annual' ? d.annualTotal : d.monthlyTotal) }}</strong>
+            <span>{{ d.terms.cycle === 'Annual' ? '/ano' : '/mês' }}</span>
+          </p>
+          @if (d.terms.founder) { <p class="founder"><vt-icon name="award" [size]="16" /> Preço de fundador garantido por {{ d.terms.founderMonths }} meses</p> }
+          <p class="trial"><vt-icon name="clock" [size]="16" /> {{ d.terms.trialDays }} dias de teste grátis, com tudo liberado</p>
+
+          <ul class="rows">
+            <li><span>{{ d.terms.founder ? 'Mensalidade (fundador)' : 'Mensalidade' }}</span><span>{{ money(d.terms.monthlyPrice) }}</span></li>
+            @if (d.terms.extraUsers) { <li><span>{{ d.terms.extraUsers }} usuário(s) extra(s) × {{ money(d.terms.extraUserPrice) }}</span><span>{{ money(d.terms.extraUsers * d.terms.extraUserPrice) }}</span></li> }
+            <li><span>Total por mês</span><span>{{ money(d.monthlyTotal) }}</span></li>
+            <li><span>Plano anual (paga {{ d.terms.annualMonthsCharged }} meses e usa 12)</span><span>{{ money(d.annualTotal) }}</span></li>
+            <li><span>Implantação (uma vez)</span><span>{{ d.terms.setupFee ? money(d.terms.setupFee) : 'grátis' }}</span></li>
+          </ul>
+        </section>
+
+        <section class="card">
+          <h2>O que está incluído</h2>
+          <ul class="features">
+            <li><vt-icon name="policy" [size]="16" /> {{ d.policyLimit }}</li>
+            <li><vt-icon name="users" [size]="16" /> {{ d.plan.includedUsers }} usuários (extra {{ money(d.plan.extraUserPrice) }}/mês)</li>
+            <li><vt-icon name="trending-up" [size]="16" /> Carteira mês a mês: entradas, saídas, perda x adiamento e comissão</li>
+            <li><vt-icon name="sparkles" [size]="16" /> Análise da carteira com IA {{ freq[d.plan.analysisFrequency] }}</li>
+            @for (m of d.moduleLabels; track m) { @if (!m.startsWith('Análise da carteira')) { <li><vt-icon name="check" [size]="16" /> {{ m }}</li> } }
+          </ul>
+          <h2>Como começar</h2>
+          <ol class="steps">
+            <li>Aceite a proposta aqui.</li>
+            <li>Receba o acesso por e-mail e crie sua senha.</li>
+            <li>Use tudo por {{ d.terms.trialDays }} dias; a Vitta ajuda a importar a carteira.</li>
+          </ol>
+          @if (d.terms.notes) { <h2>Observações</h2><p class="notes">{{ d.terms.notes }}</p> }
+        </section>
+      </div>
+
+      @if (error(); as e) { <div class="alert alert--danger"><vt-icon name="alert" [size]="18" /><span>{{ e }}</span></div> }
+      <div class="actions">
+        <a class="btn" [href]="pdfUrl" target="_blank" rel="noopener"><vt-icon name="upload" [size]="16" /> Baixar PDF</a>
+        @if (open() && !declined()) {
+          <button class="btn btn--ghost" type="button" (click)="declining.set(true)" [disabled]="busy() || preview">Não tenho interesse</button>
+          <button class="btn btn--primary btn--lg" type="button" (click)="accept()" [disabled]="busy() || preview">{{ busy() ? 'Criando sua conta…' : 'Aceitar proposta' }}</button>
+        }
+      </div>
+      <p class="muted small base">Valores calculados para {{ d.activePolicies.toLocaleString('pt-BR') }} apólices ativas e {{ d.users }} usuário(s).</p>
+    }
+  } @else {
+    <div class="card skeleton" style="height: 20rem"></div>
+  }
+</div>
+
+@if (declining()) {
+  <div class="dialog-backdrop" (click)="declining.set(false)">
+    <div class="dialog" (click)="$event.stopPropagation()">
+      <div class="dialog__header"><h2>Tudo bem! Pode contar o motivo?</h2></div>
+      <label class="field">Motivo (opcional)
+        <textarea rows="3" maxlength="500" [value]="reason()" (input)="reason.set($any($event.target).value)"></textarea></label>
+      <div class="form-actions">
+        <button class="btn btn--ghost" type="button" (click)="declining.set(false)">Voltar</button>
+        <button class="btn btn--primary" type="button" (click)="decline()" [disabled]="busy()">Enviar resposta</button>
+      </div>
+    </div>
+  </div>
+}

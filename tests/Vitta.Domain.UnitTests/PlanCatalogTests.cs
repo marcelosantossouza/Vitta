@@ -11,7 +11,9 @@ public class PlanCatalogTests
     [InlineData(0, 1, PlanTier.Small)]
     [InlineData(300, 2, PlanTier.Small)]
     [InlineData(301, 2, PlanTier.Medium)]
-    [InlineData(200, 3, PlanTier.Medium)]
+    [InlineData(200, 3, PlanTier.Small)] // 1 extra sai mais barato que a Media
+    [InlineData(200, 6, PlanTier.Medium)]
+    [InlineData(800, 6, PlanTier.Medium)]
     [InlineData(1500, 5, PlanTier.Medium)]
     [InlineData(1501, 1, PlanTier.Large)]
     [InlineData(100, 40, PlanTier.Large)]
