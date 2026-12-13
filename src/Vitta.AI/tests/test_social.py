@@ -101,3 +101,13 @@ def test_rewrite_uses_instruction(monkeypatch) -> None:
 def test_too_many_slots_rejected() -> None:
     slots = [{"date": "2026-12-07", "topicKind": "General", "topicLabel": "x"}] * (social.MAX_SLOTS + 1)
     assert client.post("/v1/social/posts", json={**REQUEST, "slots": slots}).status_code == 422
+
+
+def test_generate_prompt_marks_special_dates():
+    req = social.GenerateRequest.model_validate({
+        "brand": {"name": "Corretora X", "susep": "123"},
+        "slots": [{"date": "2027-01-01", "topic_kind": "SpecialDate", "topic_label": "Ano Novo"}],
+    })
+    prompt = social.build_generate_prompt(req)
+    assert "data comemorativa: Ano Novo" in prompt
+    assert "Data comemorativa" in social.SYSTEM_PROMPT

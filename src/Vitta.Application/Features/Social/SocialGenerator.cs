@@ -57,7 +57,8 @@ public sealed class SocialGenerator(
             .Select(d => DateOnly.FromDateTime(AppClock.ToBrazil(d))).ToHashSet();
         var recent = await posts.RecentTopicsAsync(30, ct);
         var nowTime = start == today ? TimeOnly.FromDateTime(time.LocalNow()) : TimeOnly.MinValue;
-        var slots = SocialPlanner.Plan(settings, topics, start, nowTime, days, busy, recent, MaxPerRun);
+        var slots = SocialPlanner.Plan(settings, topics, start, nowTime, days, busy, recent, MaxPerRun,
+            await PendingSpecialDatesAsync(start, start.AddDays(days - 1), ct));
         if (slots.Count == 0)
         {
             return Result.Success<IReadOnlyList<SocialPost>>([]);
@@ -102,6 +103,22 @@ public sealed class SocialGenerator(
         }
 
         return created;
+    }
+
+    /// <summary>Datas comemorativas do periodo que ainda nao tem post (nao descartado) com esse assunto.</summary>
+    private async Task<IReadOnlyList<SpecialDate>> PendingSpecialDatesAsync(DateOnly from, DateOnly to, CancellationToken ct)
+    {
+        var specials = SpecialDates.Between(from, to);
+        if (specials.Count == 0)
+        {
+            return specials;
+        }
+
+        var existing = (await posts.ListAsync(AppClock.BrazilToUtc(from.AddDays(-3), TimeOnly.MinValue), AppClock.BrazilToUtc(to.AddDays(4), TimeOnly.MinValue), ct))
+            .Where(p => p.Status != SocialPostStatus.Discarded)
+            .Select(p => p.TopicLabel)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return specials.Where(s => !existing.Contains(s.Label)).ToList();
     }
 
     internal static SocialAiBrand ToAiBrand(SocialBrandInfo info) => new(info.Brand.Name, info.Brand.Susep, info.ContactUrl ?? info.Brand.SiteUrl, null);

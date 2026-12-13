@@ -41,6 +41,8 @@ export class PostEditor implements OnInit {
   /** Novo post a partir de uma data especial do calendário (ex.: "Feliz Natal"). */
   readonly suggestedHeadline = input<string | null>(null);
   readonly suggestedTopic = input<string | null>(null);
+  /** Data especial sem IA: legenda pronta para o corretor ajustar. */
+  readonly suggestedCaption = input<string | null>(null);
   readonly defaultChannels = input<SocialChannel[]>(['Instagram', 'Facebook', 'GoogleBusiness']);
   readonly closed = output<void>();
   /** Algo mudou no servidor: a lista recarrega. */
@@ -51,7 +53,7 @@ export class PostEditor implements OnInit {
   protected readonly channelLabels = SOCIAL_CHANNEL_LABELS;
   protected readonly statusLabels = SOCIAL_STATUS_LABELS;
   protected readonly topicLabels = SOCIAL_TOPIC_LABELS;
-  protected readonly topicKinds: SocialTopicKind[] = ['InsuranceType', 'Insurer', 'General'];
+  protected readonly topicKinds: SocialTopicKind[] = ['InsuranceType', 'Insurer', 'General', 'SpecialDate'];
 
   protected readonly current = signal<SocialPostDto | null>(null);
   protected readonly headline = signal('');
@@ -125,6 +127,10 @@ export class PostEditor implements OnInit {
       if (this.suggestedHeadline()) {
         this.headline.set(this.suggestedHeadline()!);
         this.topicLabel.set(this.suggestedTopic() ?? this.suggestedHeadline()!);
+        if (this.suggestedCaption()) {
+          this.caption.set(this.suggestedCaption()!);
+          this.topicKind.set('SpecialDate');
+        }
         this.artRequests.next();
       }
     }

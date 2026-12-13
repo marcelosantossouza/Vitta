@@ -22,6 +22,9 @@ public enum SocialTopicKind
     Insurer = 1,
     InsuranceType = 2,
     General = 3,
+
+    /// <summary>Data comemorativa (Natal, Ano Novo...): post de homenagem, nao de venda.</summary>
+    SpecialDate = 4,
 }
 
 public enum SocialTone

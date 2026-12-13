@@ -57,7 +57,9 @@ export class SocialPage implements OnInit {
   protected readonly showDiscarded = signal(false);
   protected readonly helpOpen = signal(false);
 
-  protected readonly editing = signal<{ post: SocialPostDto | null; date: string | null; headline?: string; topic?: string } | null>(null);
+  protected readonly editing = signal<{ post: SocialPostDto | null; date: string | null; headline?: string; topic?: string; caption?: string } | null>(null);
+  /** Data especial sendo escrita pela IA (chave do dia). */
+  protected readonly writingSpecial = signal<string | null>(null);
 
   /** WhatsApp do corretor (#25): aniversariantes do período, datas especiais e o que mandar hoje. */
   protected readonly agenda = signal<WhatsAppAgendaDto | null>(null);
@@ -156,11 +158,45 @@ export class SocialPage implements OnInit {
     this.birthday.set(b);
   }
 
-  /** Nova postagem para a data especial (título sugerido; WhatsApp já marcado junto com as redes padrão). */
+  /**
+   * Data especial: abre o post que já existe; senão a IA escreve o post do dia (com arte e foto).
+   * Sem IA no plano (ou se a IA não criar nada), abre um post com título e legenda prontos para ajustar.
+   */
   protected newSpecial(day: Day, s: SpecialDate): void {
+    const existing = this.posts().find(p => p.status !== 'Discarded' && p.topicLabel.toLowerCase() === s.label.toLowerCase()
+      && dayKey(new Date(p.scheduledFor)) === day.key);
+    if (existing) {
+      this.open(existing);
+      return;
+    }
+    if (!this.aiEnabled) {
+      this.newSpecialManual(day, s);
+      return;
+    }
+    this.writingSpecial.set(day.key);
+    this.toast.success(`Escrevendo o post de ${s.label} com a IA…`);
+    this.api.generate(day.key, 1).subscribe({
+      next: ids => {
+        this.writingSpecial.set(null);
+        this.load();
+        if (!ids.length) {
+          this.newSpecialManual(day, s);
+          return;
+        }
+        this.api.getPost(ids[0]).subscribe({ next: p => this.open(p), error: () => undefined });
+      },
+      error: err => {
+        this.writingSpecial.set(null);
+        this.toast.error(problemMessage(err));
+        this.newSpecialManual(day, s);
+      },
+    });
+  }
+
+  private newSpecialManual(day: Day, s: SpecialDate): void {
     const d = new Date(day.date);
     d.setHours(9, 0, 0, 0);
-    this.editing.set({ post: null, date: toLocalInput(d.toISOString()), headline: s.headline, topic: s.label });
+    this.editing.set({ post: null, date: toLocalInput(d.toISOString()), headline: s.headline, topic: s.label, caption: s.caption });
   }
 
   /** Envia direto da lista "Para enviar hoje". */

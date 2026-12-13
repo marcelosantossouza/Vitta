@@ -2,7 +2,7 @@
 
 export type SocialChannel = 'Facebook' | 'Instagram' | 'GoogleBusiness' | 'WhatsApp';
 export type SocialNetwork = 'Meta' | 'Google';
-export type SocialTopicKind = 'Insurer' | 'InsuranceType' | 'General';
+export type SocialTopicKind = 'Insurer' | 'InsuranceType' | 'General' | 'SpecialDate';
 export type SocialTone = 'Friendly' | 'Formal';
 export type SocialPostStatus =
   | 'Draft' | 'Approved' | 'Publishing' | 'Published' | 'PartiallyPublished' | 'Failed' | 'Discarded' | 'Expired';
@@ -35,6 +35,7 @@ export const SOCIAL_TOPIC_LABELS: Record<SocialTopicKind, string> = {
   Insurer: 'Seguradora',
   InsuranceType: 'Tipo de seguro',
   General: 'Assunto geral',
+  SpecialDate: 'Data especial',
 };
 
 export const WEEKDAYS: { id: Weekday; short: string }[] = [

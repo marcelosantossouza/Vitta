@@ -110,7 +110,8 @@
             <button class="day__add" type="button" (click)="newPost(d)" aria-label="Novo post neste dia"><vt-icon name="plus" [size]="14" /></button>
           </div>
           @for (s of d.specials; track s.key + s.label) {
-            <button type="button" class="special" (click)="newSpecial(d, s)" [title]="'Criar post: ' + s.label">{{ s.label }}</button>
+            <button type="button" class="special" [disabled]="writingSpecial() === d.key" (click)="newSpecial(d, s)" [title]="'Post de ' + s.label">
+              {{ writingSpecial() === d.key ? 'Escrevendo…' : s.label }}</button>
           }
           @for (b of d.birthdays.slice(0, 2); track b.clientId) {
             <button type="button" class="bday" [class.bday--sent]="b.sentAt" [class.bday--off]="!b.acceptsMessages" (click)="openBirthday(b)"
@@ -143,7 +144,7 @@
         <h3 class="list__day" [class.today]="d.isToday">{{ d.date | date: "EEEE, dd 'de' MMMM" }}</h3>
         @for (s of d.specials; track s.key + s.label) {
           <button type="button" class="card row row--special" (click)="newSpecial(d, s)">
-            <div class="row__main"><strong>{{ s.label }}</strong><span class="small muted">Data especial · toque para criar um post</span></div>
+            <div class="row__main"><strong>{{ s.label }}</strong><span class="small muted">{{ writingSpecial() === d.key ? 'A IA está escrevendo o post…' : 'Data especial · toque para abrir o post' }}</span></div>
             <vt-icon name="plus" [size]="16" />
           </button>
         }
@@ -180,7 +181,7 @@
 </div>
 
 @if (editing(); as e) {
-  <vt-post-editor [post]="e.post" [suggestedDate]="e.date" [suggestedHeadline]="e.headline ?? null" [suggestedTopic]="e.topic ?? null"
+  <vt-post-editor [post]="e.post" [suggestedDate]="e.date" [suggestedHeadline]="e.headline ?? null" [suggestedTopic]="e.topic ?? null" [suggestedCaption]="e.caption ?? null"
     [defaultChannels]="defaultChannels()"
     (closed)="editing.set(null)" (changed)="load()" />
 }

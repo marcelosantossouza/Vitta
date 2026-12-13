@@ -15,22 +15,38 @@ public static class SocialPlanner
     /// <param name="busyDates">Dias que ja tem post (nao descartado): nunca dois no mesmo dia.</param>
     /// <param name="recentTopics">Assuntos dos ultimos posts, do mais recente ao mais antigo: evita repetir.</param>
     /// <param name="max">Limite de posts gerados de uma vez.</param>
+    /// <param name="specialDates">Datas comemorativas que ainda nao tem post: entram sempre (qualquer dia da semana,
+    /// fora da conta por semana) e o post regular nao cai nesse dia.</param>
     public static IReadOnlyList<SocialSlot> Plan(
         SocialSettings settings, IReadOnlyList<SocialTopic> topics, DateOnly today, TimeOnly nowTime, int days,
-        IReadOnlyCollection<DateOnly> busyDates, IReadOnlyList<string> recentTopics, int max = 30)
+        IReadOnlyCollection<DateOnly> busyDates, IReadOnlyList<string> recentTopics, int max = 30,
+        IReadOnlyList<SpecialDate>? specialDates = null)
     {
-        if (topics.Count == 0 || days <= 0)
+        if (days <= 0)
         {
             return [];
+        }
+
+        var last = today.AddDays(days - 1);
+        var specials = (specialDates ?? [])
+            .Where(s => s.Date >= today && s.Date <= last && !(s.Date == today && settings.PostTime <= nowTime))
+            .Take(max)
+            .Select(s => new SocialSlot(s.Date, settings.PostTime, new SocialTopic(SocialTopicKind.SpecialDate, s.Label)))
+            .ToList();
+        var specialDays = specials.Select(s => s.Date).ToHashSet();
+        if (topics.Count == 0)
+        {
+            return specials;
         }
 
         var weekdays = settings.Weekdays.ToHashSet();
         var perWeek = busyDates.GroupBy(WeekKey).ToDictionary(g => g.Key, g => g.Count());
         var dates = new List<DateOnly>();
-        for (var i = 0; i < days && dates.Count < max; i++)
+        for (var i = 0; i < days && dates.Count + specials.Count < max; i++)
         {
             var date = today.AddDays(i);
-            if (!weekdays.Contains(date.DayOfWeek) || busyDates.Contains(date) || (date == today && settings.PostTime <= nowTime))
+            if (!weekdays.Contains(date.DayOfWeek) || busyDates.Contains(date) || specialDays.Contains(date)
+                || (date == today && settings.PostTime <= nowTime))
             {
                 continue;
             }
@@ -46,7 +62,10 @@ public static class SocialPlanner
         }
 
         var queue = OrderByLeastRecent(topics, recentTopics);
-        return dates.Select((d, i) => new SocialSlot(d, settings.PostTime, queue[i % queue.Count])).ToList();
+        return dates.Select((d, i) => new SocialSlot(d, settings.PostTime, queue[i % queue.Count]))
+            .Concat(specials)
+            .OrderBy(s => s.Date)
+            .ToList();
     }
 
     /// <summary>Nunca usados primeiro (na ordem original), depois os usados ha mais tempo.</summary>

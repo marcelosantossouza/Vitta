@@ -38,7 +38,7 @@ class Brand(CamelModel):
 
 class Slot(CamelModel):
     date: str
-    topic_kind: Literal["Insurer", "InsuranceType", "General"]
+    topic_kind: Literal["Insurer", "InsuranceType", "General", "SpecialDate"]
     topic_label: str
 
 
@@ -70,7 +70,7 @@ class GenerateResponse(CamelModel):
 
 
 class CurrentPost(CamelModel):
-    topic_kind: Literal["Insurer", "InsuranceType", "General"]
+    topic_kind: Literal["Insurer", "InsuranceType", "General", "SpecialDate"]
     topic_label: str
     headline: str
     subtitle: str | None = None
@@ -140,6 +140,9 @@ corretor ajuda a escolher.
 6. Nao use medo excessivo nem sensacionalismo sobre morte ou doenca; fale de cuidado, planejamento e tranquilidade.
 7. Nao peca dados pessoais (CPF, saude) nos comentarios.
 8. Cada post deve ser diferente dos outros e dos titulos recentes informados.
+9. Data comemorativa (Natal, Ano Novo, Dia das Maes...): post de homenagem e carinho da corretora, publicado no proprio dia. \
+O titulo celebra a data (ex.: "Feliz Natal!"); fale de familia, gratidao e cuidado. Pode lembrar que a corretora esta por perto, \
+sem vender produto. Em Outubro Rosa e Novembro Azul, incentive a prevencao e os exames, sem medo.
 """
 
 TONES = {
@@ -147,7 +150,12 @@ TONES = {
     "Formal": "Tom profissional e sobrio, sem girias, ainda claro e humano.",
 }
 
-KIND_LABELS = {"Insurer": "seguradora parceira", "InsuranceType": "tipo de seguro", "General": "assunto geral"}
+KIND_LABELS = {
+    "Insurer": "seguradora parceira",
+    "InsuranceType": "tipo de seguro",
+    "General": "assunto geral",
+    "SpecialDate": "data comemorativa",
+}
 
 
 def _brand_text(brand: Brand) -> str:

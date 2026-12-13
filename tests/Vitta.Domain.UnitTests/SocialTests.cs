@@ -348,6 +348,40 @@ public class SocialPlannerTests
     }
 
     [Fact]
+    public void Plan_AddsSpecialDates_OnAnyWeekday_AndKeepsRegularPostsOffThatDay()
+    {
+        // 2026-12-21 (segunda) a 2027-01-03: Natal (sexta 25) e Ano Novo (sexta 01) caem em dias de post.
+        var start = new DateOnly(2026, 12, 21);
+        var specials = SpecialDates.Between(start, start.AddDays(13));
+        var slots = SocialPlanner.Plan(Settings(), Topics, start, new TimeOnly(8, 0), 14, [], [], 30, specials);
+
+        var natal = Assert.Single(slots, s => s.Date == new DateOnly(2026, 12, 25));
+        Assert.Equal(new SocialTopic(SocialTopicKind.SpecialDate, "Natal"), natal.Topic);
+        var anoNovo = Assert.Single(slots, s => s.Date == new DateOnly(2027, 1, 1));
+        Assert.Equal(SocialTopicKind.SpecialDate, anoNovo.Topic.Kind);
+        Assert.Equal(slots.OrderBy(s => s.Date).Select(s => s.Date), slots.Select(s => s.Date));
+    }
+
+    [Fact]
+    public void Plan_SpecialDateOnWeekend_EvenWithoutTopics()
+    {
+        var sunday = new DateOnly(2027, 5, 9); // Dia das Maes 2027
+        var slots = SocialPlanner.Plan(Settings(), [], sunday, new TimeOnly(8, 0), 1, [], [], 30, SpecialDates.Between(sunday, sunday));
+        Assert.Equal("Dia das Mães", Assert.Single(slots).Topic.Label);
+    }
+
+    [Theory]
+    [InlineData(2026, 4, 5)]
+    [InlineData(2027, 3, 28)]
+    public void SpecialDates_Easter(int y, int m, int d) =>
+        Assert.Contains(SpecialDates.ForYear(y), s => s.Label == "Páscoa" && s.Date == new DateOnly(y, m, d));
+
+    [Fact]
+    public void SpecialDates_MothersAndFathersDay2026() =>
+        Assert.Equal([new DateOnly(2026, 5, 10), new DateOnly(2026, 8, 9)],
+            SpecialDates.ForYear(2026).Where(s => s.Label is "Dia das Mães" or "Dia dos Pais").Select(s => s.Date));
+
+    [Fact]
     public void Plan_SkipsBusyDays() =>
         Assert.DoesNotContain(SocialPlanner.Plan(Settings(), Topics, Monday, new TimeOnly(8, 0), 7, [Monday], []), s => s.Date == Monday);
 

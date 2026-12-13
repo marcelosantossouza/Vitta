@@ -167,7 +167,7 @@ public sealed class ApiSocialTests : IClassFixture<ApiSocialTests.Api>
         var generated = await http.PostAsJsonAsync("/api/social/posts/generate", new { days = 3 });
         Assert.Equal(HttpStatusCode.OK, generated.StatusCode);
         var ids = (await generated.Content.ReadFromJsonAsync<Guid[]>())!;
-        Assert.InRange(ids.Length, 2, 3);
+        Assert.InRange(ids.Length, 2, 4); // +1 se uma data especial cair no periodo
         Assert.Equal(["#corretora"], _api.Ai.LastRequest!.Hashtags);
 
         var post = await http.GetFromJsonAsync<JsonElement>($"/api/social/posts/{ids[0]}");
@@ -467,6 +467,24 @@ public sealed class ApiSocialTests : IClassFixture<ApiSocialTests.Api>
         var post = await http.GetFromJsonAsync<JsonElement>($"/api/social/posts/{id}");
         Assert.Equal("Published", post.GetProperty("status").GetString());
         Assert.Equal("Published", post.GetProperty("targets")[0].GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task Generate_CreatesSpecialDatePost_OnlyOnce()
+    {
+        var (_, http) = await NewTenantAsync();
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PutAsJsonAsync("/api/social/settings", Settings())).StatusCode);
+        var newYear = new DateOnly(DateTime.UtcNow.Year + 1, 1, 1);
+
+        var res = await http.PostAsJsonAsync("/api/social/posts/generate", new { from = newYear, days = 1 });
+        var id = Assert.Single((await res.Content.ReadFromJsonAsync<Guid[]>())!);
+        Assert.Equal("SpecialDate", Assert.Single(_api.Ai.LastRequest!.Slots).TopicKind);
+        var post = await http.GetFromJsonAsync<JsonElement>($"/api/social/posts/{id}");
+        Assert.Equal("SpecialDate", post.GetProperty("topicKind").GetString());
+        Assert.Equal("Ano Novo", post.GetProperty("topicLabel").GetString());
+
+        var again = await http.PostAsJsonAsync("/api/social/posts/generate", new { from = newYear, days = 1 });
+        Assert.Empty((await again.Content.ReadFromJsonAsync<Guid[]>())!);
     }
 
     [Fact]

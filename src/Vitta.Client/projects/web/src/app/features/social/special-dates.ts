@@ -3,6 +3,8 @@ export interface SpecialDate {
   key: string; // "2026-12-25"
   label: string;
   headline: string;
+  /** Legenda pronta quando a corretora não tem IA. */
+  caption: string;
 }
 
 function iso(d: Date): string {
@@ -24,6 +26,16 @@ function easter(year: number): Date {
   return new Date(year, month - 1, day);
 }
 
+const CAPTIONS: Record<string, string> = {
+  'Ano Novo': 'Feliz Ano Novo! Que o novo ano traga saúde, paz e muitas conquistas para você e sua família. Obrigado pela confiança e conte sempre com a gente!',
+  'Natal': 'Feliz Natal! Desejamos a você e à sua família um Natal cheio de paz, união e alegria. Obrigado por estar com a gente!',
+  'Dia das Mães': 'Feliz Dia das Mães! Nossa homenagem a todas as mães que cuidam, protegem e inspiram todos os dias.',
+  'Dia dos Pais': 'Feliz Dia dos Pais! Nossa homenagem aos pais que cuidam e estão presentes em cada fase da família.',
+  'Dia do Cliente': 'Hoje é Dia do Cliente e o nosso recado é simples: obrigado por confiar na gente. É um prazer cuidar de você.',
+  'Outubro Rosa': 'Outubro Rosa: cuidar de si é um ato de amor. Faça seus exames e incentive as mulheres que você ama a fazer também.',
+  'Novembro Azul': 'Novembro Azul: saúde do homem também é prioridade. Faça seus exames de rotina e cuide-se.',
+};
+
 export function specialDates(year: number): SpecialDate[] {
   const list: [Date, string, string][] = [
     [new Date(year, 0, 1), 'Ano Novo', 'Feliz Ano Novo!'],
@@ -37,5 +49,5 @@ export function specialDates(year: number): SpecialDate[] {
     [new Date(year, 10, 1), 'Novembro Azul', 'Novembro Azul: cuide-se'],
     [new Date(year, 11, 25), 'Natal', 'Feliz Natal!'],
   ];
-  return list.map(([d, label, headline]) => ({ key: iso(d), label, headline }));
+  return list.map(([d, label, headline]) => ({ key: iso(d), label, headline, caption: CAPTIONS[label] ?? `${headline} Conte sempre com a gente!` }));
 }
