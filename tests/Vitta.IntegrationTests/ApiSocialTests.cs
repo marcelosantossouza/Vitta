@@ -470,6 +470,24 @@ public sealed class ApiSocialTests : IClassFixture<ApiSocialTests.Api>
     }
 
     [Fact]
+    public async Task EditPost_AddingAChannel_SavesTheNewTarget()
+    {
+        // Regressao: o alvo novo era gravado como UPDATE (0 linhas) e dava "Erro inesperado" no Postgres.
+        var (_, http) = await NewTenantAsync();
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PutAsJsonAsync("/api/settings/site", Site("202012345"))).StatusCode);
+        var when = DateTimeOffset.UtcNow.AddMinutes(5);
+        var created = await http.PostAsJsonAsync("/api/social/posts", ManualPost(when, ["Instagram"]));
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PutAsJsonAsync($"/api/social/posts/{id}", ManualPost(when, ["Instagram", "WhatsApp"]))).StatusCode);
+        var post = await http.GetFromJsonAsync<JsonElement>($"/api/social/posts/{id}");
+        Assert.Equal(2, post.GetProperty("targets").GetArrayLength());
+
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PutAsJsonAsync($"/api/social/posts/{id}", ManualPost(when, ["WhatsApp"]))).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsync($"/api/social/posts/{id}/approve", null)).StatusCode);
+    }
+
+    [Fact]
     public async Task WhatsApp_BirthdayAgenda_Card_Sent_AndOptOut()
     {
         var (_, http) = await NewTenantAsync();

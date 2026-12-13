@@ -2631,7 +2631,6 @@ namespace Vitta.Persistence.Migrations.Sqlite
                     b.OwnsMany("Vitta.Domain.Social.SocialPostTarget", "Targets", b1 =>
                         {
                             b1.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
                                 .HasColumnType("TEXT");
 
                             b1.Property<int>("Attempts")

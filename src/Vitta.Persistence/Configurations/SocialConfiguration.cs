@@ -97,6 +97,8 @@ internal sealed class SocialPostConfiguration : IEntityTypeConfiguration<SocialP
             t.ToTable("social_post_targets");
             t.WithOwner().HasForeignKey("PostId");
             t.HasKey(x => x.Id);
+            // O Id nasce no dominio: sem isto o EF trata o alvo novo (canal adicionado ao editar) como existente e faz UPDATE.
+            t.Property(x => x.Id).ValueGeneratedNever();
             t.HasIndex("PostId", nameof(SocialPostTarget.Channel)).IsUnique();
             t.Property(x => x.Channel).HasConversion<string>().HasMaxLength(20);
             t.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
