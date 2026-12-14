@@ -152,6 +152,38 @@ public class PostArtRendererTests
         Assert.True(PostArtRenderer.Luminance(SKColor.Parse("#0f6e5c")) < 0.55);
     }
 
+    [Fact]
+    public void LogoContent_CutsWhiteMarginAndInnerFrame_AndUsesTheFrameColorOnTheCard()
+    {
+        // Logo de 600x400: margem branca, quadro creme e o desenho (200x100) no meio.
+        using var bmp = new SKBitmap(600, 400);
+        using (var c = new SKCanvas(bmp))
+        {
+            c.Clear(SKColors.White);
+            using var frame = new SKPaint { Color = SKColor.Parse("#ece6d6") };
+            c.DrawRect(100, 80, 400, 240, frame);
+            using var ink = new SKPaint { Color = SKColor.Parse("#0f6e5c") };
+            c.DrawRect(200, 150, 200, 100, ink);
+        }
+
+        var (area, background) = PostArtRenderer.LogoContent(bmp);
+
+        Assert.InRange(area.Width, 200, 220);
+        Assert.InRange(area.Height, 100, 115);
+        Assert.Equal(SKColor.Parse("#ece6d6"), background);
+    }
+
+    [Fact]
+    public void LogoContent_TransparentLogo_KeepsWhiteCard()
+    {
+        using var bmp = SKBitmap.Decode(LogoPng());
+
+        var (area, background) = PostArtRenderer.LogoContent(bmp);
+
+        Assert.Null(background);
+        Assert.InRange(area.Width, 380, 400); // o desenho ocupa a largura toda: nada a cortar
+    }
+
     private static byte[] LogoPng()
     {
         using var surface = SKSurface.Create(new SKImageInfo(400, 120));
@@ -453,6 +485,20 @@ public class PixabayPhotoServiceTests
         Assert.Contains("lang=pt", query);
         Assert.Contains("safesearch=true", query);
         Assert.Contains("per_page=6", query);
+    }
+
+    [Fact]
+    public async Task Search_Repeated_UsesTheSavedAnswer_InsteadOfAskingPixabayAgain()
+    {
+        // O Pixabay recusa (429) a mesma busca repetida em pouco tempo e pede para guardar as respostas.
+        var handler = new FakeHandler(_ => Json($$"""{"total": 1, "totalHits": 1, "hits": [{{HitJson}}]}"""));
+        var cache = new PixabayResponseCache();
+
+        var first = await new PixabayPhotoService(new HttpClient(handler), WithKey, cache).SearchAsync("seguro de vida", 1, 6, "pt-BR");
+        var again = await new PixabayPhotoService(new HttpClient(handler), WithKey, cache).SearchAsync("seguro de vida", 1, 6, "pt-BR");
+
+        Assert.Single(handler.Calls);
+        Assert.Equal(first.Single().Ref, again.Single().Ref);
     }
 
     [Fact]

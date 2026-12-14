@@ -131,6 +131,8 @@ export interface SocialPostDto {
   targets: SocialTargetDto[];
   /** Legenda como sai no Instagram/Facebook (com hashtags e rodapé SUSEP). */
   finalCaption: string;
+  /** Legenda + link do site + até 3 hashtags, pronta para o WhatsApp. */
+  whatsAppText?: string;
   finalGoogleText: string;
   hasPhoto: boolean;
   /** Busca de foto sugerida pela IA (em inglês). */

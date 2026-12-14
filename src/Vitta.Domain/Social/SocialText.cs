@@ -36,10 +36,23 @@ public static partial class SocialText
             ? $"{brand.Name} · Corretora de seguros"
             : $"{brand.Name} · Corretora de seguros · SUSEP nº {brand.Susep!.Trim()}";
 
-    /// <summary>Legenda do Instagram/Facebook: texto + hashtags + rodape SUSEP.</summary>
+    /// <summary>Legenda do Instagram/Facebook: texto + link do site + hashtags + rodape SUSEP.</summary>
     public static string BuildCaption(string caption, IEnumerable<string> hashtags, SocialBrand brand)
     {
-        var sb = new StringBuilder(caption.Trim());
+        var text0 = caption.Trim();
+        var site = SiteLink(brand);
+        if (site is not null)
+        {
+            // Legendas antigas da IA mandavam para o "link da bio": a corretora tem site, entao o convite vai para ele.
+            text0 = BioLink().Replace(text0, "site");
+        }
+
+        var sb = new StringBuilder(text0);
+        if (site is not null && !text0.Contains(site, StringComparison.OrdinalIgnoreCase))
+        {
+            sb.Append("\n\n🌐 ").Append(site);
+        }
+
         var tags = string.Join(' ', hashtags);
         if (tags.Length > 0)
         {
@@ -50,6 +63,41 @@ public static partial class SocialText
         var text = sb.ToString();
         return text.Length <= InstagramCaptionLimit ? text : text[..InstagramCaptionLimit];
     }
+
+    /// <summary>Texto do WhatsApp: legenda + link do site (clicavel no WhatsApp) + ate 3 hashtags, sem rodape SUSEP.</summary>
+    public static string BuildWhatsAppText(string caption, IEnumerable<string> hashtags, SocialBrand brand)
+    {
+        var text = caption.Trim();
+        var site = SiteLink(brand);
+        var sb = new StringBuilder(site is null ? text : BioLink().Replace(text, "site"));
+        if (site is not null && !text.Contains(site, StringComparison.OrdinalIgnoreCase))
+        {
+            sb.Append("\n\n🌐 https://").Append(site);
+        }
+
+        var tags = string.Join(' ', hashtags.Take(3));
+        if (tags.Length > 0)
+        {
+            sb.Append("\n\n").Append(tags);
+        }
+
+        return sb.ToString();
+    }
+
+    /// <summary>Endereco do site sem "https://" (fica mais limpo na legenda), ou nulo sem site.</summary>
+    public static string? SiteLink(SocialBrand brand)
+    {
+        if (!Uri.TryCreate(brand.SiteUrl?.Trim(), UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+        {
+            return null;
+        }
+
+        var path = uri.AbsolutePath == "/" ? string.Empty : uri.AbsolutePath.TrimEnd('/');
+        return uri.Host + path;
+    }
+
+    [GeneratedRegex(@"\blink\s+(?:d|n)a\s+bio\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex BioLink();
 
     /// <summary>Texto do Google (sem hashtags, que la nao funcionam) + rodape.</summary>
     public static string BuildGoogleText(string summary, SocialBrand brand)

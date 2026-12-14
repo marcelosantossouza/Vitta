@@ -288,6 +288,28 @@ public class SocialTextTests
     }
 
     [Fact]
+    public void Caption_WithSite_EndsWithTheSiteLink_InsteadOfTheBio()
+    {
+        var brand = Brand with { SiteUrl = "https://arg.vitta.app.br" };
+
+        var caption = SocialText.BuildCaption("Fale com a gente pelo link da bio.", ["#vida"], brand);
+
+        Assert.StartsWith("Fale com a gente pelo site.\n\n🌐 arg.vitta.app.br\n\n#vida", caption);
+        Assert.DoesNotContain("bio", caption);
+        Assert.Contains("Link na bio", SocialText.BuildCaption("Link na bio", [], Brand)); // sem site, fica como esta
+    }
+
+    [Fact]
+    public void WhatsAppText_HasClickableSite_AndAtMostThreeHashtags_WithoutSusep()
+    {
+        var brand = Brand with { SiteUrl = "https://arg.vitta.app.br/" };
+
+        var text = SocialText.BuildWhatsAppText("Olá!", ["#a", "#b", "#c", "#d"], brand);
+
+        Assert.Equal("Olá!\n\n🌐 https://arg.vitta.app.br\n\n#a #b #c", text);
+    }
+
+    [Fact]
     public void Caption_IsCutToInstagramLimit() =>
         Assert.Equal(SocialText.InstagramCaptionLimit, SocialText.BuildCaption(new string('a', 3000), [], Brand).Length);
 

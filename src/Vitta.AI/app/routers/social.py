@@ -115,9 +115,12 @@ Para cada post entregue:
 - headline: titulo curto e forte para a ARTE (imagem), ate {HEADLINE_MAX} caracteres, sem hashtags nem emojis.
 - subtitle: complemento da arte, ate {SUBTITLE_MAX} caracteres.
 - caption: legenda do Instagram/Facebook, ate {CAPTION_MAX} caracteres, com paragrafos curtos, no maximo 3 emojis, \
-terminando com um convite para conversar com o corretor (ex.: "Fale com a gente pelo link da bio" ou pelo WhatsApp). \
-NAO coloque hashtags nem o registro SUSEP na legenda: a Vitta acrescenta no final.
-- google_summary: versao para o Google Meu Negocio, ate {GOOGLE_MAX} caracteres, sem hashtags e sem emojis.
+citando o nome da corretora pelo menos uma vez, de forma natural (ex.: "Aqui na [nome da corretora], ..."), e terminando com um \
+convite para conversar com a corretora pelo site ou pelo WhatsApp (ex.: "Fale com a [nome da corretora] pelo site ou pelo WhatsApp"). \
+NUNCA escreva "link da bio" nem "link na bio". NAO escreva o endereco do site, as hashtags nem o registro SUSEP: \
+a Vitta acrescenta o link do site, as hashtags e o SUSEP no final.
+- google_summary: versao para o Google Meu Negocio, ate {GOOGLE_MAX} caracteres, sem hashtags e sem emojis, \
+citando o nome da corretora.
 - hashtags: de 3 a 6 hashtags em portugues, sem repetir as fixas da corretora.
 - compliance_notes: avisos para o corretor conferir antes de aprovar (vazio se nao houver).
 - photo_query: busca EM INGLES para um banco de fotos gratuito (Pixabay), de 2 a 5 palavras, descrevendo uma cena \

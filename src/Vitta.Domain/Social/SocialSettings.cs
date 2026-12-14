@@ -67,17 +67,17 @@ public sealed class SocialSettings : AggregateRoot, ITenantOwned
     public const int BirthdayMessageMax = 700;
 
     public const string DefaultBirthdayMessage =
-        "Feliz aniversário, {nome}! 🎉\n\nA {corretora} deseja um novo ano cheio de saúde, alegrias e conquistas. Conte sempre com a gente!";
+        "Feliz aniversário, {nome}! 🎉\n\nHoje toda a equipe da {corretora} celebra com você. Que o seu novo ano venha cheio de saúde, alegrias e conquistas. Conte sempre com a gente!";
 
     /// <summary>Variacoes do Vitta (a primeira e a padrao): cada cliente recebe uma, para nao ficar igual para todos.</summary>
     public static readonly IReadOnlyList<string> DefaultBirthdayMessages =
     [
         DefaultBirthdayMessage,
-        "Parabéns, {nome}! 🎂\n\nQue o seu novo ano venha com muita saúde, paz e momentos especiais ao lado de quem você ama. Um abraço de toda a equipe da {corretora}!",
-        "{nome}, hoje o dia é seu! 🥳\n\nDesejamos muitas felicidades, saúde e conquistas. Obrigado por confiar na {corretora}: é um prazer cuidar de você.",
-        "Feliz aniversário, {nome}! 🎈\n\nQue não faltem motivos para sorrir neste novo ciclo. A {corretora} deseja tudo de melhor para você e sua família!",
-        "Muitas felicidades, {nome}! ✨\n\nQue este novo ano seja leve, cheio de saúde e de boas notícias. Conte sempre com a {corretora}!",
-        "Hoje é dia de celebrar a sua vida, {nome}! 🎉\n\nReceba o carinho de toda a equipe da {corretora}, com votos de saúde, alegria e muitas realizações.",
+        "Parabéns, {nome}! 🎂\n\nA {corretora} deseja que o seu novo ano venha com muita saúde, paz e momentos especiais ao lado de quem você ama. Um abraço carinhoso de toda a nossa equipe!",
+        "{nome}, hoje o dia é seu! 🥳\n\nA {corretora} deseja muitas felicidades, saúde e conquistas. Obrigado pela confiança: é um prazer cuidar de você e da sua família.",
+        "Feliz aniversário, {nome}! 🎈\n\nQue não faltem motivos para sorrir neste novo ciclo. Aqui na {corretora}, desejamos tudo de melhor para você e para quem você ama!",
+        "Muitas felicidades, {nome}! ✨\n\nQue este novo ano seja leve, cheio de saúde e de boas notícias. A {corretora} está sempre por perto para o que você precisar.",
+        "Hoje é dia de celebrar a sua vida, {nome}! 🎉\n\nReceba o carinho de toda a equipe da {corretora}, com votos de saúde, alegria e muitas realizações. Parabéns!",
     ];
 
     public string EffectiveBirthdayMessage => BirthdayMessage ?? DefaultBirthdayMessage;

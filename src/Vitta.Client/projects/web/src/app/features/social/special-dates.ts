@@ -26,14 +26,18 @@ function easter(year: number): Date {
   return new Date(year, month - 1, day);
 }
 
+/** Legendas prontas (sem IA). {corretora} vira o nome da corretora. */
 const CAPTIONS: Record<string, string> = {
-  'Ano Novo': 'Feliz Ano Novo! Que o novo ano traga saúde, paz e muitas conquistas para você e sua família. Obrigado pela confiança e conte sempre com a gente!',
-  'Natal': 'Feliz Natal! Desejamos a você e à sua família um Natal cheio de paz, união e alegria. Obrigado por estar com a gente!',
-  'Dia das Mães': 'Feliz Dia das Mães! Nossa homenagem a todas as mães que cuidam, protegem e inspiram todos os dias.',
-  'Dia dos Pais': 'Feliz Dia dos Pais! Nossa homenagem aos pais que cuidam e estão presentes em cada fase da família.',
-  'Dia do Cliente': 'Hoje é Dia do Cliente e o nosso recado é simples: obrigado por confiar na gente. É um prazer cuidar de você.',
-  'Outubro Rosa': 'Outubro Rosa: cuidar de si é um ato de amor. Faça seus exames e incentive as mulheres que você ama a fazer também.',
-  'Novembro Azul': 'Novembro Azul: saúde do homem também é prioridade. Faça seus exames de rotina e cuide-se.',
+  'Ano Novo': 'Feliz Ano Novo! 🎆 Que o novo ano traga saúde, paz e muitas conquistas para você e sua família. A equipe da {corretora} agradece a sua confiança e segue ao seu lado em {ano}.',
+  'Dia da Mulher': 'Feliz Dia da Mulher! 💐 A {corretora} homenageia todas as mulheres que cuidam, constroem e inspiram todos os dias. Que nunca falte reconhecimento, respeito e cuidado.',
+  'Páscoa': 'Feliz Páscoa! 🐣 Que esta data renove a esperança e traga momentos especiais em família. Um abraço de toda a equipe da {corretora}.',
+  'Natal': 'Feliz Natal! 🎄 A {corretora} deseja a você e à sua família um Natal cheio de paz, união e alegria. Obrigado por estar com a gente neste ano.',
+  'Dia das Mães': 'Feliz Dia das Mães! 💐 A {corretora} homenageia todas as mães que cuidam, protegem e inspiram todos os dias.',
+  'Dia dos Pais': 'Feliz Dia dos Pais! A {corretora} homenageia os pais que cuidam e estão presentes em cada fase da família.',
+  'Dia do Cliente': 'Hoje é Dia do Cliente e o recado da {corretora} é simples: obrigado por confiar na gente. É um prazer cuidar de você e de quem você ama.',
+  'Dia das Crianças': 'Feliz Dia das Crianças! 🎈 Que a alegria delas contagie a sua casa. A {corretora} deseja um dia cheio de brincadeiras e carinho em família.',
+  'Outubro Rosa': 'Outubro Rosa 🎀 Cuidar de si é um ato de amor. A {corretora} convida você a fazer seus exames e a incentivar as mulheres que você ama a fazer também.',
+  'Novembro Azul': 'Novembro Azul 💙 Saúde do homem também é prioridade. A {corretora} lembra: faça seus exames de rotina e cuide-se.',
 };
 
 export function specialDates(year: number): SpecialDate[] {
@@ -49,5 +53,5 @@ export function specialDates(year: number): SpecialDate[] {
     [new Date(year, 10, 1), 'Novembro Azul', 'Novembro Azul: cuide-se'],
     [new Date(year, 11, 25), 'Natal', 'Feliz Natal!'],
   ];
-  return list.map(([d, label, headline]) => ({ key: iso(d), label, headline, caption: CAPTIONS[label] ?? `${headline} Conte sempre com a gente!` }));
+  return list.map(([d, label, headline]) => ({ key: iso(d), label, headline, caption: (CAPTIONS[label] ?? `${headline} Um abraço de toda a equipe da {corretora}.`).replace('{ano}', String(year)) }));
 }

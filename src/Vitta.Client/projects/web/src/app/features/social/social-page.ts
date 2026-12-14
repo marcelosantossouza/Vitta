@@ -196,7 +196,8 @@ export class SocialPage implements OnInit {
   private newSpecialManual(day: Day, s: SpecialDate): void {
     const d = new Date(day.date);
     d.setHours(9, 0, 0, 0);
-    this.editing.set({ post: null, date: toLocalInput(d.toISOString()), headline: s.headline, topic: s.label, caption: s.caption });
+    this.editing.set({ post: null, date: toLocalInput(d.toISOString()), headline: s.headline, topic: s.label,
+      caption: s.caption.replaceAll('{corretora}', this.agenda()?.brokerName || 'nossa corretora') });
   }
 
   /** Envia direto da lista "Para enviar hoje". */
@@ -204,7 +205,7 @@ export class SocialPage implements OnInit {
     this.sendingPost.set(p.id);
     this.api.art(p.id, 'Feed').subscribe({
       next: async blob => {
-        const result = await shareOnWhatsApp({ image: blob, fileName: 'post.png', text: whatsAppPostText(p.caption, p.hashtags) });
+        const result = await shareOnWhatsApp({ image: blob, fileName: 'post.png', text: p.whatsAppText ?? whatsAppPostText(p.caption, p.hashtags) });
         this.sendingPost.set(null);
         if (result === 'cancelled') return;
         if (result === 'fallback') this.toast.success('Arte baixada e texto copiado. Anexe a imagem e cole o texto no WhatsApp.');

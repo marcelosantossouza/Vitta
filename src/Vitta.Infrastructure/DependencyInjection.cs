@@ -70,6 +70,7 @@ public static class DependencyInjection
             services.AddSingleton<Application.Features.Platform.IPaymentGateway, Billing.DisabledPaymentGateway>();
         }
         // Banco de fotos: Pixabay (principal) ou Pexels, conforme a chave no .env.
+        services.AddSingleton<PixabayResponseCache>();
         services.AddHttpClient<PixabayPhotoService>(http => http.Timeout = TimeSpan.FromSeconds(30));
         services.AddHttpClient<PexelsPhotoService>(http => http.Timeout = TimeSpan.FromSeconds(30));
         services.AddScoped<IStockPhotoService, StockPhotoRouter>();

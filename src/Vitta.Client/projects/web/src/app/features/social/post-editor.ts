@@ -329,7 +329,7 @@ export class PostEditor implements OnInit {
     this.busy.set('whatsapp');
     this.api.art(p.id, 'Feed').subscribe({
       next: async blob => {
-        const result = await shareOnWhatsApp({ image: blob, fileName: 'post.png', text: whatsAppPostText(p.caption, p.hashtags) });
+        const result = await shareOnWhatsApp({ image: blob, fileName: 'post.png', text: p.whatsAppText ?? whatsAppPostText(p.caption, p.hashtags) });
         this.busy.set(null);
         if (result === 'cancelled') return;
         if (result === 'fallback') this.toast.success('Arte baixada e texto copiado. Anexe a imagem e cole o texto no WhatsApp.');

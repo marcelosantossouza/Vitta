@@ -20,7 +20,7 @@ public sealed record SocialPostDto(
     string Headline, string? Subtitle, string Caption, string? GoogleSummary, IReadOnlyList<string> Hashtags,
     IReadOnlyList<string> ComplianceWarnings, string? GeneratedBy, DateTimeOffset? ApprovedAt, int ArtVersion,
     IReadOnlyList<SocialTargetDto> Targets, string FinalCaption, string FinalGoogleText,
-    bool HasPhoto, string? PhotoQuery, string? PhotoCredit, string? PhotoPageUrl);
+    bool HasPhoto, string? PhotoQuery, string? PhotoCredit, string? PhotoPageUrl, string WhatsAppText);
 
 internal static class SocialPostMapping
 {
@@ -31,7 +31,8 @@ internal static class SocialPostMapping
             .Select(t => new SocialTargetDto(t.Channel, t.Status, t.Attempts, t.NextAttemptAt, t.PublishedAt, t.Permalink, t.LastError)).ToList(),
         SocialText.BuildCaption(p.Caption, p.Hashtags, brand),
         SocialText.BuildGoogleText(p.GoogleSummary ?? p.Caption, brand),
-        p.HasPhoto, p.PhotoQuery, p.PhotoCredit, p.PhotoPageUrl);
+        p.HasPhoto, p.PhotoQuery, p.PhotoCredit, p.PhotoPageUrl,
+        SocialText.BuildWhatsAppText(p.Caption, p.Hashtags, brand));
 }
 
 // ---------- Listar / detalhar ----------

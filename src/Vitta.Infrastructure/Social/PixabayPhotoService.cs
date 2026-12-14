@@ -11,8 +11,10 @@ namespace Vitta.Infrastructure.Social;
 /// O Pixabay pede que a imagem seja baixada e guardada (nao usar o link dele direto): a foto escolhida vai para o banco da Vitta.
 /// So baixa de *.pixabay.com, a partir do id (nunca de uma URL vinda do navegador).
 /// </summary>
-internal sealed class PixabayPhotoService(HttpClient http, SocialOptions options) : IStockPhotoService
+internal sealed class PixabayPhotoService(HttpClient http, SocialOptions options, PixabayResponseCache? responses = null) : IStockPhotoService
 {
+    private readonly PixabayResponseCache cache = responses ?? new PixabayResponseCache();
+
     public const string Prefix = "pixabay:";
     private const long MaxBytes = 8 * 1024 * 1024;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -122,7 +124,27 @@ internal sealed class PixabayPhotoService(HttpClient http, SocialOptions options
 
     private string Url(string query) => $"https://pixabay.com/api/?key={Uri.EscapeDataString(Key!)}&{query}";
 
+    /// <summary>
+    /// O Pixabay exige guardar as respostas por 24 h e recusa (429) a mesma busca repetida em pouco tempo: sem isso,
+    /// reabrir a lista de fotos ou trocar de foto falhava algumas vezes ate funcionar.
+    /// </summary>
     private async Task<SearchResponse?> GetAsync(string url, CancellationToken ct)
+    {
+        if (cache.TryGet(url, out var cached))
+        {
+            return (SearchResponse?)cached;
+        }
+
+        var result = await FetchAsync(url, ct);
+        if (result is not null)
+        {
+            cache.Set(url, result);
+        }
+
+        return result;
+    }
+
+    private async Task<SearchResponse?> FetchAsync(string url, CancellationToken ct)
     {
         try
         {
@@ -184,6 +206,45 @@ internal sealed class PixabayPhotoService(HttpClient http, SocialOptions options
     private sealed record PixabayHit(
         long Id, string? PageURL, string? Tags, string? PreviewURL, string? WebformatURL, string? LargeImageURL,
         int ImageWidth, int ImageHeight, string? User, long User_id);
+}
+
+/// <summary>Respostas da API do Pixabay guardadas na memoria (singleton). Os links das fotos valem 24 h; guardamos 12 h.</summary>
+internal sealed class PixabayResponseCache
+{
+    private static readonly TimeSpan For = TimeSpan.FromHours(12);
+    private const int Max = 500;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (object Value, DateTimeOffset At)> items = new(StringComparer.Ordinal);
+
+    public bool TryGet(string key, out object? value)
+    {
+        if (items.TryGetValue(key, out var hit) && DateTimeOffset.UtcNow - hit.At < For)
+        {
+            value = hit.Value;
+            return true;
+        }
+
+        value = null;
+        return false;
+    }
+
+    public void Set(string key, object value)
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (items.Count >= Max)
+        {
+            foreach (var old in items.Where(i => now - i.Value.At >= For).Select(i => i.Key).ToList())
+            {
+                items.TryRemove(old, out _);
+            }
+
+            if (items.Count >= Max)
+            {
+                items.Clear();
+            }
+        }
+
+        items[key] = (value, now);
+    }
 }
 
 /// <summary>

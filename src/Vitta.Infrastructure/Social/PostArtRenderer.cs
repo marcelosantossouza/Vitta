@@ -150,19 +150,24 @@ internal sealed class PostArtRenderer : IPostArtRenderer
     /// <summary>Devolve onde o bloco do topo termina (y).</summary>
     private static float DrawLogo(SKCanvas c, PostArtSpec spec, Layout l, float top, SKColor ink)
     {
-        using var logo = spec.Logo is { Length: > 0 } bytes ? SKImage.FromEncodedData(bytes) : null;
-        if (logo is not null)
+        using var decoded = spec.Logo is { Length: > 0 } bytes ? SKBitmap.Decode(bytes) : null;
+        if (decoded is not null && decoded.Width > 0 && decoded.Height > 0)
         {
-            var maxW = l.Width * 0.34f;
-            var maxH = l.Height * 0.085f;
-            var scale = Math.Min(maxW / logo.Width, maxH / logo.Height);
-            var w = logo.Width * scale;
-            var h = logo.Height * scale;
-            var pad = maxH * 0.28f;
-            using var card = new SKPaint { Color = SKColors.White, IsAntialias = true };
+            // Logo enviado com margem (branca, transparente ou um quadro de outra cor) ficava pequenino: corta as
+            // bordas lisas e usa a cor delas no cartao, para o logo ocupar o cartao inteiro.
+            var (area, background) = LogoContent(decoded);
+            using var logo = SKImage.FromBitmap(decoded);
+            var maxW = l.Width * 0.46f;
+            var maxH = l.Height * 0.13f;
+            var scale = Math.Min(maxW / area.Width, maxH / area.Height);
+            var w = area.Width * scale;
+            var h = area.Height * scale;
+            var pad = Math.Max(14f, Math.Min(w, h) * 0.12f);
+            using var card = new SKPaint { Color = background ?? SKColors.White, IsAntialias = true };
             c.DrawRoundRect(new SKRect(l.Margin, top, l.Margin + w + 2 * pad, top + h + 2 * pad), pad, pad, card);
             using var paint = new SKPaint { IsAntialias = true };
-            c.DrawImage(logo, new SKRect(l.Margin + pad, top + pad, l.Margin + pad + w, top + pad + h), new SKSamplingOptions(SKCubicResampler.Mitchell), paint);
+            c.DrawImage(logo, area, new SKRect(l.Margin + pad, top + pad, l.Margin + pad + w, top + pad + h),
+                new SKSamplingOptions(SKCubicResampler.Mitchell), paint);
             return top + h + 2 * pad;
         }
 
@@ -171,6 +176,82 @@ internal sealed class PostArtRenderer : IPostArtRenderer
         using var text = new SKPaint { Color = ink, IsAntialias = true };
         c.DrawText(Ellipsize(spec.Brand.Name, font, l.Width - 2 * l.Margin), l.Margin, top + size, SKTextAlign.Left, font, text);
         return top + size * 1.2f;
+    }
+
+    /// <summary>
+    /// Parte do logo com conteudo, sem as bordas de cor lisa (ate 3 camadas: margem branca, quadro cinza...), e a cor
+    /// opaca da ultima borda cortada (nulo = transparente ou sem borda: cartao branco).
+    /// </summary>
+    internal static (SKRect Area, SKColor? Background) LogoContent(SKBitmap bmp)
+    {
+        var area = new SKRectI(0, 0, bmp.Width, bmp.Height);
+        SKColor? background = null;
+        for (var layer = 0; layer < 3; layer++)
+        {
+            var corner = bmp.GetPixel(area.Left, area.Top);
+            if (!SameColor(corner, bmp.GetPixel(area.Right - 1, area.Top)) || !SameColor(corner, bmp.GetPixel(area.Left, area.Bottom - 1))
+                || !SameColor(corner, bmp.GetPixel(area.Right - 1, area.Bottom - 1)))
+            {
+                break;
+            }
+
+            var inner = Trim(bmp, area, corner);
+            if (inner.Width < 8 || inner.Height < 8 || inner == area)
+            {
+                break;
+            }
+
+            area = inner;
+            background = corner.Alpha < 200 ? background : corner.WithAlpha(255);
+        }
+
+        // Um respiro pequeno em volta do conteudo.
+        var margin = (int)(Math.Min(area.Width, area.Height) * 0.03f);
+        area = new SKRectI(Math.Max(0, area.Left - margin), Math.Max(0, area.Top - margin),
+            Math.Min(bmp.Width, area.Right + margin), Math.Min(bmp.Height, area.Bottom + margin));
+        return (new SKRect(area.Left, area.Top, area.Right, area.Bottom), background);
+    }
+
+    private static SKRectI Trim(SKBitmap bmp, SKRectI area, SKColor bg)
+    {
+        bool RowIsBg(int y)
+        {
+            for (var x = area.Left; x < area.Right; x++)
+            {
+                if (!SameColor(bmp.GetPixel(x, y), bg)) return false;
+            }
+
+            return true;
+        }
+
+        bool ColIsBg(int x, int y0, int y1)
+        {
+            for (var y = y0; y < y1; y++)
+            {
+                if (!SameColor(bmp.GetPixel(x, y), bg)) return false;
+            }
+
+            return true;
+        }
+
+        int top = area.Top, bottom = area.Bottom;
+        while (top < bottom && RowIsBg(top)) top++;
+        while (bottom > top && RowIsBg(bottom - 1)) bottom--;
+        int left = area.Left, right = area.Right;
+        while (left < right && ColIsBg(left, top, bottom)) left++;
+        while (right > left && ColIsBg(right - 1, top, bottom)) right--;
+        return new SKRectI(left, top, right, bottom);
+    }
+
+    /// <summary>Mesma cor, com folga para compressao JPEG; transparentes contam como iguais entre si.</summary>
+    private static bool SameColor(SKColor a, SKColor b)
+    {
+        if (a.Alpha < 24 && b.Alpha < 24)
+        {
+            return true;
+        }
+
+        return Math.Abs(a.Alpha - b.Alpha) <= 24 && Math.Abs(a.Red - b.Red) <= 18 && Math.Abs(a.Green - b.Green) <= 18 && Math.Abs(a.Blue - b.Blue) <= 18;
     }
 
     private static float DrawTag(SKCanvas c, string label, Layout l, float top, SKColor ink)
