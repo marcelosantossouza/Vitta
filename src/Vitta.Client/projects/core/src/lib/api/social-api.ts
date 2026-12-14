@@ -76,6 +76,16 @@ export class SocialApi {
     return this.http.post<void>(`${this.baseUrl}/posts/${id}/unapprove`, {});
   }
 
+  /** Post enviado só pelo WhatsApp volta a rascunho e o envio é zerado. */
+  reopen(id: string): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}/posts/${id}/reopen`, {});
+  }
+
+  /** Novo rascunho com o mesmo texto e a mesma foto. */
+  duplicate(id: string): Observable<IdResponse> {
+    return this.http.post<IdResponse>(`${this.baseUrl}/posts/${id}/duplicate`, {});
+  }
+
   discard(id: string): Observable<void> {
     return this.http.post<void>(`${this.baseUrl}/posts/${id}/discard`, {});
   }
@@ -101,6 +111,11 @@ export class SocialApi {
   /** shuffle 0 = foto escolhida para o cliente; 1, 2... = "Outra foto". */
   birthdayCard(clientId: string, shuffle = 0): Observable<Blob> {
     return this.http.get(`${this.baseUrl}/whatsapp/birthdays/${clientId}/card`, { responseType: 'blob', params: shuffle ? { shuffle } : {} });
+  }
+
+  /** Desfaz o registro do envio (teste): o aniversário volta a ficar pendente. */
+  undoBirthdaySent(clientId: string, year: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/whatsapp/birthdays/${clientId}/sent`, { params: { year } });
   }
 
   markBirthdaySent(clientId: string, year: number): Observable<void> {

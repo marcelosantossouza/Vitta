@@ -193,6 +193,10 @@
           <button class="btn btn--ghost" type="button" [disabled]="busy() !== null" (click)="discard()"><vt-icon name="trash" [size]="16" /> Descartar</button>
           <button class="btn" type="button" [disabled]="busy() !== null" (click)="openRewrite()"><vt-icon name="sparkles" [size]="16" /> Refazer com IA</button>
         }
+        @if (!isNew() && !editable() && status() !== 'Discarded') {
+          <button class="btn" type="button" [disabled]="busy() !== null" (click)="duplicate()"
+            title="Cria um rascunho novo com o mesmo texto e a mesma foto"><vt-icon name="copy" [size]="16" /> Duplicar</button>
+        }
         @if (editable()) {
           <button class="btn" type="button" [disabled]="busy() !== null || (!dirty() && !isNew())" (click)="save()">
             {{ busy() === 'save' ? 'Salvando…' : 'Salvar' }}</button>
@@ -207,6 +211,11 @@
           }
           @if (hasFailures() && (status() === 'Failed' || status() === 'PartiallyPublished')) {
             <button class="btn btn--primary" type="button" [disabled]="busy() !== null" (click)="retry()"><vt-icon name="refresh" [size]="16" /> Tentar de novo</button>
+          }
+          @if (current()?.canReopen) {
+            <button class="btn btn--primary" type="button" [disabled]="busy() !== null" (click)="reopen()"
+              title="Zera o registro do envio e volta o post para rascunho">
+              <vt-icon name="refresh" [size]="16" /> {{ busy() === 'reopen' ? 'Reabrindo…' : 'Reabrir para editar' }}</button>
           }
         } @else if (status() === 'Draft' && !isNew()) {
           <span class="hint">Um corretor ou administrador precisa aprovar este post.</span>

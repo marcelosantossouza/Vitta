@@ -290,6 +290,45 @@ public sealed class SocialPost : AggregateRoot, ITenantOwned
         return Result.Success();
     }
 
+    /// <summary>Saiu so pelo WhatsApp do corretor (nada publicado pela Vitta nas redes): pode voltar a ser editado.</summary>
+    public bool CanReopen => Status == SocialPostStatus.Published && _targets.Count > 0 && _targets.All(t => t.Channel.IsManual());
+
+    /// <summary>
+    /// Reabre um post enviado pelo WhatsApp (ex.: envio de teste) para editar e enviar de novo: volta a rascunho e o
+    /// envio deixa de contar.
+    /// </summary>
+    public Result Reopen()
+    {
+        if (!CanReopen)
+        {
+            return SocialErrors.CannotReopen;
+        }
+
+        foreach (var t in _targets)
+        {
+            t.Reopen();
+        }
+
+        Status = SocialPostStatus.Draft;
+        ApprovedAt = null;
+        ApprovedByUserId = null;
+        Touch();
+        return Result.Success();
+    }
+
+    /// <summary>Copia o conteudo (rascunho novo, sem aprovacao nem envios) para a data informada.</summary>
+    public Result<SocialPost> Duplicate(DateTimeOffset scheduledFor)
+    {
+        var copy = Create(new SocialPostContent(TopicKind, TopicLabel, InsurerId, Headline, Subtitle, Caption, GoogleSummary, Hashtags),
+            scheduledFor, Channels, GeneratedBy, ComplianceWarnings);
+        if (copy.IsSuccess)
+        {
+            copy.Value.PhotoQuery = PhotoQuery;
+        }
+
+        return copy;
+    }
+
     public Result Discard()
     {
         if (!IsEditable)
@@ -502,6 +541,20 @@ public sealed class SocialPostTarget : Entity
         Status = retryAt is null ? SocialTargetStatus.Failed : SocialTargetStatus.Pending;
         NextAttemptAt = retryAt;
         LastError = SocialText.Clean(error, 500, multiline: true);
+        Touch();
+    }
+
+    internal void Reopen()
+    {
+        Status = SocialTargetStatus.Pending;
+        Attempts = 0;
+        LastAttemptAt = null;
+        NextAttemptAt = null;
+        PublishedAt = null;
+        ExternalId = null;
+        Permalink = null;
+        LastError = null;
+        ContainerId = null;
         Touch();
     }
 

@@ -467,6 +467,22 @@ public sealed class ApiSocialTests : IClassFixture<ApiSocialTests.Api>
         var post = await http.GetFromJsonAsync<JsonElement>($"/api/social/posts/{id}");
         Assert.Equal("Published", post.GetProperty("status").GetString());
         Assert.Equal("Published", post.GetProperty("targets")[0].GetProperty("status").GetString());
+        Assert.True(post.GetProperty("canReopen").GetBoolean());
+
+        // Duplicar: rascunho novo com o mesmo texto.
+        var dup = await http.PostAsync($"/api/social/posts/{id}/duplicate", null);
+        Assert.Equal(HttpStatusCode.Created, dup.StatusCode);
+        var copyId = (await dup.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var copy = await http.GetFromJsonAsync<JsonElement>($"/api/social/posts/{copyId}");
+        Assert.Equal("Draft", copy.GetProperty("status").GetString());
+        Assert.Equal(post.GetProperty("caption").GetString(), copy.GetProperty("caption").GetString());
+
+        // Envio de teste: reabrir zera o envio e volta a rascunho.
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsync($"/api/social/posts/{id}/reopen", null)).StatusCode);
+        post = await http.GetFromJsonAsync<JsonElement>($"/api/social/posts/{id}");
+        Assert.Equal("Draft", post.GetProperty("status").GetString());
+        Assert.Equal("Pending", post.GetProperty("targets")[0].GetProperty("status").GetString());
+        Assert.Equal(HttpStatusCode.Conflict, (await http.PostAsync($"/api/social/posts/{id}/reopen", null)).StatusCode);
     }
 
     [Fact]
@@ -548,6 +564,12 @@ public sealed class ApiSocialTests : IClassFixture<ApiSocialTests.Api>
         Assert.NotEqual(JsonValueKind.Null, agenda.GetProperty("birthdays")[0].GetProperty("sentAt").ValueKind);
         var history = await http.GetFromJsonAsync<JsonElement>($"/api/contacts?clientId={clientId}");
         Assert.Equal(1, history.EnumerateArray().Count(h => h.GetProperty("summary").GetString()!.Contains("aniversário")));
+
+        // Envio de teste: desfazer volta a pendente.
+        Assert.Equal(HttpStatusCode.NoContent, (await http.DeleteAsync($"/api/social/whatsapp/birthdays/{clientId}/sent?year={day.Year}")).StatusCode);
+        agenda = await http.GetFromJsonAsync<JsonElement>($"/api/social/whatsapp/agenda?from={from}&to={to}");
+        Assert.Equal(JsonValueKind.Null, agenda.GetProperty("birthdays")[0].GetProperty("sentAt").ValueKind);
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsJsonAsync($"/api/social/whatsapp/birthdays/{clientId}/sent", new { year = day.Year })).StatusCode);
 
         Assert.Equal(HttpStatusCode.NoContent, (await http.PutAsJsonAsync($"/api/social/whatsapp/clients/{clientId}/messages", new { accepts = false })).StatusCode);
         agenda = await http.GetFromJsonAsync<JsonElement>($"/api/social/whatsapp/agenda?from={from}&to={to}");

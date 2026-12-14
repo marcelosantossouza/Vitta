@@ -133,6 +133,8 @@ export interface SocialPostDto {
   finalCaption: string;
   /** Legenda + link do site + até 3 hashtags, pronta para o WhatsApp. */
   whatsAppText?: string;
+  /** Saiu só pelo WhatsApp: dá para reabrir (zera o envio) e editar. */
+  canReopen?: boolean;
   finalGoogleText: string;
   hasPhoto: boolean;
   /** Busca de foto sugerida pela IA (em inglês). */

@@ -45,6 +45,45 @@ public class WhatsAppTests
     }
 
     [Fact]
+    public void SentOnlyByWhatsApp_CanBeReopened_ZeroingTheSend()
+    {
+        var post = Post(SocialChannel.WhatsApp);
+        Assert.False(post.CanReopen);
+        post.Approve(null, Now, Brand, []);
+        post.MarkWhatsAppSent(Now.AddHours(2));
+        Assert.True(post.CanReopen);
+
+        Assert.True(post.Reopen().IsSuccess);
+
+        Assert.Equal(SocialPostStatus.Draft, post.Status);
+        Assert.Null(post.ApprovedAt);
+        var target = Assert.Single(post.Targets);
+        Assert.Equal(SocialTargetStatus.Pending, target.Status);
+        Assert.Null(target.PublishedAt);
+        Assert.True(post.IsEditable);
+    }
+
+    [Fact]
+    public void PublishedOnFacebook_CannotBeReopened_ButCanBeDuplicated()
+    {
+        var post = Post(SocialChannel.Facebook, SocialChannel.WhatsApp);
+        post.Approve(null, Now, Brand, [SocialChannel.Facebook]);
+        post.StartPublishing(SocialChannel.Facebook, Now.AddHours(2));
+        post.MarkPublished(SocialChannel.Facebook, "1", null, Now.AddHours(2));
+        post.MarkWhatsAppSent(Now.AddHours(2));
+
+        Assert.False(post.CanReopen);
+        Assert.Equal(SocialErrors.CannotReopen, post.Reopen().Error);
+
+        var copy = post.Duplicate(Now.AddDays(1)).Value;
+        Assert.NotEqual(post.Id, copy.Id);
+        Assert.Equal(SocialPostStatus.Draft, copy.Status);
+        Assert.Equal(post.Caption, copy.Caption);
+        Assert.Equal(post.Channels, copy.Channels);
+        Assert.All(copy.Targets, t => Assert.Equal(SocialTargetStatus.Pending, t.Status));
+    }
+
+    [Fact]
     public void Draft_CannotBeSent()
     {
         var post = Post(SocialChannel.WhatsApp);

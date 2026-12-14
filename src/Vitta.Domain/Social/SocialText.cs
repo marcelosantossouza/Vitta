@@ -168,6 +168,8 @@ public static class SocialErrors
     public static readonly Error TopicRequired = Error.Validation("Social.TopicRequired", "Informe o assunto do post.");
     public static readonly Error NotEditable = Error.Conflict("Social.NotEditable", "Este post já foi publicado (ou descartado) e não pode ser alterado.");
     public static readonly Error NotDraft = Error.Conflict("Social.NotDraft", "Só rascunhos podem ser aprovados.");
+    public static readonly Error CannotReopen = Error.Conflict("Social.CannotReopen",
+        "Só dá para reabrir um post que saiu apenas pelo WhatsApp. Se ele já está no Instagram, Facebook ou Google, use Duplicar.");
     public static readonly Error NotApproved = Error.Conflict("Social.NotApproved", "Este post não está aprovado.");
     public static readonly Error SusepRequired = Error.Validation("Social.SusepRequired",
         "Cadastre o registro SUSEP da corretora em Configurações → Site antes de aprovar posts (ele vai no rodapé da arte e da legenda).");

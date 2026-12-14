@@ -363,4 +363,13 @@ internal sealed class ClientMessageRepository(VittaDbContext db) : Application.F
         db.ClientMessages.AnyAsync(m => m.ClientId == clientId && m.Occasion == occasion && m.Year == year && m.Channel == channel, ct);
 
     public void Add(Domain.Clients.ClientMessage message) => db.ClientMessages.Add(message);
+
+    public async Task<bool> RemoveAsync(Guid clientId, Domain.Clients.MessageOccasion occasion, int year, Domain.Clients.MessageChannel channel,
+        CancellationToken ct = default)
+    {
+        var found = await db.ClientMessages.Where(m => m.ClientId == clientId && m.Occasion == occasion && m.Year == year && m.Channel == channel)
+            .ToListAsync(ct);
+        db.ClientMessages.RemoveRange(found);
+        return found.Count > 0;
+    }
 }

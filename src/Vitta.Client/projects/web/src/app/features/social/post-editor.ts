@@ -236,6 +236,27 @@ export class PostEditor implements OnInit {
     });
   }
 
+  /** Envio de teste pelo WhatsApp: zera o registro e volta a rascunho para editar e enviar de novo. */
+  protected reopen(): void {
+    if (!confirm('Reabrir este post? O registro do envio pelo WhatsApp será zerado e o post volta para rascunho, para você editar, aprovar e enviar de novo.')) {
+      return;
+    }
+
+    const id = this.current()!.id;
+    this.run('reopen', () => this.api.reopen(id), () => {
+      this.toast.success('Post reaberto: edite, aprove e envie de novo.');
+      this.reload(id);
+    });
+  }
+
+  /** Copia o post (texto e foto) num rascunho novo e passa a editar a cópia. */
+  protected duplicate(): void {
+    this.run('duplicate', () => this.api.duplicate(this.current()!.id), r => {
+      this.toast.success('Cópia criada como rascunho. Ajuste a data e aprove.');
+      this.reload(r.id);
+    });
+  }
+
   protected discard(): void {
     if (!confirm('Descartar este post? Ele não será publicado.')) {
       return;

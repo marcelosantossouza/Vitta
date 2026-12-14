@@ -25,7 +25,10 @@ import { shareOnWhatsApp, waLink } from '../../shared/whatsapp';
           <p class="who"><strong>{{ b().name }}</strong> faz {{ b().age }} anos em {{ b().date + 'T12:00' | date: "dd 'de' MMMM" }}.</p>
           @if (b().phone) { <p class="small muted">Celular: +{{ b().phone }}</p> }
           @else { <p class="small warn"><vt-icon name="alert" [size]="12" /> Sem celular no cadastro: você escolhe a conversa no WhatsApp.</p> }
-          @if (sentAt(); as at) { <span class="badge badge--success"><vt-icon name="check" [size]="12" /> Enviado em {{ at | date: 'dd/MM HH:mm' }}</span> }
+          @if (sentAt(); as at) {
+            <span class="badge badge--success"><vt-icon name="check" [size]="12" /> Enviado em {{ at | date: 'dd/MM HH:mm' }}</span>
+            <button class="link-btn" type="button" (click)="undoSent()" title="Use se foi um teste: o aniversário volta a ficar pendente">Desfazer envio</button>
+          }
         </div>
 
         @if (!accepts()) {
@@ -147,6 +150,14 @@ export class BirthdaySheet implements OnInit {
 
   protected openChat(): void {
     this.markSent();
+  }
+
+  protected undoSent(): void {
+    if (!confirm('Desfazer o registro deste envio? Use se foi um teste: o aniversário volta a ficar pendente.')) return;
+    this.api.undoBirthdaySent(this.b().clientId, Number(this.b().date.slice(0, 4))).subscribe({
+      next: () => { this.sentAt.set(null); this.changed.emit(); this.toast.success('Envio desfeito.'); },
+      error: err => this.toast.error(problemMessage(err)),
+    });
   }
 
   private markSent(): void {

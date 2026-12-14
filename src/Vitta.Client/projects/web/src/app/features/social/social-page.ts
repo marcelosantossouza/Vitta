@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } 
 import { RouterLink } from '@angular/router';
 import {
   AuthService, BirthdayDto, SOCIAL_CHANNEL_LABELS, SOCIAL_STATUS_LABELS, SocialAccountsDto, SocialApi, SocialChannel, SocialPostDto,
-  SocialPostStatus, WhatsAppAgendaDto, problemMessage, whatsAppPending,
+  SocialPostStatus, WhatsAppAgendaDto, isEditablePost, problemMessage, whatsAppPending,
 } from '@vitta/core';
 import { Icon } from '../../shared/icon';
 import { Sheet } from '../../shared/sheet';
@@ -163,8 +163,9 @@ export class SocialPage implements OnInit {
    * Sem IA no plano (ou se a IA não criar nada), abre um post com título e legenda prontos para ajustar.
    */
   protected newSpecial(day: Day, s: SpecialDate): void {
-    const existing = this.posts().find(p => p.status !== 'Discarded' && p.topicLabel.toLowerCase() === s.label.toLowerCase()
+    const same = this.posts().filter(p => p.status !== 'Discarded' && p.topicLabel.toLowerCase() === s.label.toLowerCase()
       && dayKey(new Date(p.scheduledFor)) === day.key);
+    const existing = same.find(p => isEditablePost(p.status)) ?? same[0]; // uma cópia em rascunho vem antes da já enviada
     if (existing) {
       this.open(existing);
       return;

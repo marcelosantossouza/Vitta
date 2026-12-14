@@ -64,6 +64,10 @@ internal static class SocialEndpoints
             (await s.Send(new ApproveSocialPostCommand(id), ct)).ToNoContent()).RequireAuthorization(AuthPolicies.CanApprove);
         posts.MapPost("/{id:guid}/unapprove", async (Guid id, ISender s, CancellationToken ct) =>
             (await s.Send(new UnapproveSocialPostCommand(id), ct)).ToNoContent()).RequireAuthorization(AuthPolicies.CanApprove);
+        posts.MapPost("/{id:guid}/reopen", async (Guid id, ISender s, CancellationToken ct) =>
+            (await s.Send(new ReopenSocialPostCommand(id), ct)).ToNoContent()).RequireAuthorization(AuthPolicies.CanApprove);
+        posts.MapPost("/{id:guid}/duplicate", async (Guid id, ISender s, CancellationToken ct) =>
+            (await s.Send(new DuplicateSocialPostCommand(id), ct)).ToCreated("/api/social/posts")).RequireAuthorization(AuthPolicies.CanApprove);
         posts.MapPost("/{id:guid}/retry", async (Guid id, ISender s, CancellationToken ct) =>
             (await s.Send(new RetrySocialPostCommand(id), ct)).ToNoContent()).RequireAuthorization(AuthPolicies.CanApprove);
         posts.MapPost("/{id:guid}/discard", async (Guid id, ISender s, CancellationToken ct) =>
@@ -100,6 +104,8 @@ internal static class SocialEndpoints
         });
         wa.MapPost("/birthdays/{clientId:guid}/sent", async (Guid clientId, BirthdaySentInput i, ISender s, CancellationToken ct) =>
             (await s.Send(new MarkBirthdaySentCommand(clientId, i.Year), ct)).ToNoContent());
+        wa.MapDelete("/birthdays/{clientId:guid}/sent", async (Guid clientId, int year, ISender s, CancellationToken ct) =>
+            (await s.Send(new UndoBirthdaySentCommand(clientId, year), ct)).ToNoContent());
         wa.MapPut("/clients/{clientId:guid}/messages", async (Guid clientId, ClientMessagesInput i, ISender s, CancellationToken ct) =>
             (await s.Send(new SetClientMessagesCommand(clientId, i.Accepts), ct)).ToNoContent());
 

@@ -25,6 +25,8 @@ public interface IClientMessageRepository
     Task<IReadOnlyList<SentMessage>> SentAsync(MessageOccasion occasion, IReadOnlyCollection<int> years, CancellationToken ct = default);
     Task<bool> ExistsAsync(Guid clientId, MessageOccasion occasion, int year, MessageChannel channel, CancellationToken ct = default);
     void Add(ClientMessage message);
+    /// <summary>Apaga o registro (envio de teste); devolve se havia algum.</summary>
+    Task<bool> RemoveAsync(Guid clientId, MessageOccasion occasion, int year, MessageChannel channel, CancellationToken ct = default);
 }
 
 public static class WhatsAppPhone
@@ -128,6 +130,33 @@ public sealed class MarkBirthdaySentHandler(
         messages.Add(ClientMessage.Create(client.Id, MessageOccasion.Birthday, c.Year, MessageChannel.WhatsApp, now, user.UserId));
         var name = user.UserId is { } uid ? (await users.GetByIdAsync(uid, ct))?.Name : null;
         var log = ContactLog.Create(null, client.Id, now, ContactChannel.WhatsApp, $"Mensagem de aniversário de {c.Year} enviada pelo WhatsApp.", user.UserId, name);
+        if (log.IsSuccess)
+        {
+            logs.Add(log.Value);
+        }
+
+        await uow.SaveChangesAsync(ct);
+        return Result.Success();
+    }
+}
+
+/// <summary>Desfaz o registro do envio (ex.: teste), para o aniversario voltar a aparecer como pendente.</summary>
+public sealed record UndoBirthdaySentCommand(Guid ClientId, int Year) : ICommand<Result>;
+
+public sealed class UndoBirthdaySentHandler(
+    IClientMessageRepository messages, IContactLogRepository logs, IUserRepository users, ICurrentUser user, TimeProvider time,
+    IUnitOfWork uow) : ICommandHandler<UndoBirthdaySentCommand, Result>
+{
+    public async ValueTask<Result> Handle(UndoBirthdaySentCommand c, CancellationToken ct)
+    {
+        if (!await messages.RemoveAsync(c.ClientId, MessageOccasion.Birthday, c.Year, MessageChannel.WhatsApp, ct))
+        {
+            return Result.Success();
+        }
+
+        var name = user.UserId is { } uid ? (await users.GetByIdAsync(uid, ct))?.Name : null;
+        var log = ContactLog.Create(null, c.ClientId, time.GetUtcNow(), ContactChannel.WhatsApp,
+            $"Registro do envio de aniversário de {c.Year} desfeito.", user.UserId, name);
         if (log.IsSuccess)
         {
             logs.Add(log.Value);

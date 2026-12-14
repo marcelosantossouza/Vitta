@@ -20,7 +20,7 @@ public sealed record SocialPostDto(
     string Headline, string? Subtitle, string Caption, string? GoogleSummary, IReadOnlyList<string> Hashtags,
     IReadOnlyList<string> ComplianceWarnings, string? GeneratedBy, DateTimeOffset? ApprovedAt, int ArtVersion,
     IReadOnlyList<SocialTargetDto> Targets, string FinalCaption, string FinalGoogleText,
-    bool HasPhoto, string? PhotoQuery, string? PhotoCredit, string? PhotoPageUrl, string WhatsAppText);
+    bool HasPhoto, string? PhotoQuery, string? PhotoCredit, string? PhotoPageUrl, string WhatsAppText, bool CanReopen);
 
 internal static class SocialPostMapping
 {
@@ -32,7 +32,7 @@ internal static class SocialPostMapping
         SocialText.BuildCaption(p.Caption, p.Hashtags, brand),
         SocialText.BuildGoogleText(p.GoogleSummary ?? p.Caption, brand),
         p.HasPhoto, p.PhotoQuery, p.PhotoCredit, p.PhotoPageUrl,
-        SocialText.BuildWhatsAppText(p.Caption, p.Hashtags, brand));
+        SocialText.BuildWhatsAppText(p.Caption, p.Hashtags, brand), p.CanReopen);
 }
 
 // ---------- Listar / detalhar ----------
@@ -225,6 +225,48 @@ public sealed class UnapproveSocialPostHandler(ISocialPostRepository posts, IUni
 {
     public async ValueTask<Result> Handle(UnapproveSocialPostCommand c, CancellationToken ct) =>
         await SocialPostActions.RunAsync(posts, uow, c.Id, p => p.Unapprove(), ct);
+}
+
+public sealed record ReopenSocialPostCommand(Guid Id) : ICommand<Result>;
+
+public sealed class ReopenSocialPostHandler(ISocialPostRepository posts, IUnitOfWork uow) : ICommandHandler<ReopenSocialPostCommand, Result>
+{
+    public async ValueTask<Result> Handle(ReopenSocialPostCommand c, CancellationToken ct) =>
+        await SocialPostActions.RunAsync(posts, uow, c.Id, p => p.Reopen(), ct);
+}
+
+/// <summary>Novo rascunho com o mesmo texto e a mesma foto (para um post ja publicado ou para reaproveitar).</summary>
+public sealed record DuplicateSocialPostCommand(Guid Id) : ICommand<Result<Guid>>;
+
+public sealed class DuplicateSocialPostHandler(ISocialPostRepository posts, TimeProvider time, IUnitOfWork uow)
+    : ICommandHandler<DuplicateSocialPostCommand, Result<Guid>>
+{
+    public async ValueTask<Result<Guid>> Handle(DuplicateSocialPostCommand c, CancellationToken ct)
+    {
+        if (await posts.GetByIdAsync(c.Id, ct) is not { } post)
+        {
+            return SocialErrors.PostNotFound;
+        }
+
+        // Mesma data se ainda nao passou; senao, daqui a 1 hora (o corretor ajusta no editor).
+        var now = time.GetUtcNow();
+        var when = post.ScheduledFor > now.AddMinutes(30) ? post.ScheduledFor : now.AddHours(1);
+        var copy = post.Duplicate(when);
+        if (copy.IsFailure)
+        {
+            return copy.Error;
+        }
+
+        if (post.HasPhoto && await posts.GetPhotoAsync(post.Id, ct) is { } photo
+            && copy.Value.SetPhoto(photo.PhotoRef, post.PhotoCredit, post.PhotoPageUrl).IsSuccess)
+        {
+            posts.AddPhoto(SocialPostPhoto.Create(copy.Value.Id, photo.PhotoRef, photo.Data));
+        }
+
+        posts.Add(copy.Value);
+        await uow.SaveChangesAsync(ct);
+        return copy.Value.Id;
+    }
 }
 
 public sealed record DiscardSocialPostCommand(Guid Id) : ICommand<Result>;
