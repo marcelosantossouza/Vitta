@@ -57,7 +57,12 @@ fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-direction: colu
   white-space: pre-wrap; font: inherit; font-size: 0.8125rem; margin: 0; padding: 0.75rem; border-radius: 10px;
   background: var(--vt-surface-2); border: 1px solid var(--vt-border); max-height: 260px; overflow: auto;
 }
-.rewrite { display: flex; gap: 0.5rem; input { flex: 1; } }
+.rewrite {
+  display: grid; gap: 0.5rem; padding: 0.875rem; border-radius: 12px; scroll-margin: 1rem;
+  border: 1px solid var(--vt-primary); background: color-mix(in srgb, var(--vt-primary) 6%, transparent);
+  &__title { display: flex; align-items: center; gap: 0.375rem; }
+  &__actions { display: flex; justify-content: flex-end; gap: 0.5rem; flex-wrap: wrap; }
+}
 .form-actions { flex-wrap: wrap; }
 
 .wa { display: grid; gap: 0.35rem; margin: 0.4rem 0; }

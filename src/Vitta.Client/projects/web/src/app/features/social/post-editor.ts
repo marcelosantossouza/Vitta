@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, OnInit, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, OnInit, output, signal } from '@angular/core';
 import { catchError, debounceTime, map, Observable, of, Subject, switchMap } from 'rxjs';
 import {
   AuthService, canShareOnWhatsApp, isEditablePost, PostArtVariant, problemMessage, SOCIAL_CHANNEL_LABELS, SOCIAL_CHANNELS, SOCIAL_LIMITS,
@@ -244,6 +244,23 @@ export class PostEditor implements OnInit {
     this.run('discard', () => this.api.discard(this.current()!.id), () => {
       this.changed.emit();
       this.closed.emit();
+    });
+  }
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** Abre o painel à vista (no celular ele fica acima dos botões, fora da tela) com o cursor no campo. */
+  protected openRewrite(): void {
+    if (this.showRewrite()) {
+      this.showRewrite.set(false);
+      return;
+    }
+
+    this.showRewrite.set(true);
+    setTimeout(() => {
+      const panel = this.host.nativeElement.querySelector<HTMLElement>('.rewrite');
+      panel?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      panel?.querySelector('input')?.focus({ preventScroll: true });
     });
   }
 

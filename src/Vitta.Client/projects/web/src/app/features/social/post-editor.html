@@ -157,10 +157,17 @@
 
       @if (showRewrite()) {
         <div class="rewrite">
+          <strong class="rewrite__title"><vt-icon name="sparkles" [size]="16" /> Refazer o texto com a IA</strong>
+          <span class="hint">A IA escreve um título, legenda e texto do Google novos. A foto continua a mesma.
+            @if (dirty()) { As mudanças que você não salvou serão substituídas. }</span>
           <input [value]="instruction()" (input)="instruction.set($any($event.target).value)" maxlength="500"
-            placeholder="Opcional: ex. mais curto, foco em autônomos, tom mais leve" />
-          <button class="btn btn--sm btn--primary" type="button" [disabled]="busy() !== null" (click)="rewrite()">
-            {{ busy() === 'rewrite' ? 'Escrevendo…' : 'Refazer' }}</button>
+            (keydown.enter)="$event.preventDefault(); rewrite()"
+            placeholder="Opcional: o que mudar? Ex.: mais curto, foco em autônomos, tom mais leve" aria-label="O que mudar no texto (opcional)" />
+          <div class="rewrite__actions">
+            <button class="btn btn--ghost btn--sm" type="button" [disabled]="busy() === 'rewrite'" (click)="showRewrite.set(false)">Cancelar</button>
+            <button class="btn btn--sm btn--primary" type="button" [disabled]="busy() !== null" (click)="rewrite()">
+              <vt-icon name="sparkles" [size]="14" /> {{ busy() === 'rewrite' ? 'Escrevendo… (pode levar uns segundos)' : 'Refazer agora' }}</button>
+          </div>
         </div>
       }
 
@@ -184,7 +191,7 @@
       <div class="form-actions">
         @if (!isNew() && editable()) {
           <button class="btn btn--ghost" type="button" [disabled]="busy() !== null" (click)="discard()"><vt-icon name="trash" [size]="16" /> Descartar</button>
-          <button class="btn" type="button" [disabled]="busy() !== null" (click)="showRewrite.set(!showRewrite())"><vt-icon name="sparkles" [size]="16" /> Refazer com IA</button>
+          <button class="btn" type="button" [disabled]="busy() !== null" (click)="openRewrite()"><vt-icon name="sparkles" [size]="16" /> Refazer com IA</button>
         }
         @if (editable()) {
           <button class="btn" type="button" [disabled]="busy() !== null || (!dirty() && !isNew())" (click)="save()">
