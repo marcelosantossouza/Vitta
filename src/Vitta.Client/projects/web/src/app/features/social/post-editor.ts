@@ -45,6 +45,8 @@ export class PostEditor implements OnInit {
   readonly suggestedCaption = input<string | null>(null);
   readonly defaultChannels = input<SocialChannel[]>(['Instagram', 'Facebook', 'GoogleBusiness']);
   readonly closed = output<void>();
+  /** Abrir a fila de envio para os clientes (#33). */
+  readonly sendToClients = output<SocialPostDto>();
   /** Algo mudou no servidor: a lista recarrega. */
   readonly changed = output<void>();
 

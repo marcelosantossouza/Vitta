@@ -73,7 +73,8 @@
   .what { flex: 1; display: flex; align-items: center; gap: 0.55rem; min-width: 0;
     > span:last-child { display: grid; min-width: 0; } strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     small { color: var(--vt-muted); font-size: 0.8rem; } vt-icon { color: var(--vt-muted); flex-shrink: 0; } }
-  .cake { font-size: 1.1rem; } }
+  .cake { font-size: 1.1rem; }
+  @media (max-width: 720px) { li { flex-wrap: wrap; } .what { flex-basis: 100%; } } }
 vt-whatsapp-help { display: block; margin-bottom: 1rem; }
 .btn--wa { background: #15803d; border-color: #15803d; color: #fff; gap: 0.35rem; &:hover:not(:disabled) { background: #166534; } }
 

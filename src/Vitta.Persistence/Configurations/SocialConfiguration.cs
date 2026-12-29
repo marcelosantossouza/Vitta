@@ -136,3 +136,18 @@ internal sealed class SocialPostPhotoConfiguration : IEntityTypeConfiguration<So
         b.HasOne<SocialPost>().WithMany().HasForeignKey(x => x.PostId).OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+/// <summary>Fila do WhatsApp (#33): um registro por post e cliente.</summary>
+internal sealed class SocialPostDeliveryConfiguration : IEntityTypeConfiguration<SocialPostDelivery>
+{
+    public void Configure(EntityTypeBuilder<SocialPostDelivery> b)
+    {
+        b.ToTable("social_post_deliveries");
+        b.HasKey(x => x.Id);
+        b.HasIndex(x => new { x.PostId, x.ClientId }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.UserId, x.At });
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
+        b.HasOne<SocialPost>().WithMany().HasForeignKey(x => x.PostId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<Vitta.Domain.Clients.Client>().WithMany().HasForeignKey(x => x.ClientId).OnDelete(DeleteBehavior.Cascade);
+    }
+}

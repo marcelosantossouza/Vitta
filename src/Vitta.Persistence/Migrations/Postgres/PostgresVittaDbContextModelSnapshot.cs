@@ -1823,6 +1823,50 @@ namespace Vitta.Persistence.Migrations.Postgres
                     b.ToTable("social_posts", "vitta");
                 });
 
+            modelBuilder.Entity("Vitta.Domain.Social.SocialPostDelivery", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("PostId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId");
+
+                    b.HasIndex("PostId", "ClientId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "UserId", "At");
+
+                    b.ToTable("social_post_deliveries", "vitta");
+                });
+
             modelBuilder.Entity("Vitta.Domain.Social.SocialPostImage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2698,6 +2742,27 @@ namespace Vitta.Persistence.Migrations.Postgres
                         });
 
                     b.Navigation("Targets");
+                });
+
+            modelBuilder.Entity("Vitta.Domain.Social.SocialPostDelivery", b =>
+                {
+                    b.HasOne("Vitta.Domain.Clients.Client", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Vitta.Domain.Social.SocialPost", null)
+                        .WithMany()
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Vitta.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Vitta.Domain.Social.SocialPostImage", b =>

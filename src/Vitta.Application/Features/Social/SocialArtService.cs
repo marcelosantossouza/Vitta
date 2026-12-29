@@ -17,7 +17,8 @@ public sealed class SocialArtService(
             variants.Add(PostArtVariant.Feed);
         }
 
-        if (list.Contains(SocialChannel.GoogleBusiness))
+        // No WhatsApp, a arte deitada e a miniatura do link do post (#33).
+        if (list.Any(c => c is SocialChannel.GoogleBusiness or SocialChannel.WhatsApp))
         {
             variants.Add(PostArtVariant.Google);
         }

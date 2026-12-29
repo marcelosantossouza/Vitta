@@ -216,6 +216,12 @@ O WhatsApp entra como um canal **manual** dos posts ("WhatsApp (você envia)"): 
 - **Posts:** marque WhatsApp no post e aprove. No dia, ele aparece em **Para enviar hoje no WhatsApp**, no topo de *Redes e WhatsApp*.
   O botão **Enviar no WhatsApp** abre, no celular, o compartilhar do sistema com a arte e o texto (o corretor escolhe a lista de transmissão,
   grupo, conversas ou o Status). No computador, a arte é baixada, o texto copiado e o WhatsApp Web abre com o texto. O envio fica registrado.
+- **Enviar para clientes (um a um):** no post aprovado, abre a conversa de cada cliente (`wa.me`, telefone do cadastro, sem salvar contato) com o
+  texto pronto. O corretor toca em enviar, volta e confirma "Enviei"; o WhatsApp não informa o Vitta se a mensagem saiu. O progresso fica salvo
+  por post e cliente e entra no histórico. Quem não quer mensagens ou está sem celular fica fora, e telefone repetido recebe uma vez.
+  Sugestão de pausa em 30 envios por dia (cautela nossa, não regra publicada pelo WhatsApp). Reabrir o post zera a fila.
+- **Miniatura:** `wa.me` não leva imagem, então a mensagem começa com o link da página pública do post (`/api/public/p/{código}`), que tem as
+  etiquetas `og:` e a arte em JPEG. Só funciona com `Social__PublicBaseUrl` acessível pela internet (em localhost não aparece miniatura).
 - **Aniversários:** os clientes com data de nascimento aparecem no calendário. Cada um tem o cartão com a cor e o logo da corretora e a
   mensagem pronta (modelo editável pelo administrador com `{nome}`, `{corretora}` e `{idade}`). O envio fica no histórico do cliente e não repete no ano.
 - **Datas especiais:** Ano Novo, Dia da Mulher, Páscoa, Dia das Mães, Dia dos Pais, Dia do Cliente, Outubro Rosa, Dia das Crianças,

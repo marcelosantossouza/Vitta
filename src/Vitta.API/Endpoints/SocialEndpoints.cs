@@ -22,6 +22,7 @@ internal static class SocialEndpoints
     public sealed record BirthdayMessageInput(string? Message);
     public sealed record BirthdaySentInput(int Year);
     public sealed record ClientMessagesInput(bool Accepts);
+    public sealed record DeliveryInput(bool Skipped);
 
     public static void MapSocialEndpoints(this IEndpointRouteBuilder app)
     {
@@ -86,6 +87,13 @@ internal static class SocialEndpoints
         posts.MapPost("/{id:guid}/whatsapp-sent", async (Guid id, ISender s, CancellationToken ct) =>
             (await s.Send(new MarkPostWhatsAppSentCommand(id), ct)).ToNoContent());
 
+        // Fila: o mesmo post para os clientes, um a um (#33).
+        posts.MapGet("/{id:guid}/queue", async (Guid id, ISender s, CancellationToken ct) => (await s.Send(new GetPostQueueQuery(id), ct)).ToOk());
+        posts.MapPost("/{id:guid}/queue/{clientId:guid}", async (Guid id, Guid clientId, DeliveryInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new MarkPostDeliveryCommand(id, clientId, i.Skipped ? DeliveryStatus.Skipped : DeliveryStatus.Sent), ct)).ToNoContent());
+        posts.MapDelete("/{id:guid}/queue/{clientId:guid}", async (Guid id, Guid clientId, ISender s, CancellationToken ct) =>
+            (await s.Send(new UndoPostDeliveryCommand(id, clientId), ct)).ToNoContent());
+
         // WhatsApp do proprio corretor (#25): aniversariantes, cartao, mensagem e registro do envio.
         var wa = g.MapGroup("/whatsapp");
         wa.MapGet("/agenda", async (DateOnly from, DateOnly to, ISender s, CancellationToken ct) =>
@@ -139,6 +147,22 @@ internal static class SocialEndpoints
             var outcome = await s.Send(new CompleteSocialConnectCommand(net, code, state, error), ct);
             return Results.Redirect(outcome.RedirectUrl);
         }).WithTags("Redes sociais").AllowAnonymous();
+
+        // Link do post mandado aos clientes: pagina com as etiquetas og: (miniatura do WhatsApp) e a arte em JPEG.
+        app.MapGet("/public/p/{code}", async (string code, ISender s, CancellationToken ct) =>
+            await s.Send(new GetPublicPostQuery(code), ct) is { } post
+                ? Results.Content(PublicPostPage.Render(post), "text/html; charset=utf-8")
+                : Results.NotFound()).WithTags("Publico").AllowAnonymous();
+        app.MapGet("/public/p/{code}/arte.jpg", async (string code, HttpContext http, ISender s, CancellationToken ct) =>
+        {
+            if (await s.Send(new GetPublicPostImageQuery(code), ct) is not { } jpg)
+            {
+                return Results.NotFound();
+            }
+
+            http.Response.Headers.CacheControl = "public, max-age=3600";
+            return Results.File(jpg, "image/jpeg");
+        }).WithTags("Publico").AllowAnonymous();
 
         app.MapGet("/public/social/media/{postId:guid}/{file}", async (Guid postId, string file, int? v, string? t, ISender s, CancellationToken ct) =>
         {

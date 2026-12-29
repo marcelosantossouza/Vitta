@@ -18,8 +18,9 @@
           <li>
             <span class="what"><vt-icon name="megaphone" [size]="16" /> <span><strong>{{ p.headline }}</strong><small>Post de {{ p.scheduledFor | date: "dd/MM 'às' HH:mm" }}</small></span></span>
             <button class="btn btn--sm" type="button" (click)="open(p)">Ver</button>
-            <button class="btn btn--sm btn--wa" type="button" [disabled]="sendingPost() === p.id" (click)="sendPost(p)">
-              <vt-icon name="whatsapp" [size]="15" /> {{ sendingPost() === p.id ? 'Abrindo…' : 'Enviar' }}</button>
+            <button class="btn btn--sm" type="button" [disabled]="sendingPost() === p.id" (click)="sendPost(p)" title="Lista de transmissão, grupo ou Status">
+              <vt-icon name="whatsapp" [size]="15" /> {{ sendingPost() === p.id ? 'Abrindo…' : 'Lista ou Status' }}</button>
+            <button class="btn btn--sm btn--wa" type="button" (click)="queue.set(p)"><vt-icon name="users" [size]="15" /> Para clientes</button>
           </li>
         }
         @for (b of todayBirthdays(); track b.clientId) {
@@ -183,7 +184,11 @@
 @if (editing(); as e) {
   <vt-post-editor [post]="e.post" [suggestedDate]="e.date" [suggestedHeadline]="e.headline ?? null" [suggestedTopic]="e.topic ?? null" [suggestedCaption]="e.caption ?? null"
     [defaultChannels]="defaultChannels()"
-    (closed)="editing.set(null)" (changed)="load()" />
+    (closed)="editing.set(null)" (changed)="load()" (sendToClients)="editing.set(null); queue.set($event)" />
+}
+
+@if (queue(); as p) {
+  <vt-post-queue [post]="p" (closed)="queue.set(null)" (changed)="load()" />
 }
 
 @if (birthday(); as b) {

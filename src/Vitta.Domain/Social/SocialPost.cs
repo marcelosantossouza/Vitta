@@ -430,6 +430,9 @@ public sealed class SocialPost : AggregateRoot, ITenantOwned
         return Result.Success();
     }
 
+    /// <summary>Pode ser mandado para clientes: ja foi aprovado (SUSEP conferido) e nao foi descartado.</summary>
+    public bool CanShare => Status is not (SocialPostStatus.Draft or SocialPostStatus.Discarded or SocialPostStatus.Expired);
+
     /// <summary>WhatsApp deste post ainda nao enviado pelo corretor (aprovado e na data ou depois).</summary>
     public bool WhatsAppPending(DateTimeOffset now) =>
         Status is not (SocialPostStatus.Draft or SocialPostStatus.Discarded or SocialPostStatus.Expired) && ScheduledFor <= now

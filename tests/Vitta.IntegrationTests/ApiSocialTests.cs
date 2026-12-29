@@ -577,6 +577,79 @@ public sealed class ApiSocialTests : IClassFixture<ApiSocialTests.Api>
         Assert.Equal(HttpStatusCode.Conflict, (await http.PostAsJsonAsync($"/api/social/whatsapp/birthdays/{clientId}/sent", new { year = day.Year + 1 })).StatusCode);
     }
 
+    [Fact]
+    public async Task WhatsApp_Queue_SendsOnePerPhone_KeepsProgress_AndPublicPage()
+    {
+        var (_, http) = await NewTenantAsync();
+        await http.PutAsJsonAsync("/api/settings/site", Site("202012345"));
+        async Task<Guid> NewClient(string fullName, string cpf, string? phone)
+        {
+            var r = await http.PostAsJsonAsync("/api/clients", new { fullName, cpf, phone });
+            Assert.Equal(HttpStatusCode.Created, r.StatusCode);
+            return (await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        }
+
+        var ana = await NewClient("ANA Souza", "529.982.247-25", "(21) 98888-7777");
+        var beto = await NewClient("Beto Lima", "111.444.777-35", "(21) 97777-6666");
+        await NewClient("Zeca Souza", "123.456.789-09", "21 98888-7777"); // mesmo celular da Ana
+        await NewClient("Caio Sem Fone", "987.654.321-00", null);
+
+        var created = await http.PostAsJsonAsync("/api/social/posts", ManualPost(DateTimeOffset.UtcNow.AddMinutes(5), ["WhatsApp"]));
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var page = new Uri(PublicPostLink.For("https://vitta.test", id)!).AbsolutePath;
+        Assert.Equal(HttpStatusCode.Conflict, (await http.GetAsync($"/api/social/posts/{id}/queue")).StatusCode); // rascunho
+        Assert.Equal(HttpStatusCode.NotFound, (await Client().GetAsync(page)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsync($"/api/social/posts/{id}/approve", null)).StatusCode);
+
+        async Task<JsonElement> Queue() => await http.GetFromJsonAsync<JsonElement>($"/api/social/posts/{id}/queue");
+        var q = await Queue();
+        var clients = q.GetProperty("clients").EnumerateArray().ToList();
+        Assert.Equal([ana, beto], clients.Select(c => c.GetProperty("clientId").GetGuid()));
+        Assert.Equal("5521988887777", clients[0].GetProperty("phone").GetString());
+        Assert.Contains("Ana", clients[0].GetProperty("greeting").GetString());
+        Assert.Equal(1, q.GetProperty("samePhone").GetInt32());
+        Assert.Equal(1, q.GetProperty("withoutPhone").GetInt32());
+        Assert.StartsWith($"https://vitta.test{page}\n\n", q.GetProperty("body").GetString());
+
+        // Confirmar duas vezes conta uma; pular nao conta como envio.
+        for (var i = 0; i < 2; i++)
+        {
+            Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsJsonAsync($"/api/social/posts/{id}/queue/{ana}", new { skipped = false })).StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsJsonAsync($"/api/social/posts/{id}/queue/{beto}", new { skipped = true })).StatusCode);
+        q = await Queue();
+        Assert.Equal(1, q.GetProperty("sentToday").GetInt32());
+        Assert.Equal(["Sent", "Skipped"], q.GetProperty("clients").EnumerateArray().Select(c => c.GetProperty("status").GetString()));
+        var history = await http.GetFromJsonAsync<JsonElement>($"/api/contacts?clientId={ana}");
+        Assert.Equal(1, history.EnumerateArray().Count(h => h.GetProperty("summary").GetString()!.Contains("enviado pelo WhatsApp")));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await http.DeleteAsync($"/api/social/posts/{id}/queue/{beto}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PutAsJsonAsync($"/api/social/whatsapp/clients/{beto}/messages", new { accepts = false })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await http.PostAsJsonAsync($"/api/social/posts/{id}/queue/{beto}", new { skipped = false })).StatusCode);
+        Assert.Equal(1, (await Queue()).GetProperty("optedOut").GetInt32());
+
+        // Outra corretora nao ve a fila.
+        var (_, other) = await NewTenantAsync();
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/api/social/posts/{id}/queue")).StatusCode);
+
+        // Pagina publica, sem login: etiquetas da miniatura, SUSEP e arte leve.
+        var html = await Client().GetStringAsync(page);
+        Assert.Contains("property=\"og:title\"", html);
+        Assert.Contains($"{page}/arte.jpg?v=1", html);
+        Assert.Contains("202012345", html);
+        var jpg = await Client().GetAsync($"{page}/arte.jpg");
+        Assert.Equal("image/jpeg", jpg.Content.Headers.ContentType!.MediaType);
+        Assert.InRange((await jpg.Content.ReadAsByteArrayAsync()).Length, 1_000, 300_000);
+        Assert.Equal(HttpStatusCode.NotFound, (await Client().GetAsync("/api/public/p/invalido")).StatusCode);
+
+        // Reabrir (envio de teste) zera a fila.
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsync($"/api/social/posts/{id}/whatsapp-sent", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsync($"/api/social/posts/{id}/reopen", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsync($"/api/social/posts/{id}/approve", null)).StatusCode);
+        Assert.Equal(0, (await Queue()).GetProperty("sentToday").GetInt32());
+    }
+
     /// <summary>Banco de fotos falso: "pexels:N" e do "Fotógrafo N"; "pexels:404" nao existe.</summary>
     public sealed class FakeStockPhotos : IStockPhotoService
     {

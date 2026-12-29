@@ -71,6 +71,7 @@ public static class DependencyInjection
         services.AddScoped<ISocialSettingsRepository, SocialSettingsRepository>();
         services.AddScoped<ISocialAccountRepository, SocialAccountRepository>();
         services.AddScoped<ISocialPostRepository, SocialPostRepository>();
+        services.AddScoped<Application.Features.Social.ISocialDeliveryRepository, SocialDeliveryRepository>();
 
         // Area da Vitta
         services.AddScoped<Vitta.Application.Abstractions.Platform.IPlatformSettingsRepository, PlatformSettingsRepository>();

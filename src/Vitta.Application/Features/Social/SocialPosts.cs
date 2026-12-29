@@ -229,10 +229,25 @@ public sealed class UnapproveSocialPostHandler(ISocialPostRepository posts, IUni
 
 public sealed record ReopenSocialPostCommand(Guid Id) : ICommand<Result>;
 
-public sealed class ReopenSocialPostHandler(ISocialPostRepository posts, IUnitOfWork uow) : ICommandHandler<ReopenSocialPostCommand, Result>
+public sealed class ReopenSocialPostHandler(ISocialPostRepository posts, ISocialDeliveryRepository deliveries, IUnitOfWork uow)
+    : ICommandHandler<ReopenSocialPostCommand, Result>
 {
-    public async ValueTask<Result> Handle(ReopenSocialPostCommand c, CancellationToken ct) =>
-        await SocialPostActions.RunAsync(posts, uow, c.Id, p => p.Reopen(), ct);
+    public async ValueTask<Result> Handle(ReopenSocialPostCommand c, CancellationToken ct)
+    {
+        if (await posts.GetByIdAsync(c.Id, ct) is not { } post)
+        {
+            return SocialErrors.PostNotFound;
+        }
+
+        var result = post.Reopen();
+        if (result.IsSuccess)
+        {
+            await deliveries.ClearAsync(post.Id, ct); // a fila de clientes tambem recomeca
+            await uow.SaveChangesAsync(ct);
+        }
+
+        return result;
+    }
 }
 
 /// <summary>Novo rascunho com o mesmo texto e a mesma foto (para um post ja publicado ou para reaproveitar).</summary>

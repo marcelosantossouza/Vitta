@@ -338,12 +338,40 @@ internal sealed class SocialPostRepository(VittaDbContext db) : ISocialPostRepos
                    || p.Status == SocialPostStatus.Published || p.Status == SocialPostStatus.PartiallyPublished)
          select i).FirstOrDefaultAsync(ct);
 
+    public Task<SocialPost?> GetPublicAsync(Guid postId, CancellationToken ct = default) =>
+        db.SocialPosts.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(p => p.Id == postId && p.Status != SocialPostStatus.Draft
+            && p.Status != SocialPostStatus.Discarded && p.Status != SocialPostStatus.Expired, ct);
+
     public void AddImage(SocialPostImage image) => db.SocialPostImages.Add(image);
 
     public Task<SocialPostPhoto?> GetPhotoAsync(Guid postId, CancellationToken ct = default) =>
         db.SocialPostPhotos.FirstOrDefaultAsync(p => p.PostId == postId, ct);
     public void AddPhoto(SocialPostPhoto photo) => db.SocialPostPhotos.Add(photo);
     public void RemovePhoto(SocialPostPhoto photo) => db.SocialPostPhotos.Remove(photo);
+}
+
+internal sealed class SocialDeliveryRepository(VittaDbContext db) : Application.Features.Social.ISocialDeliveryRepository
+{
+    public async Task<IReadOnlyList<Application.Features.Social.QueueClient>> ClientsAsync(CancellationToken ct = default) =>
+        await db.Clients.AsNoTracking()
+            .Select(c => new Application.Features.Social.QueueClient(c.Id, c.FullName, c.Phone, c.AcceptsMessages,
+                db.Policies.Any(p => p.ClientId == c.Id && p.Status == PolicyStatus.Active)))
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<SocialPostDelivery>> ListAsync(Guid postId, CancellationToken ct = default) =>
+        await db.SocialPostDeliveries.AsNoTracking().Where(d => d.PostId == postId).ToListAsync(ct);
+
+    public Task<SocialPostDelivery?> GetAsync(Guid postId, Guid clientId, CancellationToken ct = default) =>
+        db.SocialPostDeliveries.FirstOrDefaultAsync(d => d.PostId == postId && d.ClientId == clientId, ct);
+
+    public Task<int> CountSentAsync(Guid? userId, DateTimeOffset since, CancellationToken ct = default) =>
+        db.SocialPostDeliveries.CountAsync(d => d.UserId == userId && d.Status == DeliveryStatus.Sent && d.At >= since, ct);
+
+    public void Add(SocialPostDelivery delivery) => db.SocialPostDeliveries.Add(delivery);
+    public void Remove(SocialPostDelivery delivery) => db.SocialPostDeliveries.Remove(delivery);
+
+    public async Task ClearAsync(Guid postId, CancellationToken ct = default) =>
+        db.SocialPostDeliveries.RemoveRange(await db.SocialPostDeliveries.Where(d => d.PostId == postId).ToListAsync(ct));
 }
 
 internal sealed class ClientMessageRepository(VittaDbContext db) : Application.Features.Social.IClientMessageRepository

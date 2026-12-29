@@ -101,6 +101,19 @@ internal sealed class PostArtRenderer : IPostArtRenderer
         return data.ToArray();
     }
 
+    public byte[] ToJpeg(byte[] png, int maxWidth)
+    {
+        using var source = SKImage.FromEncodedData(png);
+        var scale = Math.Min(1f, (float)maxWidth / source.Width);
+        var info = new SKImageInfo((int)Math.Round(source.Width * scale), (int)Math.Round(source.Height * scale), SKColorType.Rgba8888, SKAlphaType.Premul);
+        using var surface = SKSurface.Create(info);
+        surface.Canvas.Clear(SKColors.White);
+        surface.Canvas.DrawImage(source, new SKRect(0, 0, info.Width, info.Height), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+        using var image = surface.Snapshot();
+        using var data = image.Encode(SKEncodedImageFormat.Jpeg, 82);
+        return data.ToArray();
+    }
+
     private static void DrawBackground(SKCanvas c, Layout l, SKColor accent)
     {
         var darker = Shade(accent, 0.72f);

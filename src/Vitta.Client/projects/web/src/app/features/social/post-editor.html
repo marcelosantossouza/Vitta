@@ -178,9 +178,14 @@
       @if (current(); as p) {
         @if (shareable()) {
           <div class="wa">
-            <button class="btn btn--wa" type="button" [disabled]="busy() !== null" (click)="sendWhatsApp()">
-              <vt-icon name="whatsapp" [size]="18" /> {{ busy() === 'whatsapp' ? 'Abrindo…' : 'Enviar no WhatsApp' }}</button>
-            <span class="hint">No celular abre o WhatsApp com a arte e o texto: escolha a lista de transmissão, grupo, conversas ou o Status.
+            <div class="wa__buttons">
+              <button class="btn btn--wa" type="button" [disabled]="busy() !== null" (click)="sendToClients.emit(p)">
+                <vt-icon name="users" [size]="18" /> Enviar para clientes</button>
+              <button class="btn" type="button" [disabled]="busy() !== null" (click)="sendWhatsApp()">
+                <vt-icon name="whatsapp" [size]="18" /> {{ busy() === 'whatsapp' ? 'Abrindo…' : 'Lista, grupo ou Status' }}</button>
+            </div>
+            <span class="hint"><strong>Enviar para clientes</strong> abre a conversa de cada um, com o texto pronto, sem precisar salvar o contato.</span>
+            <span class="hint"><strong>Lista, grupo ou Status</strong>: no celular abre o WhatsApp com a arte e o texto para você escolher.
               No computador, a arte é baixada e o texto copiado.</span>
           </div>
         } @else if (selectedChannels().includes('WhatsApp')) {

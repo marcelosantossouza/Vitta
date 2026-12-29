@@ -91,6 +91,8 @@ public sealed record PostArtSpec(string Headline, string? Subtitle, string? Topi
 public interface IPostArtRenderer
 {
     byte[] Render(PostArtSpec spec, PostArtVariant variant);
+    /// <summary>Versao leve (JPEG) de uma arte pronta, com no maximo a largura dada.</summary>
+    byte[] ToJpeg(byte[] png, int maxWidth);
 }
 
 // ---------- Banco de fotos ----------

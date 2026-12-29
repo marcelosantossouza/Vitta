@@ -214,6 +214,31 @@ export interface BirthdayDto {
   texts: string[];
 }
 
+/** Cliente na fila de envio de um post (#33). `phone` já vem no formato do wa.me. */
+export interface QueueClientDto {
+  clientId: string;
+  name: string;
+  phone: string;
+  /** Abertura com o nome do cliente. */
+  greeting: string;
+  hasActivePolicy: boolean;
+  /** Nulo = ainda não enviado. */
+  status: 'Sent' | 'Skipped' | null;
+  at: string | null;
+}
+
+export interface PostQueueDto {
+  /** Texto igual para todos, editável antes de enviar. */
+  body: string;
+  link: string | null;
+  suggestedPerDay: number;
+  sentToday: number;
+  clients: QueueClientDto[];
+  withoutPhone: number;
+  optedOut: number;
+  samePhone: number;
+}
+
 export interface WhatsAppAgendaDto {
   brokerName: string;
   /** Modelo com {nome}, {corretora} e {idade}. */

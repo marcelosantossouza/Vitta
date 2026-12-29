@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../config/api-config';
 import { IdResponse } from '../models/common';
 import {
-  PostArtVariant, SocialAccountsDto, SocialConnectRequestDto, SocialNetwork, SocialPhotoSearchDto, SocialPostDto, SocialPostInput,
+  PostArtVariant, PostQueueDto, SocialAccountsDto, SocialConnectRequestDto, SocialNetwork, SocialPhotoSearchDto, SocialPostDto, SocialPostInput,
   SocialSettingsDto, SocialSettingsInput, WhatsAppAgendaDto
 } from '../models/social';
 
@@ -97,6 +97,19 @@ export class SocialApi {
   /** O corretor mandou o post pelo próprio WhatsApp. */
   markWhatsAppSent(id: string): Observable<void> {
     return this.http.post<void>(`${this.baseUrl}/posts/${id}/whatsapp-sent`, {});
+  }
+
+  /** Fila de clientes para mandar o post, um a um (#33). */
+  postQueue(id: string): Observable<PostQueueDto> {
+    return this.http.get<PostQueueDto>(`${this.baseUrl}/posts/${id}/queue`);
+  }
+
+  markDelivery(id: string, clientId: string, skipped: boolean): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}/posts/${id}/queue/${clientId}`, { skipped });
+  }
+
+  undoDelivery(id: string, clientId: string): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/posts/${id}/queue/${clientId}`);
   }
 
   /** Aniversariantes do período ("2026-12-01" a "2026-12-31", até 100 dias). */

@@ -11,6 +11,7 @@ import { ToastService } from '../../shared/toast.service';
 import { shareOnWhatsApp, whatsAppPostText } from '../../shared/whatsapp';
 import { BirthdaySheet } from './birthday-sheet';
 import { PostEditor, toLocalInput } from './post-editor';
+import { PostQueue } from './post-queue';
 import { SpecialDate, specialDates } from './special-dates';
 import { WhatsAppHelp } from './whatsapp-help';
 
@@ -31,7 +32,7 @@ function dayKey(d: Date): string {
 /** Calendário dos posts das redes sociais: gerar com IA, revisar, aprovar e acompanhar a publicação. */
 @Component({
   selector: 'vt-social-page',
-  imports: [Icon, Sheet, RouterLink, DatePipe, PostEditor, BirthdaySheet, WhatsAppHelp],
+  imports: [Icon, Sheet, RouterLink, DatePipe, PostEditor, PostQueue, BirthdaySheet, WhatsAppHelp],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './social-page.html',
   styleUrl: './social-page.scss',
@@ -65,6 +66,8 @@ export class SocialPage implements OnInit {
   protected readonly agenda = signal<WhatsAppAgendaDto | null>(null);
   protected readonly birthday = signal<BirthdayDto | null>(null);
   protected readonly sendingPost = signal<string | null>(null);
+  /** Post sendo enviado aos clientes, um a um (#33). */
+  protected readonly queue = signal<SocialPostDto | null>(null);
   protected readonly todayKey = signal(dayKey(new Date()));
   protected readonly todayBirthdays = computed(() =>
     (this.agenda()?.birthdays ?? []).filter(b => b.date === this.todayKey()));
