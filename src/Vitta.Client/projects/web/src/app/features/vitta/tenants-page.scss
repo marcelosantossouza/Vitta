@@ -12,8 +12,9 @@
   &:hover { color: var(--vt-primary); } }
 .facts {
   display: grid; grid-template-columns: 1fr auto auto; gap: 0.75rem; margin: 0;
-  dt { font-size: 0.72rem; color: var(--vt-muted); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
-  dd { margin: 0.15rem 0 0; font-weight: 550; font-size: 0.9rem; overflow-wrap: anywhere; }
+  @media (max-width: 480px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  dt { font-size: max(0.72rem, var(--vt-fmin)); color: var(--vt-muted); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
+  dd { margin: 0.15rem 0 0; font-weight: 550; font-size: max(0.9rem, var(--vt-fmin)); overflow-wrap: anywhere; }
   dd.warn { color: var(--vt-warning); }
 }
 .contact { display: inline-flex; gap: 0.35rem; margin-left: 0.25rem; vertical-align: middle; a { color: var(--vt-muted); &:hover { color: var(--vt-primary); } } }

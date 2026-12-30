@@ -210,18 +210,18 @@ const money = (v: number | null | undefined) =>
     .foot { margin: 0.5rem 0 0; }
     .send { display: grid; gap: 0.7rem; margin-top: 1.2rem; padding-top: 1rem; border-top: 1px solid var(--vt-border); }
     .send h3 { margin: 0.4rem 0 0; }
-    .check { display: flex; gap: 0.5rem; align-items: center; cursor: pointer; font-size: 0.9rem;
+    .check { display: flex; gap: 0.5rem; align-items: center; cursor: pointer; font-size: max(0.9rem, var(--vt-fmin));
       input { width: 18px; height: 18px; accent-color: var(--vt-primary); } }
     .send__actions { display: flex; gap: 0.5rem; justify-content: flex-end; flex-wrap: wrap; }
     .numbers { display: grid; gap: 0.8rem; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
     .numbers div { display: grid; gap: 0.1rem; }
-    .numbers span { color: var(--vt-muted); font-size: 0.8rem; }
+    .numbers span { color: var(--vt-muted); font-size: max(0.8rem, var(--vt-fmin)); }
     .numbers strong { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
     .numbers small { color: var(--vt-muted); }
     .up { color: var(--vt-success) !important; } .down { color: var(--vt-danger) !important; }
     .grid2 { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
     .grid2 h3 { margin-top: 0; }
-    .rank { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.35rem; font-size: 0.9rem; }
+    .rank { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.35rem; font-size: max(0.9rem, var(--vt-fmin)); }
     ul.rank { padding-left: 0; list-style: none; }
     .rank li { display: flex; justify-content: space-between; gap: 0.5rem; }
     .rank span { font-variant-numeric: tabular-nums; color: var(--vt-muted); white-space: nowrap; }

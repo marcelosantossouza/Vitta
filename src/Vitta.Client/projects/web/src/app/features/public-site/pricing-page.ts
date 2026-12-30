@@ -71,17 +71,17 @@ import { PublicFooter, PublicHeader } from './public-chrome';
     :host { display: block; min-height: 100vh; background: var(--vt-bg); }
     .wrap { max-width: 1120px; margin: 0 auto; padding: 1rem 1.25rem 2rem; display: grid; gap: 1.5rem; }
     .intro { text-align: center; display: grid; gap: 0.6rem; justify-items: center; }
-    .eyebrow { margin: 0; color: var(--vt-primary); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.8rem; }
+    .eyebrow { margin: 0; color: var(--vt-primary); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; font-size: max(0.8rem, var(--vt-fmin)); }
     h1 { margin: 0; font-size: clamp(1.7rem, 4vw, 2.6rem); letter-spacing: -0.03em; }
     .lead { margin: 0; color: var(--vt-muted); font-size: 1.05rem; }
     .toggle { display: inline-flex; background: var(--vt-surface); border: 1px solid var(--vt-border); border-radius: 999px; padding: 4px; margin-top: 0.4rem;
       button { border: 0; background: none; padding: 0.5rem 1rem; min-height: 40px; border-radius: 999px; font: inherit; font-weight: 600; cursor: pointer; color: var(--vt-muted); }
       button.on { background: var(--vt-primary); color: #fff; .save { color: #d8f3eb; } }
-      .save { font-size: 0.75rem; color: var(--vt-primary); margin-left: 0.25rem; } }
+      .save { font-size: max(0.75rem, var(--vt-fmin)); color: var(--vt-primary); margin-left: 0.25rem; } }
     .plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; align-items: stretch; }
     .plan { display: flex; flex-direction: column; gap: 0.6rem; > .btn { margin-top: auto; }
       h2 { margin: 0; font-size: 1.25rem; } p { margin: 0; } .badge { justify-self: start; }
-      ul { list-style: none; margin: 0.3rem 0; padding: 0; display: grid; gap: 0.5rem; align-content: start; font-size: 0.93rem; }
+      ul { list-style: none; margin: 0.3rem 0; padding: 0; display: grid; gap: 0.5rem; align-content: start; font-size: max(0.93rem, var(--vt-fmin)); }
       li { display: flex; gap: 0.5rem; align-items: flex-start; vt-icon { color: var(--vt-primary); margin-top: 2px; flex-shrink: 0; } } }
     .plan--hl { border: 2px solid var(--vt-primary); }
     .price { display: flex; align-items: baseline; gap: 0.25rem; strong { font-size: 2.2rem; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; } span { color: var(--vt-muted); } }

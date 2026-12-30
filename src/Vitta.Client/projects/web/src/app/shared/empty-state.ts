@@ -25,7 +25,7 @@ import { Icon, IconName } from './icon';
       background: var(--vt-primary-soft); color: var(--vt-primary); margin-bottom: 0.25rem;
     }
     strong { color: var(--vt-text); }
-    p { margin: 0; max-width: 42ch; font-size: 0.9rem; }
+    p { margin: 0; max-width: 42ch; font-size: max(0.9rem, var(--vt-fmin)); }
   `,
 })
 export class EmptyState {

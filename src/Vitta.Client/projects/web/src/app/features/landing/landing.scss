@@ -35,7 +35,7 @@
 .hero__content { position: relative; max-width: 560px; }
 
 .eyebrow {
-  display: inline-block; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.04em;
+  display: inline-block; font-size: max(0.8rem, var(--vt-fmin)); font-weight: 600; letter-spacing: 0.04em;
   color: #9fd9c8; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1);
   padding: 0.35rem 0.75rem; border-radius: 999px;
 }
@@ -56,7 +56,7 @@ h1 {
     backdrop-filter: blur(4px);
   }
   strong { display: block; color: #fff; margin-bottom: 0.15rem; }
-  span { color: #b5d3ca; font-size: 0.9rem; }
+  span { color: #b5d3ca; font-size: max(0.9rem, var(--vt-fmin)); }
 }
 
 .features__icon {
@@ -64,7 +64,7 @@ h1 {
   background: rgba(127, 216, 191, 0.15); color: #7fd8bf !important;
 }
 
-.hero__footer { position: relative; display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; color: #8fb7ab; }
+.hero__footer { position: relative; display: flex; align-items: center; gap: 0.4rem; font-size: max(0.8rem, var(--vt-fmin)); color: #8fb7ab; }
 
 /* ---------- Lado do login ---------- */
 .auth { display: grid; place-items: center; padding: clamp(1.25rem, 4vw, 3rem); }
@@ -88,7 +88,7 @@ h1 {
 }
 .password__toggle {
   position: absolute; right: 0.35rem; top: 50%; transform: translateY(-50%);
-  border: 0; background: transparent; color: var(--vt-primary); font: inherit; font-size: 0.8rem;
+  border: 0; background: transparent; color: var(--vt-primary); font: inherit; font-size: max(0.8rem, var(--vt-fmin));
   font-weight: 600; padding: 0.4rem 0.6rem; min-height: 38px; cursor: pointer; border-radius: 8px;
   &:hover { background: var(--vt-primary-soft); }
 }
@@ -133,5 +133,5 @@ h1 {
 .btn--light { background: #fff; color: var(--vt-primary); border-color: #fff; font-weight: 700; gap: 0.45rem; &:hover { background: #f1f7f5; } }
 .cta__link { color: rgba(255, 255, 255, 0.88); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .legal-links { margin-left: 0.6rem; a { color: inherit; } }
-.signup-hint { text-align: center; margin: 1rem 0 0; color: var(--vt-muted); font-size: 0.9rem; a { color: var(--vt-primary); font-weight: 650; } }
+.signup-hint { text-align: center; margin: 1rem 0 0; color: var(--vt-muted); font-size: max(0.9rem, var(--vt-fmin)); a { color: var(--vt-primary); font-weight: 650; } }
 .hero__footer { flex-wrap: wrap; }

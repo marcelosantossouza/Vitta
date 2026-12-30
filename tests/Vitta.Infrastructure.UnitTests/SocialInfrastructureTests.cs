@@ -133,6 +133,24 @@ public class PostArtRendererTests
         Save(png, $"art-{accent.TrimStart('#')}");
     }
 
+    [Theory]
+    [InlineData(PostArtVariant.Feed, 0.5)]
+    [InlineData(PostArtVariant.Google, 0.35)]
+    public void Photo_StaysClean_InMostOfTheArt(PostArtVariant variant, double clean)
+    {
+        using var red = new SKBitmap(800, 600);
+        red.Erase(SKColors.Red);
+        using var encoded = red.Encode(SKEncodedImageFormat.Png, 100);
+
+        using var art = SKBitmap.Decode(_renderer.Render(Spec(photo: encoded.ToArray()), variant));
+
+        // Sem camada de cor por cima da foto, ate a altura onde comeca o painel do texto.
+        for (var y = 5; y < art.Height * clean; y += 20)
+        {
+            Assert.Equal(SKColors.Red, art.GetPixel(art.Width - 10, y));
+        }
+    }
+
     [Fact]
     public void Renders_VeryLongHeadline_AndLogo()
     {

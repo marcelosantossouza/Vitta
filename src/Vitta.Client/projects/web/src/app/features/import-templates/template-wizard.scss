@@ -1,8 +1,8 @@
 .steps {
   display: flex; gap: 0.5rem; list-style: none; margin: 0; padding: 0; flex-wrap: wrap;
   li {
-    display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; font-weight: 600; color: var(--vt-muted);
-    span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--vt-border); font-size: 0.78rem; }
+    display: inline-flex; align-items: center; gap: 0.5rem; font-size: max(0.875rem, var(--vt-fmin)); font-weight: 600; color: var(--vt-muted);
+    span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--vt-border); font-size: max(0.78rem, var(--vt-fmin)); }
     &.active { color: var(--vt-text); span { background: var(--vt-primary); color: #fff; } }
     &.done span { background: var(--vt-primary-soft); color: var(--vt-primary); }
     & + li::before { content: ''; width: 24px; height: 2px; background: var(--vt-border); }
@@ -39,9 +39,9 @@
 
 .sheet-wrap { overflow: auto; max-height: 420px; border: 1px solid var(--vt-border); border-radius: var(--vt-radius-sm); }
 .sheet {
-  border-collapse: collapse; font-size: 0.8rem; min-width: 100%;
+  border-collapse: collapse; font-size: max(0.8rem, var(--vt-fmin)); min-width: 100%;
   th, td { padding: 0.4rem 0.6rem; border: 1px solid var(--vt-border); white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; text-align: left; }
-  .tags th { border: 0; padding: 0.3rem 0.4rem 0.2rem; background: var(--vt-surface); font-weight: 400; .badge { font-size: 0.68rem; margin-right: 0.2rem; } }
+  .tags th { border: 0; padding: 0.3rem 0.4rem 0.2rem; background: var(--vt-surface); font-weight: 400; .badge { font-size: max(0.68rem, var(--vt-fmin)); margin-right: 0.2rem; } }
   .header-row th { background: var(--vt-warning-soft); font-weight: 700; &.used { background: #f9e6bf; } }
   td.used { background: #f4faf8; }
   .n { color: var(--vt-muted); background: var(--vt-surface-2) !important; font-weight: 500; text-align: right; position: sticky; left: 0; }

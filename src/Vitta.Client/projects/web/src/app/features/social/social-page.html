@@ -101,6 +101,34 @@
 
   @if (loading() && posts().length === 0) {
     <div class="skeleton" style="height: 24rem"></div>
+  } @else if (view() === 'calendar' && isMobile()) {
+    <div class="mini card card--flush">
+      @for (w of weekLabels; track w) { <div class="mini__head">{{ w }}</div> }
+      @for (d of days(); track d.key) {
+        <button type="button" class="mini__day" [class.out]="!d.inMonth" [class.today]="d.isToday" [class.on]="d.key === selectedDay()?.key"
+          [attr.aria-pressed]="d.key === selectedDay()?.key" [attr.aria-label]="dayLabel(d)" (click)="selectedKey.set(d.key)">
+          <span>{{ d.date.getDate() }}</span>
+          <span class="mini__marks" aria-hidden="true">
+            @if (d.posts.length) { <i [attr.data-status]="d.posts[0].status"></i> }
+            @if (d.birthdays.length) { <i class="bday-dot"></i> }
+            @if (d.specials.length) { <i class="special-dot"></i> }
+          </span>
+        </button>
+      }
+    </div>
+    <div class="legend small muted">
+      <span><i data-status="Approved"></i>Post</span>
+      <span><i class="bday-dot"></i>Aniversário</span>
+      <span><i class="special-dot"></i>Data especial</span>
+    </div>
+    @if (selectedDay(); as d) {
+      <div class="list">
+        <h3 class="list__day" [class.today]="d.isToday">{{ d.date | date: "EEEE, dd 'de' MMMM" }}</h3>
+        <ng-container [ngTemplateOutlet]="dayEvents" [ngTemplateOutletContext]="{ $implicit: d }" />
+        @if (!d.posts.length && !d.birthdays.length && !d.specials.length) { <p class="muted">Nada marcado neste dia.</p> }
+        <button class="btn btn--block" type="button" (click)="newPost(d)"><vt-icon name="plus" [size]="16" /> Novo post neste dia</button>
+      </div>
+    }
   } @else if (view() === 'calendar') {
     <div class="calendar card card--flush">
       @for (w of weekLabels; track w) { <div class="calendar__head">{{ w }}</div> }
@@ -143,33 +171,7 @@
     <div class="list">
       @for (d of listDays(); track d.key) {
         <h3 class="list__day" [class.today]="d.isToday">{{ d.date | date: "EEEE, dd 'de' MMMM" }}</h3>
-        @for (s of d.specials; track s.key + s.label) {
-          <button type="button" class="card row row--special" (click)="newSpecial(d, s)">
-            <div class="row__main"><strong>{{ s.label }}</strong><span class="small muted">{{ writingSpecial() === d.key ? 'A IA está escrevendo o post…' : 'Data especial · toque para abrir o post' }}</span></div>
-            <vt-icon name="plus" [size]="16" />
-          </button>
-        }
-        @for (b of d.birthdays; track b.clientId) {
-          <button type="button" class="card row row--bday" (click)="openBirthday(b)">
-            <div class="row__main"><strong><span aria-hidden="true">🎂</span> {{ b.name }}</strong>
-              <span class="small muted">Faz {{ b.age }} anos{{ b.phone ? '' : ' · sem celular' }}{{ b.acceptsMessages ? '' : ' · não quer mensagens' }}</span></div>
-            @if (b.sentAt) { <span class="status" data-status="Published">Enviado</span> }
-            @else if (b.acceptsMessages && b.date < todayKey()) { <span class="status status--late">Não enviado</span> }
-            @else if (b.acceptsMessages) { <span class="status status--wa">Parabenizar</span> }
-          </button>
-        }
-        @for (p of d.posts; track p.id) {
-          <button type="button" class="card row" [attr.data-status]="p.status" (click)="open(p)">
-            <div class="row__main">
-              <strong>{{ p.headline }}</strong>
-              <span class="small muted">{{ p.scheduledFor | date: 'HH:mm' }} · {{ p.topicLabel }} · {{ channelInitials(p) }}</span>
-              @if (p.complianceWarnings.length && p.status === 'Draft') {
-                <span class="small warn"><vt-icon name="alert" [size]="12" /> {{ p.complianceWarnings.length }} aviso(s) para conferir</span>
-              }
-            </div>
-            <span class="status" [attr.data-status]="p.status">{{ statusLabels[p.status] }}</span>
-          </button>
-        }
+        <ng-container [ngTemplateOutlet]="dayEvents" [ngTemplateOutletContext]="{ $implicit: d }" />
       } @empty {
         <div class="card empty">
           <vt-icon name="megaphone" [size]="28" />
@@ -180,6 +182,36 @@
     </div>
   }
 </div>
+
+<ng-template #dayEvents let-d>
+  @for (s of d.specials; track s.key + s.label) {
+    <button type="button" class="card row row--special" (click)="newSpecial(d, s)">
+      <div class="row__main"><strong>{{ s.label }}</strong><span class="small muted">{{ writingSpecial() === d.key ? 'A IA está escrevendo o post…' : 'Data especial · toque para abrir o post' }}</span></div>
+      <vt-icon name="plus" [size]="16" />
+    </button>
+  }
+  @for (b of d.birthdays; track b.clientId) {
+    <button type="button" class="card row row--bday" (click)="openBirthday(b)">
+      <div class="row__main"><strong><span aria-hidden="true">🎂</span> {{ b.name }}</strong>
+        <span class="small muted">Faz {{ b.age }} anos{{ b.phone ? '' : ' · sem celular' }}{{ b.acceptsMessages ? '' : ' · não quer mensagens' }}</span></div>
+      @if (b.sentAt) { <span class="status" data-status="Published">Enviado</span> }
+      @else if (b.acceptsMessages && b.date < todayKey()) { <span class="status status--late">Não enviado</span> }
+      @else if (b.acceptsMessages) { <span class="status status--wa">Parabenizar</span> }
+    </button>
+  }
+  @for (p of d.posts; track p.id) {
+    <button type="button" class="card row" [attr.data-status]="p.status" (click)="open(p)">
+      <div class="row__main">
+        <strong>{{ p.headline }}</strong>
+        <span class="small muted">{{ p.scheduledFor | date: 'HH:mm' }} · {{ p.topicLabel }} · {{ channelInitials(p) }}</span>
+        @if (p.complianceWarnings.length && p.status === 'Draft') {
+          <span class="small warn"><vt-icon name="alert" [size]="12" /> {{ p.complianceWarnings.length }} aviso(s) para conferir</span>
+        }
+      </div>
+      <span class="status" [attr.data-status]="p.status">{{ statusLabel(p.status) }}</span>
+    </button>
+  }
+</ng-template>
 
 @if (editing(); as e) {
   <vt-post-editor [post]="e.post" [suggestedDate]="e.date" [suggestedHeadline]="e.headline ?? null" [suggestedTopic]="e.topic ?? null" [suggestedCaption]="e.caption ?? null"

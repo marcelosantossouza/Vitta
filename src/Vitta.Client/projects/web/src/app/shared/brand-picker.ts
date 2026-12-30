@@ -71,13 +71,13 @@ import { Icon } from './icon';
     .pv-menu { background: var(--vt-surface-dark); padding: 0.8rem; display: grid; gap: 0.6rem; align-content: start; }
     .pv-vitta { color: #fff; font-weight: 800; font-size: 0.95rem; }
     .pv-chip { display: flex; align-items: center; gap: 0.35rem; background: var(--brand); color: #fff; border-radius: 8px;
-      padding: 0.35rem 0.5rem; font-size: 0.72rem; font-weight: 650; overflow: hidden; white-space: nowrap;
+      padding: 0.35rem 0.5rem; font-size: max(0.72rem, var(--vt-fmin)); font-weight: 650; overflow: hidden; white-space: nowrap;
       img { width: 16px; height: 16px; object-fit: contain; background: #fff; border-radius: 4px; } }
     .pv-site { display: grid; gap: 0.6rem; padding: 0.8rem; background: var(--vt-surface); align-content: start; }
     .pv-hero { background: var(--brand); color: #fff; border-radius: 8px; padding: 0.7rem; display: grid; gap: 0.15rem;
       img { width: 28px; height: 28px; object-fit: contain; background: #fff; border-radius: 6px; padding: 2px; }
-      strong { font-size: 0.9rem; } small { opacity: 0.85; font-size: 0.72rem; } }
-    .pv-btn { justify-self: start; background: var(--brand); color: #fff; border-radius: 8px; padding: 0.35rem 0.7rem; font-size: 0.75rem; font-weight: 650; }
+      strong { font-size: max(0.9rem, var(--vt-fmin)); } small { opacity: 0.85; font-size: max(0.72rem, var(--vt-fmin)); } }
+    .pv-btn { justify-self: start; background: var(--brand); color: #fff; border-radius: 8px; padding: 0.35rem 0.7rem; font-size: max(0.75rem, var(--vt-fmin)); font-weight: 650; }
     @media (max-width: 480px) { .preview { grid-template-columns: 1fr; } }
   `,
 })

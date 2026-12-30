@@ -76,7 +76,7 @@ import { ToastService } from '../../shared/toast.service';
     .switch { display: flex; align-items: center; gap: 0.6rem; font-weight: 550; cursor: pointer;
       input { width: 18px; height: 18px; accent-color: var(--vt-primary); } }
     .link { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-    code { font-size: 0.85em; word-break: break-all; background: var(--vt-surface-2); padding: 0.2rem 0.4rem; border-radius: 6px; }
+    code { font-size: max(0.85em, var(--vt-fmin)); word-break: break-all; background: var(--vt-surface-2); padding: 0.2rem 0.4rem; border-radius: 6px; }
     .origins { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.25rem;
       li { display: flex; align-items: center; gap: 0.35rem; } }
     .form-actions { display: flex; gap: 0.6rem; justify-content: flex-end; }

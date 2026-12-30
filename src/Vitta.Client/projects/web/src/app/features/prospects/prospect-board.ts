@@ -88,35 +88,23 @@ export class ProspectBoard {
 
   protected readonly totalShown = computed(() => this.columns().reduce((n, c) => n + c.total, 0));
 
-  // ---------- Celular: uma etapa por tela (deslizar), abas das etapas e "Mover" em painel ----------
+  // ---------- Celular: uma etapa por vez, escolhida nas abas, e "Mover" em painel ----------
   protected readonly isMobile = mediaQuery(MOBILE_QUERY);
   protected readonly activeIndex = signal(0);
   protected readonly moveSheetFor = signal<ProspectDto | null>(null);
   private readonly boardEl = viewChild<ElementRef<HTMLElement>>('boardEl');
   private readonly tabsEl = viewChild<ElementRef<HTMLElement>>('tabsEl');
 
-  /** Ao deslizar o quadro, marca a aba da etapa que esta na tela. */
-  protected onBoardScroll(): void {
-    const board = this.boardEl()?.nativeElement;
-    if (!board || !this.isMobile()) return;
-    const cols = Array.from(board.children) as HTMLElement[];
-    let best = 0;
-    cols.forEach((c, i) => {
-      if (Math.abs(c.offsetLeft - board.scrollLeft) < Math.abs(cols[best]!.offsetLeft - board.scrollLeft)) best = i;
-    });
-    if (best !== this.activeIndex()) {
-      this.activeIndex.set(best);
-      (this.tabsEl()?.nativeElement.children[best] as HTMLElement | undefined)?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
-      this.showStageTop();
-    }
-  }
+  /** No celular so a etapa escolhida aparece: nada desliza para os lados. */
+  protected readonly shownColumns = computed(() => {
+    const cols = this.columns();
+    return this.isMobile() ? cols.slice(this.stageIndex(), this.stageIndex() + 1) : cols;
+  });
+  /** Esconder os fechados pode tirar a etapa escolhida da lista: volta para a primeira. */
+  protected readonly stageIndex = computed(() => (this.activeIndex() < this.columns().length ? this.activeIndex() : 0));
 
   protected goToStage(index: number): void {
-    const board = this.boardEl()?.nativeElement;
-    const col = board?.children[index] as HTMLElement | undefined;
-    if (!board || !col) return;
     this.activeIndex.set(index);
-    board.scrollTo({ left: col.offsetLeft, behavior: 'smooth' });
     this.showStageTop();
   }
 

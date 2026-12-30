@@ -66,7 +66,7 @@ import { ReferralForm } from './referral-form';
       &:hover { box-shadow: var(--vt-shadow-lg); } }
     .group__head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; strong { font-size: 1.05rem; } }
     dl { margin: 0.4rem 0 0; display: grid; gap: 0.3rem;
-      div { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.875rem; }
+      div { display: flex; justify-content: space-between; gap: 0.5rem; font-size: max(0.875rem, var(--vt-fmin)); }
       dt { color: var(--vt-muted); } dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; } }
     .empty { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; text-align: center; padding: 2.5rem 1rem;
       color: var(--vt-muted); h2 { color: var(--vt-text); margin: 0; } p { max-width: 520px; margin: 0; } }

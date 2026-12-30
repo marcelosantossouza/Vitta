@@ -77,7 +77,7 @@ export function isPastedFileName(name: string | null | undefined): boolean {
     .tabs button { display: inline-flex; align-items: center; gap: 0.35rem; }
     .paste {
       width: 100%; min-height: 180px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.8rem; line-height: 1.45; white-space: pre; overflow: auto; tab-size: 4;
+      font-size: max(0.8rem, var(--vt-fmin)); line-height: 1.45; white-space: pre; overflow: auto; tab-size: 4;
     }
     .paste::placeholder { white-space: normal; font-family: inherit; }
     .paste-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }

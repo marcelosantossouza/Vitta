@@ -32,11 +32,11 @@ import { PublicFooter, PublicHeader } from './public-chrome';
     :host { display: block; min-height: 100vh; background: var(--vt-bg); }
     .wrap { max-width: 860px; margin: 0 auto; padding: 1rem 1.25rem 2rem; display: grid; gap: 1rem; }
     .tabs-legal { display: flex; gap: 0.4rem; flex-wrap: wrap;
-      a { padding: 0.6rem 0.85rem; border-radius: 999px; text-decoration: none; color: var(--vt-muted); font-weight: 600; font-size: 0.9rem; border: 1px solid var(--vt-border); background: var(--vt-surface); }
+      a { padding: 0.6rem 0.85rem; border-radius: 999px; text-decoration: none; color: var(--vt-muted); font-weight: 600; font-size: max(0.9rem, var(--vt-fmin)); border: 1px solid var(--vt-border); background: var(--vt-surface); }
       a.on { background: var(--vt-primary); color: #fff; border-color: var(--vt-primary); } }
     .doc { padding: 1.6rem 1.8rem; line-height: 1.6;
       h1 { margin: 0; font-size: 1.8rem; letter-spacing: -0.02em; }
-      .meta { margin: 0.2rem 0 0; color: var(--vt-muted); font-size: 0.85rem; }
+      .meta { margin: 0.2rem 0 0; color: var(--vt-muted); font-size: max(0.85rem, var(--vt-fmin)); }
       .summary { font-size: 1.02rem; background: var(--vt-primary-soft); padding: 0.8rem 1rem; border-radius: var(--vt-radius-sm); }
       h2 { font-size: 1.05rem; margin: 1.4rem 0 0.3rem; }
       p { margin: 0.4rem 0; } }

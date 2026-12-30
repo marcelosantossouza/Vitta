@@ -8,10 +8,10 @@
 .slug { display: flex; align-items: center; gap: 0.35rem; input { flex: 1; min-width: 0; } span { white-space: nowrap; } }
 .modules { border: 0; padding: 0; margin: 0; display: grid; gap: 0.4rem; legend { padding: 0; margin-bottom: 0.4rem; } }
 .check { display: flex; align-items: center; gap: 0.5rem; font-weight: 500; cursor: pointer;
-  font-size: 0.9rem; color: var(--vt-text);
+  font-size: max(0.9rem, var(--vt-fmin)); color: var(--vt-text);
   input { width: 17px; height: 17px; min-height: 0; margin: 0; padding: 0; flex-shrink: 0; accent-color: var(--vt-primary); } }
 .setup {
-  list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; font-size: 0.9rem;
+  list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; font-size: max(0.9rem, var(--vt-fmin));
   li { display: flex; gap: 0.5rem; align-items: center; color: var(--vt-muted); }
   li.done { color: var(--vt-text); vt-icon { color: var(--vt-success); } }
 }
@@ -20,7 +20,7 @@ tr.inactive td { opacity: 0.6; }
 .inset { margin: 0.75rem 1.25rem 0; }
 .row-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.5rem; }
 .audit {
-  list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; font-size: 0.9rem;
+  list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; font-size: max(0.9rem, var(--vt-fmin));
   li { display: grid; grid-template-columns: 9.5rem 1fr auto; gap: 0.75rem; align-items: baseline; padding-bottom: 0.5rem; border-bottom: 1px solid var(--vt-border); }
   .when { color: var(--vt-muted); font-variant-numeric: tabular-nums; }
   @media (max-width: 720px) { li { grid-template-columns: 1fr; gap: 0.15rem; } }
@@ -32,7 +32,7 @@ tr.inactive td { opacity: 0.6; }
 .preview-price { margin: 0; strong { font-size: 1.25rem; } }
 .facts {
   display: grid; gap: 0.6rem; margin: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
-  dt { font-size: 0.72rem; color: var(--vt-muted); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
+  dt { font-size: max(0.72rem, var(--vt-fmin)); color: var(--vt-muted); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
   dd { margin: 0.15rem 0 0; font-weight: 550; }
 }
 .canceled { align-items: center; margin-bottom: 1rem; span { flex: 1; } }

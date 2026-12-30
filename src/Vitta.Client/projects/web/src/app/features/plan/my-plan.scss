@@ -1,13 +1,13 @@
-.block { display: flex; flex-direction: column; gap: 0.9rem; }
+.block { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
 .block h2 { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 1.05rem; flex-wrap: wrap; }
 .alert { margin-bottom: 1rem; }
 .top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 1rem; align-items: start; }
-.eyebrow { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--vt-muted); font-weight: 650; }
+.eyebrow { font-size: max(0.75rem, var(--vt-fmin)); text-transform: uppercase; letter-spacing: 0.06em; color: var(--vt-muted); font-weight: 650; }
 .current h2 { font-size: 1.5rem; }
 .price { margin: 0; display: flex; align-items: baseline; gap: 0.25rem;
   strong { font-size: 2rem; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; } span { color: var(--vt-muted); } }
 .breakdown { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem;
-  li { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.9rem; border-bottom: 1px dashed var(--vt-border); padding-bottom: 0.35rem;
+  li { display: flex; justify-content: space-between; gap: 1rem; font-size: max(0.9rem, var(--vt-fmin)); border-bottom: 1px dashed var(--vt-border); padding-bottom: 0.35rem;
     span:last-child { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; } } }
 .modules { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 
@@ -16,11 +16,11 @@
 .meter { display: grid; gap: 0.35rem; --fill: var(--vt-primary); --track: color-mix(in srgb, var(--vt-primary) 16%, transparent); }
 .meter--warning { --fill: var(--vt-warning); --track: color-mix(in srgb, var(--vt-warning) 18%, transparent); }
 .meter--danger { --fill: var(--vt-danger); --track: color-mix(in srgb, var(--vt-danger) 16%, transparent); }
-.meter__head { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.9rem; }
+.meter__head { display: flex; justify-content: space-between; gap: 1rem; font-size: max(0.9rem, var(--vt-fmin)); }
 .meter__figure { font-variant-numeric: tabular-nums; color: var(--vt-muted); strong { color: var(--vt-text); } }
 .meter__track { height: 10px; border-radius: 999px; background: var(--track); overflow: hidden; }
 .meter__fill { height: 100%; border-radius: 999px; background: var(--fill); transition: width 0.3s ease; }
-.meter__note { display: flex; align-items: center; gap: 0.3rem; font-size: 0.8rem; color: var(--vt-muted); }
+.meter__note { display: flex; align-items: center; gap: 0.3rem; font-size: max(0.8rem, var(--vt-fmin)); color: var(--vt-muted); }
 
 .chart-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 0.4rem;
   h3 { margin: 0; font-size: 0.95rem; } }
@@ -33,7 +33,7 @@
 .limit { stroke: var(--vt-muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
 .limit-label { font-size: 11px; fill: var(--vt-muted); font-weight: 600; }
 .tooltip { position: absolute; transform: translate(-50%, calc(-100% - 10px)); background: var(--vt-surface); border: 1px solid var(--vt-border);
-  border-radius: 8px; padding: 0.45rem 0.6rem; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12); display: grid; gap: 0.1rem; font-size: 0.8rem;
+  border-radius: 8px; padding: 0.45rem 0.6rem; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12); display: grid; gap: 0.1rem; font-size: max(0.8rem, var(--vt-fmin));
   pointer-events: none; white-space: nowrap; .warn { color: var(--vt-danger); font-weight: 600; } }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 
@@ -44,7 +44,7 @@
   p { margin: 0; } .price strong { font-size: 1.6rem; } }
 .option--current { border-color: var(--vt-primary); box-shadow: 0 0 0 1px var(--vt-primary); }
 .option--suggested { border-color: var(--vt-warning); }
-.features { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; font-size: 0.9rem;
+.features { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; font-size: max(0.9rem, var(--vt-fmin));
   li { display: flex; gap: 0.45rem; align-items: flex-start; vt-icon { color: var(--vt-primary); margin-top: 2px; flex-shrink: 0; } } }
 .foot { margin-top: 1rem; }
 @media (max-width: 1000px) { .top, .options { grid-template-columns: 1fr; } }

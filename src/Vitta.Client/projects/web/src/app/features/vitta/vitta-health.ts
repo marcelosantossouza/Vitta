@@ -71,7 +71,7 @@ const JOB_LABELS: Record<string, string> = { digest: 'Resumo diário por e-mail'
     </div>
   `,
   styleUrl: './vitta-styles.scss',
-  styles: `.sub { margin: 0.4rem 0 0; font-size: 0.95rem; } .err { color: var(--vt-danger); } code { font-size: 0.85em; }`,
+  styles: `.sub { margin: 0.4rem 0 0; font-size: 0.95rem; } .err { color: var(--vt-danger); } code { font-size: max(0.85em, var(--vt-fmin)); }`,
 })
 export class VittaHealth {
   private readonly api = inject(PlatformApi);

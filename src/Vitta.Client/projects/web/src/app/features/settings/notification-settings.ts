@@ -115,11 +115,11 @@ const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
       input { flex: 1; min-width: 180px; border: 0; outline: 0; padding: 0.25rem; background: transparent; min-height: 0; box-shadow: none; }
     }
     .chip { display: inline-flex; align-items: center; gap: 0.25rem; max-width: 100%; min-width: 0; overflow-wrap: anywhere; padding: 0.2rem 0.3rem 0.2rem 0.6rem; border-radius: 999px;
-      background: var(--vt-primary-soft); color: var(--vt-primary); font-size: 0.85rem; font-weight: 550; }
+      background: var(--vt-primary-soft); color: var(--vt-primary); font-size: max(0.85rem, var(--vt-fmin)); font-weight: 550; }
     .chip__x { display: inline-grid; place-items: center; flex: none; min-width: 32px; min-height: 32px; border: 0; background: transparent; color: inherit; cursor: pointer; padding: 2px; border-radius: 50%; }
     .time input { max-width: 160px; }
     .analysis { display: grid; gap: 0.3rem; padding-top: 0.8rem; border-top: 1px solid var(--vt-border); }
-    code { font-size: 0.85em; }
+    code { font-size: max(0.85em, var(--vt-fmin)); }
     .form-actions { display: flex; gap: 0.6rem; justify-content: flex-end; flex-wrap: wrap; }
   `,
 })

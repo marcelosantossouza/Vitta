@@ -9,8 +9,8 @@ namespace Vitta.Infrastructure.Social;
 /// Arte do post com a marca da corretora: fundo na cor principal, logo, assunto, titulo grande, subtitulo e rodape com
 /// nome + SUSEP. Fontes Poppins (OFL) embutidas: o container da API nao tem fontes instaladas.
 /// O texto fica branco ou escuro conforme o contraste com a cor escolhida.
-/// Com foto: a foto cobre o fundo, uma camada na cor da marca (mais escura embaixo) garante a leitura e o texto fica
-/// branco, na parte de baixo, deixando a foto aparecer em cima.
+/// Com foto: a foto ocupa a maior parte da arte, limpa (so o logo por cima), e o texto fica num painel escuro na cor da
+/// marca, embaixo. O painel tem so a altura do texto. Letras grandes: a arte e vista no celular, tambem por idosos (#36).
 /// </summary>
 internal sealed class PostArtRenderer : IPostArtRenderer
 {
@@ -18,31 +18,30 @@ internal sealed class PostArtRenderer : IPostArtRenderer
     private static readonly Lazy<SKTypeface> Medium = new(() => LoadFont("Poppins-Medium.ttf"));
     private static readonly Lazy<SKTypeface> Regular = new(() => LoadFont("Poppins-Regular.ttf"));
 
-    private sealed record Layout(int Width, int Height, float Margin, float HeadlineMax, float HeadlineMin, int HeadlineLines, float Subtitle, float Footer);
+    private sealed record Layout(int Width, int Height, float Margin, float HeadlineMax, float HeadlineMin, int HeadlineLines, float Subtitle, float Footer, float PhotoText);
 
-    private static readonly Layout Feed = new(1080, 1350, 90, 100, 54, 5, 44, 170);
-    private static readonly Layout Google = new(1200, 900, 80, 84, 46, 4, 38, 140);
+    private static readonly Layout Feed = new(1080, 1350, 72, 108, 60, 5, 50, 164, 0.30f);
+    private static readonly Layout Google = new(1200, 900, 64, 92, 52, 4, 44, 138, 0.36f);
 
     public byte[] Render(PostArtSpec spec, PostArtVariant variant)
     {
         var l = variant == PostArtVariant.Google ? Google : Feed;
         var accent = ParseColor(spec.Brand.AccentColor);
         using var photo = spec.Photo is { Length: > 0 } photoBytes ? SKImage.FromEncodedData(photoBytes) : null;
-        var light = photo is null && Luminance(accent) > 0.55; // fundo claro -> texto escuro
+        var light = Luminance(accent) > 0.55; // fundo claro -> texto escuro
         var ink = light ? new SKColor(0x1f, 0x29, 0x37) : SKColors.White;
 
         var info = new SKImageInfo(l.Width, l.Height, SKColorType.Rgba8888, SKAlphaType.Premul);
         using var surface = SKSurface.Create(info);
         var c = surface.Canvas;
 
-        if (photo is null)
+        if (photo is not null)
         {
-            DrawBackground(c, l, accent);
+            DrawWithPhoto(c, spec, l, photo, accent);
+            return Encode(surface);
         }
-        else
-        {
-            DrawPhoto(c, l, photo, accent, l.Height - l.Footer);
-        }
+
+        DrawBackground(c, l, accent);
 
         // Topo: logo (num cartao branco, para qualquer logo aparecer bem) ou o nome da corretora.
         var y = l.Margin;
@@ -70,7 +69,7 @@ internal sealed class PostArtRenderer : IPostArtRenderer
         var free = footerTop - l.Margin * 0.8f - y - block;
         if (free > 0)
         {
-            y += free * (photo is null ? 0.4f : 1f); // com foto, o texto desce e a foto aparece em cima
+            y += free * 0.4f;
         }
 
         using (var font = new SKFont(Bold.Value, size))
@@ -95,7 +94,11 @@ internal sealed class PostArtRenderer : IPostArtRenderer
         }
 
         DrawFooter(c, spec.Brand, l, footerTop);
+        return Encode(surface);
+    }
 
+    private static byte[] Encode(SKSurface surface)
+    {
         using var image = surface.Snapshot();
         using var data = image.Encode(SKEncodedImageFormat.Png, 100);
         return data.ToArray();
@@ -130,38 +133,102 @@ internal sealed class PostArtRenderer : IPostArtRenderer
         c.DrawCircle(l.Width * 0.05f, l.Height * 0.78f, l.Width * 0.16f, deco);
     }
 
-    /// <summary>Foto cobrindo o fundo (corte central) + camada na cor da marca, escurecendo para baixo onde fica o texto.</summary>
-    private static void DrawPhoto(SKCanvas c, Layout l, SKImage photo, SKColor accent, float footerTop)
+    /// <summary>
+    /// Foto em cima (sem camada de cor) e texto num painel escuro embaixo. O texto e medido antes: a foto fica com toda a
+    /// altura que sobra e e enquadrada nessa area, para o assunto dela nao ficar atras do texto.
+    /// </summary>
+    private static void DrawWithPhoto(SKCanvas c, PostArtSpec spec, Layout l, SKImage photo, SKColor accent)
     {
-        var scale = Math.Max((float)l.Width / photo.Width, (float)l.Height / photo.Height);
-        var w = photo.Width * scale;
-        var h = photo.Height * scale;
-        var dest = new SKRect((l.Width - w) / 2, (l.Height - h) / 2, (l.Width + w) / 2, (l.Height + h) / 2);
-        using (var paint = new SKPaint { IsAntialias = true })
+        var footerTop = l.Height - l.Footer;
+        var maxWidth = l.Width - 2 * l.Margin;
+        var gap = l.Subtitle * 0.35f;
+        // Subtitulo longo diminui um pouco para caber em duas linhas; so depois disso usa a terceira.
+        var subtitleSize = l.Subtitle;
+        using var subtitleFont = new SKFont(Medium.Value, subtitleSize);
+        List<string> subtitle = string.IsNullOrWhiteSpace(spec.Subtitle) ? [] : Wrap(spec.Subtitle!, subtitleFont, maxWidth);
+        while (subtitle.Count > 2 && subtitleSize > l.Subtitle * 0.84f)
         {
-            c.DrawImage(photo, dest, new SKSamplingOptions(SKCubicResampler.Mitchell), paint);
+            subtitleSize -= 2;
+            subtitleFont.Size = subtitleSize;
+            subtitle = Wrap(spec.Subtitle!, subtitleFont, maxWidth);
         }
 
-        // Cor da marca por cima de tudo (leve) e um degrade escuro na metade de baixo, para o texto branco.
-        using (var tint = new SKPaint { Color = accent.WithAlpha(56) })
-        {
-            c.DrawRect(0, 0, l.Width, l.Height, tint);
-        }
+        subtitle = Clip(subtitle, 3, subtitleFont, maxWidth);
+        var subtitleHeight = subtitle.Count == 0 ? 0 : gap + subtitle.Count * subtitleSize * 1.3f;
+        var (size, lines) = FitHeadline(spec.Headline, maxWidth, l.Height * l.PhotoText - subtitleHeight, l);
+        var lineHeight = size * 1.12f;
+        var pad = l.Margin * 0.4f;
+        var textTop = footerTop - pad - subtitleHeight - lines.Count * lineHeight;
+        var photoBottom = textTop - pad * 0.4f;
 
         // Cor clara (amarelo, branco) escurecida fica "suja": usa um quase preto neutro.
-        var dark = Luminance(accent) > 0.4 ? new SKColor(0x11, 0x18, 0x27) : Shade(accent, 0.3f);
-        using var fade = new SKPaint
+        var dark = Luminance(accent) > 0.4 ? new SKColor(0x11, 0x18, 0x27) : Shade(accent, 0.42f);
+        c.Clear(dark);
+        var scale = Math.Max((float)l.Width / photo.Width, photoBottom / photo.Height);
+        var w = photo.Width * scale;
+        var h = photo.Height * scale;
+        c.Save();
+        c.ClipRect(new SKRect(0, 0, l.Width, photoBottom));
+        var top = (photoBottom - h) * 0.35f; // rostos costumam ficar na parte de cima da foto
+        c.DrawImage(photo, new SKRect((l.Width - w) / 2, top, (l.Width + w) / 2, top + h),
+            new SKSamplingOptions(SKCubicResampler.Mitchell));
+        c.Restore();
+
+        // Passagem suave da foto para o painel.
+        var fadeHeight = l.Height * 0.055f;
+        using (var fade = new SKPaint
         {
-            Shader = SKShader.CreateLinearGradient(
-                new SKPoint(0, 0), new SKPoint(0, footerTop),
-                [dark.WithAlpha(100), dark.WithAlpha(0), dark.WithAlpha(150), dark.WithAlpha(215), dark.WithAlpha(240)],
-                [0f, 0.25f, 0.45f, 0.7f, 1f], SKShaderTileMode.Clamp),
-        };
-        c.DrawRect(0, 0, l.Width, footerTop, fade);
+            Shader = SKShader.CreateLinearGradient(new SKPoint(0, photoBottom - fadeHeight), new SKPoint(0, photoBottom),
+                [dark.WithAlpha(0), dark], SKShaderTileMode.Clamp),
+        })
+        {
+            c.DrawRect(0, photoBottom - fadeHeight, l.Width, fadeHeight + 1, fade);
+        }
+
+        if (spec.Logo is { Length: > 0 })
+        {
+            DrawLogo(c, spec, l, l.Margin * 0.6f, SKColors.White, 0.7f);
+        }
+
+        var y = textTop;
+        using (var font = new SKFont(Bold.Value, size))
+        using (var paint = new SKPaint { Color = SKColors.White, IsAntialias = true })
+        {
+            foreach (var line in lines)
+            {
+                y += lineHeight;
+                c.DrawText(line, l.Margin, y - size * 0.22f, SKTextAlign.Left, font, paint);
+            }
+        }
+
+        y += gap;
+        using (var paint = new SKPaint { Color = SKColors.White.WithAlpha(235), IsAntialias = true })
+        {
+            foreach (var line in subtitle)
+            {
+                y += subtitleSize * 1.3f;
+                c.DrawText(line, l.Margin, y - subtitleSize * 0.3f, SKTextAlign.Left, subtitleFont, paint);
+            }
+        }
+
+        DrawFooter(c, spec.Brand, l, footerTop);
+    }
+
+    /// <summary>Limita as linhas; a ultima ganha reticencias quando sobra texto.</summary>
+    private static List<string> Clip(List<string> lines, int max, SKFont font, float maxWidth)
+    {
+        if (lines.Count <= max)
+        {
+            return lines;
+        }
+
+        var cut = lines.Take(max).ToList();
+        cut[^1] = Ellipsize(cut[^1] + "…", font, maxWidth);
+        return cut;
     }
 
     /// <summary>Devolve onde o bloco do topo termina (y).</summary>
-    private static float DrawLogo(SKCanvas c, PostArtSpec spec, Layout l, float top, SKColor ink)
+    private static float DrawLogo(SKCanvas c, PostArtSpec spec, Layout l, float top, SKColor ink, float logoScale = 1f)
     {
         using var decoded = spec.Logo is { Length: > 0 } bytes ? SKBitmap.Decode(bytes) : null;
         if (decoded is not null && decoded.Width > 0 && decoded.Height > 0)
@@ -170,8 +237,8 @@ internal sealed class PostArtRenderer : IPostArtRenderer
             // bordas lisas e usa a cor delas no cartao, para o logo ocupar o cartao inteiro.
             var (area, background) = LogoContent(decoded);
             using var logo = SKImage.FromBitmap(decoded);
-            var maxW = l.Width * 0.46f;
-            var maxH = l.Height * 0.13f;
+            var maxW = l.Width * 0.46f * logoScale;
+            var maxH = l.Height * 0.13f * logoScale;
             var scale = Math.Min(maxW / area.Width, maxH / area.Height);
             var w = area.Width * scale;
             var h = area.Height * scale;
@@ -269,7 +336,7 @@ internal sealed class PostArtRenderer : IPostArtRenderer
 
     private static float DrawTag(SKCanvas c, string label, Layout l, float top, SKColor ink)
     {
-        var size = l.Subtitle * 0.62f;
+        var size = l.Subtitle * 0.7f;
         using var font = new SKFont(Medium.Value, size);
         var text = Ellipsize(label, font, l.Width - 2 * l.Margin - size * 2);
         var width = font.MeasureText(text) + size * 1.6f;
@@ -290,8 +357,8 @@ internal sealed class PostArtRenderer : IPostArtRenderer
         c.DrawRect(0, top, l.Width, l.Footer * 0.06f, stripe);
 
         var dark = new SKColor(0x1f, 0x29, 0x37);
-        var nameSize = l.Footer * 0.2f;
-        var lineSize = l.Footer * 0.15f;
+        var nameSize = l.Footer * 0.27f;
+        var lineSize = l.Footer * 0.195f;
         var maxWidth = l.Width - 2 * l.Margin;
         using var nameFont = new SKFont(Bold.Value, nameSize);
         using var lineFont = new SKFont(Regular.Value, lineSize);
@@ -302,13 +369,14 @@ internal sealed class PostArtRenderer : IPostArtRenderer
         var handleWidth = handle is null ? 0 : Math.Min(lineFont.MeasureText(handle), maxWidth * 0.45f);
         var leftWidth = maxWidth - (handle is null ? 0 : handleWidth + l.Margin * 0.5f);
 
-        var baseY = top + l.Footer * 0.48f;
+        // O registro SUSEP usa a linha inteira: nunca pode aparecer cortado. A rede social fica na linha do nome.
+        var baseY = top + l.Footer * 0.46f;
         c.DrawText(Ellipsize(brand.Name, nameFont, leftWidth), l.Margin, baseY, SKTextAlign.Left, nameFont, namePaint);
         var susep = string.IsNullOrWhiteSpace(brand.Susep) ? "Corretora de seguros" : $"Corretora de seguros · SUSEP nº {brand.Susep!.Trim()}";
-        c.DrawText(Ellipsize(susep, lineFont, leftWidth), l.Margin, baseY + lineSize * 1.5f, SKTextAlign.Left, lineFont, linePaint);
+        c.DrawText(Ellipsize(susep, lineFont, maxWidth), l.Margin, baseY + lineSize * 1.5f, SKTextAlign.Left, lineFont, linePaint);
         if (handle is not null)
         {
-            c.DrawText(Ellipsize(handle, lineFont, handleWidth), l.Width - l.Margin, baseY + lineSize * 0.75f, SKTextAlign.Right, lineFont, namePaint);
+            c.DrawText(Ellipsize(handle, lineFont, handleWidth), l.Width - l.Margin, baseY, SKTextAlign.Right, lineFont, namePaint);
         }
     }
 

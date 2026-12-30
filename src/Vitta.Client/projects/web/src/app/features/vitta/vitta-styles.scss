@@ -6,12 +6,12 @@
 .form-actions { display: flex; justify-content: flex-end; gap: 0.5rem; flex-wrap: wrap; }
 .actions { display: flex; gap: 0.25rem; justify-content: flex-end; flex-wrap: wrap; }
 .check { display: flex; align-items: center; gap: 0.5rem; font-weight: 500; cursor: pointer;
-  font-size: 0.9rem; color: var(--vt-text);
+  font-size: max(0.9rem, var(--vt-fmin)); color: var(--vt-text);
   input { width: 17px; height: 17px; min-height: 0; margin: 0; padding: 0; flex-shrink: 0; accent-color: var(--vt-primary); } }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .facts {
   display: grid; gap: 0.6rem; margin: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
-  dt { font-size: 0.72rem; color: var(--vt-muted); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
+  dt { font-size: max(0.72rem, var(--vt-fmin)); color: var(--vt-muted); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
   dd { margin: 0.15rem 0 0; font-weight: 550; overflow-wrap: anywhere; }
 }
 .list {

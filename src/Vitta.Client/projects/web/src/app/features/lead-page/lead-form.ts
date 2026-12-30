@@ -83,13 +83,13 @@ function maskPhone(value: string): string {
   `,
   styles: `
     :host { display: block; }
-    .field-error { color: var(--vt-danger); font-size: 0.8rem; font-weight: 500; }
+    .field-error { color: var(--vt-danger); font-size: max(0.8rem, var(--vt-fmin)); font-weight: 500; }
     .lead-form { display: flex; flex-direction: column; gap: 1rem; }
     .sent { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; text-align: center; padding: 1rem 0;
       h2 { margin: 0; } p { margin: 0; } }
     .ok { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--vt-primary-soft); color: var(--vt-primary); }
     .consent {
-      display: flex; gap: 0.6rem; align-items: flex-start; font-size: 0.85rem; line-height: 1.45; cursor: pointer;
+      display: flex; gap: 0.6rem; align-items: flex-start; font-size: max(0.85rem, var(--vt-fmin)); line-height: 1.45; cursor: pointer;
       padding: 0.75rem; border-radius: var(--vt-radius-sm); background: var(--vt-surface-2);
       input { width: 18px; height: 18px; min-height: 0; margin-top: 0.1rem; flex-shrink: 0; accent-color: var(--vt-primary); }
     }

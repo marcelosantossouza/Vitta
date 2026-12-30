@@ -101,7 +101,7 @@ import { ToastService } from '../../shared/toast.service';
     .insurer__logo { width: 46px; height: 46px; object-fit: contain; border-radius: 10px; background: #fff; border: 1px solid var(--vt-border); flex-shrink: 0; }
     .insurer__code {
       display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; flex-shrink: 0;
-      background: var(--vt-primary-soft); color: var(--vt-primary); font-weight: 800; font-size: 0.8rem;
+      background: var(--vt-primary-soft); color: var(--vt-primary); font-weight: 800; font-size: max(0.8rem, var(--vt-fmin));
     }
     @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } .add { position: static; } }
   `,

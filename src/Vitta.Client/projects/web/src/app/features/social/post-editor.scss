@@ -35,21 +35,21 @@
 .form { display: flex; flex-direction: column; gap: 0.8rem; min-width: 0; }
 fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.8rem; min-width: 0; }
 .label-row { display: flex; justify-content: space-between; gap: 0.5rem; }
-.count { font-weight: 400; color: var(--vt-muted); font-size: 0.75rem; }
-.hint { font-size: 0.8rem; color: var(--vt-muted); }
+.count { font-weight: 400; color: var(--vt-muted); font-size: max(0.75rem, var(--vt-fmin)); }
+.hint { font-size: max(0.8rem, var(--vt-fmin)); color: var(--vt-muted); }
 .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.3rem; }
 .chip {
   border: 1px solid var(--vt-border); background: var(--vt-surface); color: var(--vt-text); border-radius: 999px;
-  padding: 0.3rem 0.75rem; font: inherit; font-size: 0.8125rem; cursor: pointer;
+  padding: 0.3rem 0.75rem; font: inherit; font-size: max(0.8125rem, var(--vt-fmin)); cursor: pointer;
   &.on { background: var(--vt-primary); border-color: var(--vt-primary); color: #fff; }
   &:disabled { cursor: default; opacity: 0.7; }
 }
-.alert ul { margin: 0.25rem 0 0; padding-left: 1.1rem; font-size: 0.8125rem; }
+.alert ul { margin: 0.25rem 0 0; padding-left: 1.1rem; font-size: max(0.8125rem, var(--vt-fmin)); }
 
 .previews { display: flex; gap: 1rem; flex-wrap: wrap; }
-.link { border: 0; background: none; padding: 0; color: var(--vt-primary); font: inherit; font-size: 0.8125rem; font-weight: 600; cursor: pointer; }
+.link { border: 0; background: none; padding: 0; color: var(--vt-primary); font: inherit; font-size: max(0.8125rem, var(--vt-fmin)); font-weight: 600; cursor: pointer; }
 .final {
-  white-space: pre-wrap; font: inherit; font-size: 0.8125rem; margin: 0; padding: 0.75rem; border-radius: 10px;
+  white-space: pre-wrap; font: inherit; font-size: max(0.8125rem, var(--vt-fmin)); margin: 0; padding: 0.75rem; border-radius: 10px;
   background: var(--vt-surface-2); border: 1px solid var(--vt-border); max-height: 260px; overflow: auto;
 }
 .rewrite {

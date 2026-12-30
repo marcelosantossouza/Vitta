@@ -104,14 +104,14 @@ import { BrandStore } from '../../shared/brand-store';
       input { width: 18px; height: 18px; accent-color: var(--vt-primary); } }
     .images { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
     .image { display: flex; flex-direction: column; gap: 0.4rem; }
-    .image__label { font-weight: 600; font-size: 0.875rem; }
+    .image__label { font-weight: 600; font-size: max(0.875rem, var(--vt-fmin)); }
     .image__preview { height: 110px; border: 1.5px dashed var(--vt-border); border-radius: var(--vt-radius-sm); display: grid; place-items: center;
       overflow: hidden; background: var(--vt-surface-2);
       img { max-width: 100%; max-height: 100%; object-fit: contain; } }
     .image__preview--cover img { width: 100%; height: 100%; object-fit: cover; }
     .image__actions { display: flex; gap: 0.4rem; label { cursor: pointer; } }
     .color { display: flex; align-items: center; gap: 0.5rem; input { width: 48px; height: 36px; padding: 2px; } }
-    code { font-size: 0.85em; }
+    code { font-size: max(0.85em, var(--vt-fmin)); }
     .form-actions { display: flex; gap: 0.6rem; justify-content: flex-end; }
     @media (max-width: 600px) { .images { grid-template-columns: minmax(0, 1fr); } }
   `,

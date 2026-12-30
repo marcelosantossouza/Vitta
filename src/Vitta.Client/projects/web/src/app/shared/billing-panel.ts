@@ -130,7 +130,7 @@ import { ToastService } from './toast.service';
     .head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; h2 { margin: 0; margin-right: auto; display: flex; gap: 0.4rem; align-items: center; } }
     h3 { margin: 0.4rem 0 0; font-size: 0.95rem; }
     .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.6rem 1rem; margin: 0;
-      dt { font-size: 0.75rem; color: var(--vt-muted); } dd { margin: 0.1rem 0 0; font-weight: 600; } }
+      dt { font-size: max(0.75rem, var(--vt-fmin)); color: var(--vt-muted); } dd { margin: 0.1rem 0 0; font-weight: 600; } }
     .start { display: grid; gap: 0.6rem; }
     .quote { margin: 0; strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; } }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.7rem; }

@@ -66,7 +66,7 @@ const CUSTOM = '__custom__';
       cursor: pointer; font: inherit;
       &.active { border-color: var(--vt-primary); box-shadow: 0 0 0 3px var(--vt-primary-soft); }
     }
-    code { font-size: 0.85em; }
+    code { font-size: max(0.85em, var(--vt-fmin)); }
   `,
 })
 export class AiChoicePicker {

@@ -28,7 +28,7 @@ import { ToastService } from './toast.service';
       display: flex; align-items: flex-start; gap: 0.6rem; padding: 0.8rem 0.9rem;
       border-radius: 12px; background: var(--vt-surface); color: var(--vt-text);
       box-shadow: var(--vt-shadow-lg); border-left: 4px solid var(--vt-primary);
-      animation: toast-in 0.25s ease-out; font-size: 0.925rem;
+      animation: toast-in 0.25s ease-out; font-size: max(0.925rem, var(--vt-fmin));
     }
     .toast span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
     .toast--success { border-left-color: var(--vt-success); vt-icon { color: var(--vt-success); } }

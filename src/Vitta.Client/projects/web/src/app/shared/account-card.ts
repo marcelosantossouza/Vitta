@@ -77,7 +77,7 @@ import { ToastService } from './toast.service';
     .rows { display: grid; }
     .row { display: grid; grid-template-columns: auto 1fr auto; gap: 0.8rem; align-items: center; padding: 0.8rem 0; border-top: 1px solid var(--vt-border);
       > vt-icon { color: var(--vt-muted); align-self: start; margin-top: 2px; }
-      p { margin: 0.15rem 0 0; font-size: 0.9rem; } .links a { color: var(--vt-primary); } }
+      p { margin: 0.15rem 0 0; font-size: max(0.9rem, var(--vt-fmin)); } .links a { color: var(--vt-primary); } }
     .btn--danger-ghost { color: var(--vt-danger); border-color: color-mix(in srgb, var(--vt-danger) 40%, transparent); background: transparent; }
     .link { border: 0; background: none; padding: 0; color: var(--vt-primary); font: inherit; text-decoration: underline; cursor: pointer; }
     .dialog h2 { margin: 0 0 0.5rem; font-size: 1.15rem; }

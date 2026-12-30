@@ -88,7 +88,7 @@ Por isso o domínio precisa ter HTTPS válido (o Caddy já cuida disso). No `doc
 
 ### 1.5 Banco de fotos (Pixabay)
 
-A arte pode ter uma foto real ao fundo, combinando com o assunto (ex.: família no parque para
+A arte pode ter uma foto real em destaque (a foto fica limpa em cima e o texto num painel embaixo), combinando com o assunto (ex.: família no parque para
 seguro de vida). As fotos vêm do [Pixabay](https://pixabay.com/api/docs/), que é grátis, libera uso
 comercial e não exige crédito ao autor (o Vitta mostra o crédito no editor mesmo assim).
 

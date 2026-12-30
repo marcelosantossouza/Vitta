@@ -105,7 +105,7 @@ export interface LinePoint {
     .tick { font-size: 11px; fill: #666; font-variant-numeric: tabular-nums; }
     .end { font-size: 12px; font-weight: 650; fill: #191919; stroke: #fff; stroke-width: 3px; paint-order: stroke; }
     .tip { position: absolute; transform: translate(var(--shift), -105%); pointer-events: none; background: #fff; border: 1px solid rgba(11,11,11,.1);
-      box-shadow: 0 4px 14px rgba(0,0,0,.08); border-radius: 8px; padding: 0.35rem 0.55rem; font-size: 0.8rem; white-space: nowrap;
+      box-shadow: 0 4px 14px rgba(0,0,0,.08); border-radius: 8px; padding: 0.35rem 0.55rem; font-size: max(0.8rem, var(--vt-fmin)); white-space: nowrap;
       display: grid; gap: 0.1rem; z-index: 2; }
     .tip span { color: #666; display: flex; align-items: center; gap: 0.35rem; }
     .tip i { display: inline-block; width: 12px; height: 2px; border-radius: 2px; }
@@ -227,11 +227,11 @@ export interface ColumnSeries {
     rect:focus { outline: none; }
     .tick { font-size: 11px; fill: #666; font-variant-numeric: tabular-nums; }
     .cap { font-size: 11.5px; font-weight: 650; fill: #191919; }
-    .legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; list-style: none; margin: 0 0 0.6rem; padding: 0; font-size: 0.8rem; color: #666; }
+    .legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; list-style: none; margin: 0 0 0.6rem; padding: 0; font-size: max(0.8rem, var(--vt-fmin)); color: #666; }
     .legend li { display: inline-flex; align-items: center; gap: 0.35rem; }
     .legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
     .tip { position: absolute; transform: translate(var(--shift), -100%); pointer-events: none; background: #fff; border: 1px solid rgba(11,11,11,.1);
-      box-shadow: 0 4px 14px rgba(0,0,0,.08); border-radius: 8px; padding: 0.4rem 0.6rem; font-size: 0.8rem; white-space: nowrap;
+      box-shadow: 0 4px 14px rgba(0,0,0,.08); border-radius: 8px; padding: 0.4rem 0.6rem; font-size: max(0.8rem, var(--vt-fmin)); white-space: nowrap;
       display: grid; gap: 0.15rem; z-index: 2; }
     .tip__title { color: #666; }
     .tip__row { display: flex; align-items: center; gap: 0.35rem; color: #666; }
@@ -345,7 +345,7 @@ export interface BarRow {
   `,
   styles: `
     ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.55rem; }
-    li { display: grid; grid-template-columns: minmax(0, 11rem) 1fr auto; gap: 0.6rem; align-items: center; font-size: 0.85rem; }
+    li { display: grid; grid-template-columns: minmax(0, 11rem) 1fr auto; gap: 0.6rem; align-items: center; font-size: max(0.85rem, var(--vt-fmin)); }
     .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .track { height: 14px; display: block; }
     .bar { display: block; height: 100%; min-width: 3px; border-radius: 0 4px 4px 0; }

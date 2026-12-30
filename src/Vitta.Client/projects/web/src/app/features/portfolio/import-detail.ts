@@ -24,24 +24,24 @@ const percent = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
   styles: `
     .summary { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); }
     .stat { display: flex; flex-direction: column; gap: 0.2rem;
-      strong { font-size: 1.6rem; font-weight: 750; } span { color: var(--vt-muted); font-size: 0.85rem; } }
+      strong { font-size: 1.6rem; font-weight: 750; } span { color: var(--vt-muted); font-size: max(0.85rem, var(--vt-fmin)); } }
     .stat--success strong { color: var(--vt-success); }
     .stat--danger strong { color: var(--vt-danger); }
     .stat--warning strong { color: var(--vt-warning); }
     .view-tabs { align-self: flex-start; }
     .rows-toolbar { display: flex; flex-wrap: wrap; gap: 0.6rem 1rem; align-items: center; justify-content: space-between; width: 100%;
       .search { flex: 1 1 260px; max-width: 420px; } }
-    .totals { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; font-size: 0.875rem; color: var(--vt-muted);
+    .totals { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; font-size: max(0.875rem, var(--vt-fmin)); color: var(--vt-muted);
       strong { color: var(--vt-text); font-variant-numeric: tabular-nums; } }
     .product { display: inline-flex; flex-wrap: wrap; gap: 0.3rem 0.5rem; align-items: center; justify-content: flex-end; }
-    .cell-sub { display: block; font-size: 0.8rem; color: var(--vt-muted); }
+    .cell-sub { display: block; font-size: max(0.8rem, var(--vt-fmin)); color: var(--vt-muted); }
     td.wrap-anywhere { overflow-wrap: break-word; min-width: 7rem; }
     tr.extras-row { background: var(--vt-surface-2); }
     tr.extras-row td { text-align: left; padding: 0.6rem 1rem 0.8rem; }
     @media (max-width: 960px) { tr.extras-row td { display: block; } }
     tr.extras-row td::before { content: none; }
     .extras { margin: 0; display: grid; gap: 0.25rem 1.25rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
-      font-size: 0.85rem; overflow-wrap: anywhere; }
+      font-size: max(0.85rem, var(--vt-fmin)); overflow-wrap: anywhere; }
     .extras span { color: var(--vt-muted); }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     .occurrence { display: grid; gap: 0.2rem; justify-items: start; }

@@ -40,9 +40,9 @@ import { problemMessage, SocialApi, SocialPhotoSearchDto, StockPhotoDto } from '
       img { width: 100%; height: 100%; object-fit: cover; display: block; }
       &:hover:not(:disabled), &:focus-visible { border-color: var(--vt-primary); }
       &:disabled { cursor: wait; opacity: 0.6; } }
-    .hint { font-size: 0.8rem; color: var(--vt-muted); }
+    .hint { font-size: max(0.8rem, var(--vt-fmin)); color: var(--vt-muted); }
     .error-text { color: var(--vt-danger, #b91c1c); }
-    .link { align-self: start; border: 0; background: none; padding: 0; color: var(--vt-primary); font: inherit; font-size: 0.8125rem; font-weight: 600; cursor: pointer; }
+    .link { align-self: start; border: 0; background: none; padding: 0; color: var(--vt-primary); font: inherit; font-size: max(0.8125rem, var(--vt-fmin)); font-weight: 600; cursor: pointer; }
     @media (pointer: coarse) { .link { min-height: 38px; } }
   `,
 })

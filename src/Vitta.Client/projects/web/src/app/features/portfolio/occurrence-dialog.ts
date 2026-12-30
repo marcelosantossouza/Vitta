@@ -133,7 +133,7 @@ function addMonth(month: string): string {
   styles: `
     .who { margin: 0 0 1rem; }
     .impact { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.7rem 0.9rem; border-radius: 10px;
-      background: var(--vt-danger-soft); font-size: 0.9rem; }
+      background: var(--vt-danger-soft); font-size: max(0.9rem, var(--vt-fmin)); }
     .impact--deferral { background: var(--vt-info-soft); }
     fieldset { border: 0; padding: 0; margin: 0; }
     legend { margin-bottom: 0.4rem; }

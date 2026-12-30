@@ -97,15 +97,15 @@
     @if (isMobile()) {
       <div class="stage-tabs" role="tablist" aria-label="Etapas" #tabsEl>
         @for (col of columns(); track col.stage; let i = $index) {
-          <button type="button" role="tab" class="stage-tab" [class]="'stage-tab stage-' + col.stage" [class.on]="i === activeIndex()"
-            [attr.aria-selected]="i === activeIndex()" (click)="goToStage(i)">
+          <button type="button" role="tab" class="stage-tab" [class]="'stage-tab stage-' + col.stage" [class.on]="i === stageIndex()"
+            [attr.aria-selected]="i === stageIndex()" (click)="goToStage(i)">
             <span class="dot"></span>{{ col.label }} <b>{{ col.total }}</b>
           </button>
         }
       </div>
     }
-    <div class="board" cdkDropListGroup #boardEl (scroll)="onBoardScroll()">
-      @for (col of columns(); track col.stage) {
+    <div class="board" cdkDropListGroup #boardEl>
+      @for (col of shownColumns(); track col.stage) {
         <section class="column" [class]="'column stage-' + col.stage" cdkDropList [cdkDropListData]="col" (cdkDropListDropped)="drop($event)">
           <header class="column__header">
             <span class="dot"></span>

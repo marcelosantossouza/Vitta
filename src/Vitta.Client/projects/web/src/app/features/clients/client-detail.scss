@@ -14,7 +14,7 @@
 
 .notes {
   padding: 0.9rem 1rem; border-radius: var(--vt-radius-sm); background: var(--vt-surface-2); border: 1px solid var(--vt-border);
-  strong { font-size: 0.8rem; color: var(--vt-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  strong { font-size: max(0.8rem, var(--vt-fmin)); color: var(--vt-muted); text-transform: uppercase; letter-spacing: 0.04em; }
   p { margin: 0.35rem 0 0; white-space: pre-wrap; }
 }
 

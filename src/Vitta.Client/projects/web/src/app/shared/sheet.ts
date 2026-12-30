@@ -21,7 +21,7 @@ import { Icon } from './icon';
   styles: `
     @media (max-width: 720px) {
       .dialog-backdrop { place-items: end center; padding: 0; }
-      .sheet { width: 100%; border-radius: 18px 18px 0 0; max-height: 88dvh; padding-top: 0.6rem;
+      .sheet { width: 100%; border-radius: 18px 18px 0 0; max-height: 94dvh; padding: 0.6rem 1rem 0;
         padding-bottom: calc(1.2rem + env(safe-area-inset-bottom)); }
       .sheet::before { content: ''; display: block; width: 40px; height: 4px; border-radius: 4px; margin: 0 auto 0.8rem;
         background: var(--vt-border); }

@@ -98,7 +98,8 @@ import { PhotoPicker } from './photo-picker';
   `,
   styles: `
     .bday { display: grid; gap: 0.9rem; }
-    .art-col { display: grid; gap: 0.4rem; justify-items: start; }
+    .art-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; justify-items: start; }
+    @media (max-width: 720px) { .art-col .card-art { max-width: none; } vt-photo-picker { max-width: none; width: 100%; } }
     .photo-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
     vt-photo-picker { max-width: 420px; }
     .ai-open { justify-self: start; gap: 0.4rem; }
@@ -108,9 +109,9 @@ import { PhotoPicker } from './photo-picker';
     .ai__actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 0.5rem; }
     .msg-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
     .link-btn { display: inline-flex; align-items: center; gap: 0.25rem; border: 0; background: none; color: var(--vt-primary); font: inherit;
-      font-size: 0.8125rem; font-weight: 600; cursor: pointer; padding: 0; }
+      font-size: max(0.8125rem, var(--vt-fmin)); font-weight: 600; cursor: pointer; padding: 0; }
     img.loading { opacity: 0.5; }
-    .card-art { width: 100%; max-width: 320px; aspect-ratio: 1; border-radius: var(--vt-radius-sm); overflow: hidden; background: var(--vt-bg);
+    .card-art { width: 100%; max-width: 380px; aspect-ratio: 4 / 5; border-radius: var(--vt-radius-sm); overflow: hidden; background: var(--vt-bg);
       img, .skeleton { width: 100%; height: 100%; display: block; } }
     .info p { margin: 0 0 0.2rem; }
     .warn { color: var(--vt-warning-text, #9a5b00); }

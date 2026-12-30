@@ -162,7 +162,7 @@ const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', '
   styleUrl: './vitta-styles.scss',
   styles: `
     .page { display: grid; gap: 1rem; }
-    .gateway { display: flex; gap: 0.7rem; align-items: flex-start; > div { display: grid; gap: 0.15rem; } code { font-size: 0.8rem; overflow-wrap: anywhere; } }
+    .gateway { display: flex; gap: 0.7rem; align-items: flex-start; > div { display: grid; gap: 0.15rem; } code { font-size: max(0.8rem, var(--vt-fmin)); overflow-wrap: anywhere; } }
     .gateway.warn { background: var(--vt-warning-soft); border-color: transparent; }
     .kpi__icon.warn { background: var(--vt-danger-soft); color: var(--vt-danger); }
     .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: start; }

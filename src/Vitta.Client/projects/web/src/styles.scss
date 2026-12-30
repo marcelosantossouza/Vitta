@@ -26,6 +26,8 @@
   --vt-radius-sm: 10px;
   --vt-shadow: 0 1px 2px rgba(16, 40, 34, 0.05), 0 1px 3px rgba(16, 40, 34, 0.06);
   --vt-shadow-lg: 0 10px 30px rgba(16, 40, 34, 0.12);
+  /* Nenhum texto fica menor que isto (#36). */
+  --vt-fmin: 13px;
   --vt-font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
@@ -37,8 +39,15 @@ html, body {
   background: var(--vt-bg);
   color: var(--vt-text);
   -webkit-font-smoothing: antialiased;
-  font-size: 15px;
+  font-size: 16px;
 }
+/* Celular: letras maiores em todo o Vitta. Quase tudo e medido em rem e cresce junto. */
+@media (max-width: 900px), (pointer: coarse) {
+  :root { --vt-fmin: 15px; }
+  html, body { font-size: 17px; }
+}
+/* A pagina nunca anda para os lados. "clip" (e nao "hidden") mantem as barras fixas funcionando. */
+html, body { overflow-x: clip; overscroll-behavior-x: none; }
 
 /* O iPhone aumenta o texto sozinho ao deitar a tela: aqui ele fica no tamanho definido. */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
@@ -53,7 +62,8 @@ h2 { font-size: 1.1rem; font-weight: 650; }
 h3 { font-size: 0.95rem; font-weight: 650; }
 
 .muted { color: var(--vt-muted); }
-.small { font-size: 0.85rem; }
+small { font-size: max(0.83em, var(--vt-fmin)); }
+.small { font-size: max(0.85rem, var(--vt-fmin)); }
 .nowrap { white-space: nowrap; }
 .mono { font-variant-numeric: tabular-nums; }
 
@@ -69,7 +79,7 @@ h3 { font-size: 0.95rem; font-weight: 650; }
 
 .back-link {
   display: inline-flex; align-items: center; gap: 0.25rem; color: var(--vt-muted);
-  text-decoration: none; font-size: 0.875rem; margin-bottom: 0.4rem;
+  text-decoration: none; font-size: max(0.875rem, var(--vt-fmin)); margin-bottom: 0.4rem;
   &:hover { color: var(--vt-primary); }
 }
 
@@ -123,7 +133,7 @@ h3 { font-size: 0.95rem; font-weight: 650; }
     &:hover:not(:disabled) { background: var(--vt-danger-soft); border-color: var(--vt-danger); }
   }
   &--ghost { background: transparent; border-color: transparent; &:hover:not(:disabled) { background: var(--vt-primary-soft); } }
-  &--sm { min-height: 32px; padding: 0.3rem 0.65rem; font-size: 0.85rem; }
+  &--sm { min-height: 32px; padding: 0.3rem 0.65rem; font-size: max(0.85rem, var(--vt-fmin)); }
   &--block { width: 100%; }
   &--icon { padding: 0.45rem; min-height: 36px; }
 }
@@ -142,16 +152,16 @@ input[type='file'] { padding: 0.45rem; }
 input.ng-invalid.ng-touched, select.ng-invalid.ng-touched { border-color: var(--vt-danger); }
 
 .field {
-  display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.85rem; color: var(--vt-muted); font-weight: 550;
-  .hint { font-weight: 400; font-size: 0.8rem; }
-  .field-error { color: var(--vt-danger); font-weight: 500; font-size: 0.8rem; }
+  display: flex; flex-direction: column; gap: 0.35rem; font-size: max(0.85rem, var(--vt-fmin)); color: var(--vt-muted); font-weight: 550;
+  .hint { font-weight: 400; font-size: max(0.8rem, var(--vt-fmin)); }
+  .field-error { color: var(--vt-danger); font-weight: 500; font-size: max(0.8rem, var(--vt-fmin)); }
 }
 
 .form-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
 .form-grid .span-all { grid-column: 1 / -1; }
 .form-actions { display: flex; gap: 0.6rem; justify-content: flex-end; flex-wrap: wrap; margin-top: 1.25rem; }
 
-.error { color: var(--vt-danger); font-size: 0.9rem; }
+.error { color: var(--vt-danger); font-size: max(0.9rem, var(--vt-fmin)); }
 
 /* ---------- Area de envio de arquivo (arrastar e soltar) ---------- */
 .dropzone {
@@ -167,7 +177,7 @@ input.ng-invalid.ng-touched, select.ng-invalid.ng-touched { border-color: var(--
 /* ---------- Badges / alertas ---------- */
 .badge {
   display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.15rem 0.6rem; border-radius: 999px;
-  font-size: 0.78rem; font-weight: 600; white-space: nowrap; background: var(--vt-surface-2); color: var(--vt-muted);
+  font-size: max(0.78rem, var(--vt-fmin)); font-weight: 600; white-space: nowrap; background: var(--vt-surface-2); color: var(--vt-muted);
   border: 1px solid var(--vt-border);
   &--success { background: var(--vt-success-soft); color: var(--vt-success); border-color: transparent; }
   &--danger { background: var(--vt-danger-soft); color: var(--vt-danger); border-color: transparent; }
@@ -178,7 +188,7 @@ input.ng-invalid.ng-touched, select.ng-invalid.ng-touched { border-color: var(--
 
 .alert {
   display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.9rem 1rem; border-radius: var(--vt-radius-sm);
-  background: var(--vt-info-soft); color: #1e3a8a; font-size: 0.9rem;
+  background: var(--vt-info-soft); color: #1e3a8a; font-size: max(0.9rem, var(--vt-fmin));
   vt-icon { margin-top: 1px; }
   p { margin: 0.2rem 0 0; }
   &--warning { background: var(--vt-warning-soft); color: #7c3a06; }
@@ -192,7 +202,7 @@ input.ng-invalid.ng-touched, select.ng-invalid.ng-touched { border-color: var(--
   border: 1px solid var(--vt-border); border-radius: 12px; flex-wrap: wrap;
   button, a {
     border: 0; background: transparent; padding: 0.4rem 0.8rem; border-radius: 9px; font: inherit;
-    font-size: 0.875rem; font-weight: 550; color: var(--vt-muted); cursor: pointer;
+    font-size: max(0.875rem, var(--vt-fmin)); font-weight: 550; color: var(--vt-muted); cursor: pointer;
     &.active { background: var(--vt-surface); color: var(--vt-text); box-shadow: var(--vt-shadow); }
   }
 }
@@ -202,11 +212,11 @@ input.ng-invalid.ng-touched, select.ng-invalid.ng-touched { border-color: var(--
 table.responsive {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.925rem;
+  font-size: max(0.925rem, var(--vt-fmin));
 
   th, td { text-align: left; padding: 0.8rem 1rem; border-bottom: 1px solid var(--vt-border); vertical-align: middle; }
   th {
-    font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--vt-muted);
+    font-size: max(0.72rem, var(--vt-fmin)); text-transform: uppercase; letter-spacing: 0.05em; color: var(--vt-muted);
     background: var(--vt-surface-2); font-weight: 650;
   }
   tbody tr { transition: background 0.1s; }
@@ -230,7 +240,7 @@ table.responsive {
     td > * { min-width: 0; }
     td br { display: none; }
     td.num, td.actions { text-align: right; }
-    td::before { content: attr(data-label); margin-right: auto; color: var(--vt-muted); font-size: 0.8rem; text-align: left; font-weight: 500; }
+    td::before { content: attr(data-label); margin-right: auto; color: var(--vt-muted); font-size: max(0.8rem, var(--vt-fmin)); text-align: left; font-weight: 500; }
     td.actions { justify-content: flex-end; gap: 0.4rem; white-space: normal; }
     td.actions::before { content: none; }
   }
@@ -239,7 +249,7 @@ table.responsive {
 /* ---------- Paginacao ---------- */
 .pagination {
   display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.8rem 1rem;
-  border-top: 1px solid var(--vt-border); font-size: 0.875rem; color: var(--vt-muted); flex-wrap: wrap;
+  border-top: 1px solid var(--vt-border); font-size: max(0.875rem, var(--vt-fmin)); color: var(--vt-muted); flex-wrap: wrap;
   .pages { display: flex; gap: 0.4rem; align-items: center; }
 }
 
@@ -257,7 +267,7 @@ table.responsive {
   display: grid; place-items: center; padding: 1rem; animation: fade-in 0.15s ease-out;
 }
 .dialog {
-  width: min(560px, 100%); max-height: calc(100dvh - 2rem); overflow: auto;
+  width: min(560px, 100%); max-height: calc(100dvh - 2rem); overflow: hidden auto;
   background: var(--vt-surface); border-radius: 18px; padding: 1.4rem; box-shadow: var(--vt-shadow-lg);
   animation: dialog-in 0.2s ease-out;
   .dialog__header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; gap: 1rem; }
@@ -272,12 +282,12 @@ table.responsive {
 
 dl.details {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 1rem; margin: 0;
-  dt { font-size: 0.78rem; color: var(--vt-muted); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
+  dt { font-size: max(0.78rem, var(--vt-fmin)); color: var(--vt-muted); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
   dd { margin: 0.2rem 0 0; font-weight: 500; word-break: break-word; }
 }
 
 /* ---------- Cards de indicadores (Painel, Clientes, Apolices, Carteira) ---------- */
-.kpis { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
+.kpis { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr)); }
 
 .kpi {
   display: flex; gap: 0.9rem; align-items: flex-start; min-width: 0;
@@ -289,13 +299,13 @@ dl.details {
 }
 /* A area de texto do card e o "container": a fonte do valor acompanha a largura dela. */
 .kpi > div { flex: 1; container-type: inline-size; }
-.kpi__label { font-size: 0.8rem; color: var(--vt-muted); font-weight: 550; line-height: 1.3; }
+.kpi__label { font-size: max(0.8rem, var(--vt-fmin)); color: var(--vt-muted); font-weight: 550; line-height: 1.3; }
 /* Valor sempre numa linha: a fonte acompanha a largura do card (R$ 10.008,47 cabe em card estreito). */
 .kpi__value {
   font-size: clamp(1.05rem, 14cqi, 1.65rem); font-weight: 750; letter-spacing: -0.02em; line-height: 1.15;
   white-space: nowrap; font-variant-numeric: tabular-nums;
 }
-.kpi__hint { font-size: 0.78rem; color: var(--vt-muted); text-decoration: none; line-height: 1.35; }
+.kpi__hint { font-size: max(0.78rem, var(--vt-fmin)); color: var(--vt-muted); text-decoration: none; line-height: 1.35; }
 a.kpi__hint { color: var(--vt-primary); font-weight: 550; }
 
 .kpi--highlight {
@@ -304,9 +314,11 @@ a.kpi__hint { color: var(--vt-primary); font-weight: 550; }
   .kpi__label, .kpi__hint { color: rgba(255, 255, 255, 0.75); }
 }
 
-.kpi__delta { font-size: 0.78rem; font-weight: 650; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.kpi__delta { font-size: max(0.78rem, var(--vt-fmin)); font-weight: 650; line-height: 1.35; font-variant-numeric: tabular-nums; }
 /* Trecho que nao pode quebrar no meio (ex.: "+R$ 508,47 (5,4%)"); a quebra acontece entre os trechos. */
 .nw { white-space: nowrap; }
+.kpi .nw { white-space: normal; }
+@media (max-width: 400px) { .nw, .badge { white-space: normal; } .badge { max-width: 100%; overflow-wrap: anywhere; } }
 .kpi__delta--up { color: var(--vt-success, #15803d); }
 .kpi__delta--down { color: var(--vt-danger, #b91c1c); }
 .kpi--highlight .kpi__delta--up { color: #b6f5d8; }
@@ -332,6 +344,7 @@ a.kpi__hint { color: var(--vt-primary); font-weight: 550; }
 @media (pointer: coarse) {
   .btn--sm, .btn--icon, .tabs button, .tabs a { min-height: 40px; }
   .btn--icon { min-width: 40px; }
+  .btn { white-space: normal; min-height: 44px; }
   .chip, .stage-tab { min-height: 38px; }
 }
 

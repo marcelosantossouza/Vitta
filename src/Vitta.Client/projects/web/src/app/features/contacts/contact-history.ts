@@ -84,11 +84,11 @@ export interface ContactRegistered {
       background: var(--vt-surface-2); border: 1px solid var(--vt-border); }
     .channels { display: flex; flex-wrap: wrap; gap: 0.35rem; }
     .chip { display: inline-flex; align-items: center; gap: 0.3rem; border: 1px solid var(--vt-border); background: var(--vt-surface);
-      color: var(--vt-muted); border-radius: 999px; padding: 0.3rem 0.65rem; font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer;
+      color: var(--vt-muted); border-radius: 999px; padding: 0.3rem 0.65rem; font: inherit; font-size: max(0.8rem, var(--vt-fmin)); font-weight: 600; cursor: pointer;
       &.on { background: var(--vt-primary-soft); border-color: var(--vt-primary); color: var(--vt-primary); } }
     textarea { resize: vertical; }
     .row { display: grid; gap: 0.6rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); }
-    .check { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; cursor: pointer;
+    .check { display: flex; align-items: center; gap: 0.5rem; font-size: max(0.875rem, var(--vt-fmin)); cursor: pointer;
       input { width: 16px; height: 16px; min-height: 0; accent-color: var(--vt-primary); } }
     .actions { display: flex; justify-content: flex-end; }
     .timeline { display: flex; flex-direction: column; gap: 0.1rem; max-height: 320px; overflow-y: auto; overscroll-behavior: contain;
@@ -98,8 +98,8 @@ export interface ContactRegistered {
       &:last-child { border-bottom: 0; } }
     .item__icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0;
       background: var(--vt-primary-soft); color: var(--vt-primary); }
-    .item__body { flex: 1; min-width: 0; p { margin: 0.2rem 0 0; white-space: pre-line; font-size: 0.9rem; overflow-wrap: anywhere; } }
-    .item__head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; strong { font-size: 0.875rem; } }
+    .item__body { flex: 1; min-width: 0; p { margin: 0.2rem 0 0; white-space: pre-line; font-size: max(0.9rem, var(--vt-fmin)); overflow-wrap: anywhere; } }
+    .item__head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; strong { font-size: max(0.875rem, var(--vt-fmin)); } }
     .del { margin-left: auto; width: 26px; height: 26px; min-height: 0; }
     @media (pointer: coarse) { .del { width: 40px; height: 40px; } }
     .empty { margin: 0; padding: 0.5rem 0; }

@@ -77,7 +77,7 @@ import { ToastService } from '../../shared/toast.service';
     .head { width: 100%; display: flex; align-items: center; gap: 0.75rem; padding: 0.9rem 1.1rem; background: none; border: 0; cursor: pointer;
       text-align: left; font: inherit; color: inherit;
       > vt-icon:first-child { color: #15803d; }
-      span { flex: 1; display: grid; small { color: var(--vt-muted); font-size: 0.85rem; } }
+      span { flex: 1; display: grid; small { color: var(--vt-muted); font-size: max(0.85rem, var(--vt-fmin)); } }
       .rot { transform: rotate(180deg); } }
     .body { padding: 0 1.1rem 1.1rem; display: grid; gap: 0.7rem; p { margin: 0; } }
     ol { margin: 0; padding-left: 1.25rem; display: grid; gap: 0.4rem; }

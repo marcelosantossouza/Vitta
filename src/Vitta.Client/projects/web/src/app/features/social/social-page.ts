@@ -1,5 +1,5 @@
-import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import { DatePipe, formatDate, NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, LOCALE_ID, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   AuthService, BirthdayDto, SOCIAL_CHANNEL_LABELS, SOCIAL_STATUS_LABELS, SocialAccountsDto, SocialApi, SocialChannel, SocialPostDto,
@@ -9,6 +9,7 @@ import { Icon } from '../../shared/icon';
 import { Sheet } from '../../shared/sheet';
 import { ToastService } from '../../shared/toast.service';
 import { shareOnWhatsApp, whatsAppPostText } from '../../shared/whatsapp';
+import { mediaQuery, MOBILE_QUERY } from '../../shared/media';
 import { BirthdaySheet } from './birthday-sheet';
 import { PostEditor, toLocalInput } from './post-editor';
 import { PostQueue } from './post-queue';
@@ -32,13 +33,14 @@ function dayKey(d: Date): string {
 /** Calendário dos posts das redes sociais: gerar com IA, revisar, aprovar e acompanhar a publicação. */
 @Component({
   selector: 'vt-social-page',
-  imports: [Icon, Sheet, RouterLink, DatePipe, PostEditor, PostQueue, BirthdaySheet, WhatsAppHelp],
+  imports: [Icon, Sheet, RouterLink, DatePipe, NgTemplateOutlet, PostEditor, PostQueue, BirthdaySheet, WhatsAppHelp],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './social-page.html',
   styleUrl: './social-page.scss',
 })
 export class SocialPage implements OnInit {
   private readonly api = inject(SocialApi);
+  private readonly locale = inject(LOCALE_ID);
   private readonly auth = inject(AuthService);
   /** Modulo do plano (a API tambem recusa sem ele). */
   protected readonly aiEnabled = this.auth.hasModule('SocialAi');
@@ -119,6 +121,20 @@ export class SocialPage implements OnInit {
     // Esconde a ultima semana se ela for toda do mes seguinte.
     return days.slice(35).every(d => !d.inMonth) ? days.slice(0, 35) : days;
   });
+
+  /** Celular: o mês cabe na tela, com marcas; os itens do dia tocado aparecem embaixo. */
+  protected readonly isMobile = mediaQuery(MOBILE_QUERY);
+  protected readonly selectedKey = signal(dayKey(new Date()));
+  protected readonly selectedDay = computed(() => {
+    const days = this.days();
+    return days.find(d => d.key === this.selectedKey()) ?? days.find(d => d.inMonth)!;
+  });
+
+  protected dayLabel(d: Day): string {
+    const count = (n: number, one: string, many: string) => (n ? [`${n} ${n === 1 ? one : many}`] : []);
+    return [formatDate(d.date, "d 'de' MMMM", this.locale), ...count(d.posts.length, 'post', 'posts'),
+      ...count(d.birthdays.length, 'aniversário', 'aniversários'), ...d.specials.map(s => s.label)].join(', ');
+  }
 
   protected readonly listDays = computed(() =>
     this.days().filter(d => (d.posts.length > 0 || d.birthdays.length > 0 || d.specials.length > 0) && d.inMonth));
@@ -263,6 +279,11 @@ export class SocialPage implements OnInit {
         this.toast.error(problemMessage(err));
       },
     });
+  }
+
+  /** Tipado para o modelo do dia (ng-template não conhece o tipo do post). */
+  protected statusLabel(status: SocialPostStatus): string {
+    return this.statusLabels[status];
   }
 
   protected hasWhatsApp(post: SocialPostDto): boolean {
