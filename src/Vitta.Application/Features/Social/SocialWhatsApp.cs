@@ -1,5 +1,6 @@
 using Mediator;
 using Microsoft.Extensions.Logging;
+using Vitta.Application.Abstractions.Ai;
 using Vitta.Application.Abstractions.Auth;
 using Vitta.Application.Abstractions.Persistence;
 using Vitta.Application.Abstractions.Social;
@@ -53,8 +54,9 @@ public sealed record BirthdayDto(
 
 /// <param name="Message">Modelo atual (com {nome}, {corretora}, {idade}).</param>
 /// <param name="PhotosEnabled">Cartao com foto do banco de imagens (chave no servidor e "Usar fotos" ligado).</param>
+/// <param name="PhotosAvailable">Banco de imagens configurado: da para escolher a foto, mesmo com "Usar fotos" desligado.</param>
 public sealed record WhatsAppAgendaDto(string BrokerName, string Message, bool IsDefaultMessage, IReadOnlyList<BirthdayDto> Birthdays,
-    bool PhotosEnabled);
+    bool PhotosEnabled, bool PhotosAvailable);
 
 /// <summary>Aniversariantes do periodo (para o calendario e a lista "para enviar hoje").</summary>
 public sealed record GetWhatsAppAgendaQuery(DateOnly From, DateOnly To) : IQuery<Result<WhatsAppAgendaDto>>;
@@ -93,7 +95,7 @@ public sealed class GetWhatsAppAgendaHandler(
 
         return new WhatsAppAgendaDto(broker, s.EffectiveBirthdayMessage, s.BirthdayMessage is null,
             list.OrderBy(b => b.Date).ThenBy(b => b.Name, StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("pt-BR"), true)).ToList(),
-            stock.IsEnabled && s.UsePhotos);
+            stock.IsEnabled && s.UsePhotos, stock.IsEnabled);
     }
 }
 
@@ -167,6 +169,61 @@ public sealed class UndoBirthdaySentHandler(
     }
 }
 
+/// <param name="Text">Mensagem pronta, com o nome do cliente.</param>
+/// <param name="Template">A mesma com {nome} e {corretora}: volta em "Avoid" no proximo pedido.</param>
+public sealed record BirthdayTextDto(string Text, string Template);
+
+/// <summary>
+/// Mensagem de aniversario nova escrita pela IA, so para este envio. O nome do cliente nao vai para a IA: entra aqui,
+/// no lugar de {nome}.
+/// </summary>
+/// <param name="Avoid">Modelos ja mostrados nesta tela, para vir uma mensagem diferente.</param>
+public sealed record WriteBirthdayTextCommand(Guid ClientId, string? Instruction, IReadOnlyList<string>? Avoid) : ICommand<Result<BirthdayTextDto>>;
+
+public sealed class WriteBirthdayTextHandler(
+    IClientRepository clients, ISocialSettingsRepository settings, SocialBrandService brands, Platform.ModuleGate modules,
+    Platform.AiChoiceResolver aiChoice, IAiService ai) : ICommandHandler<WriteBirthdayTextCommand, Result<BirthdayTextDto>>
+{
+    private const int MaxAvoid = 10;
+
+    public async ValueTask<Result<BirthdayTextDto>> Handle(WriteBirthdayTextCommand c, CancellationToken ct)
+    {
+        if (await modules.EnsureAsync(Domain.Tenants.TenantModule.SocialAi, ct) is { IsFailure: true } gate)
+        {
+            return gate.Error;
+        }
+
+        if (await clients.GetByIdAsync(c.ClientId, ct) is not { } client)
+        {
+            return ClientErrors.NotFound(c.ClientId);
+        }
+
+        if (!client.AcceptsMessages)
+        {
+            return Error.Conflict("WhatsApp.OptOut", "Este cliente pediu para não receber mensagens.");
+        }
+
+        var s = await settings.GetAsync(ct) ?? SocialSettings.CreateDefault();
+        var first = Birthdays.FirstName(client.FullName);
+        var instruction = c.Instruction?.Trim() is { Length: > 0 } i ? (i.Length > 500 ? i[..500] : i) : null;
+        var avoid = (c.Avoid ?? []).Where(a => !string.IsNullOrWhiteSpace(a)).TakeLast(MaxAvoid / 2)
+            .Concat(s.BirthdayMessages).Take(MaxAvoid).Select(a => a.Length > 600 ? a[..600] : a).ToList();
+
+        BirthdayMessageResult written;
+        try
+        {
+            written = await ai.WriteBirthdayMessageAsync(new BirthdayMessageRequest(s.Tone.ToString(), instruction, avoid, await aiChoice.ResolveAsync(ct)), ct);
+        }
+        catch (AiUnavailableException ex)
+        {
+            return Error.Validation("Social.AiUnavailable",
+                $"A IA não conseguiu escrever a mensagem agora ({ex.Message}). Tente de novo em instantes ou edite o texto.");
+        }
+
+        return new BirthdayTextDto(Birthdays.Fill(written.Text, first, (await brands.GetAsync(ct)).Brand.Name, null), written.Text);
+    }
+}
+
 /// <summary>LGPD: o cliente aceita (ou nao) receber mensagens de aniversario e datas especiais.</summary>
 public sealed record SetClientMessagesCommand(Guid ClientId, bool Accepts) : ICommand<Result>;
 
@@ -211,11 +268,15 @@ public sealed class SaveBirthdayMessageHandler(ISocialSettingsRepository setting
 
 /// <summary>Cartao de aniversario com a cor e o logo da corretora (PNG quadrado, bom para o WhatsApp).</summary>
 /// <param name="Shuffle">0 = a foto escolhida para o cliente; 1, 2... = "Outra foto".</param>
-public sealed record GetBirthdayCardQuery(Guid ClientId, int Shuffle = 0) : IQuery<byte[]?>;
+/// <param name="PhotoRef">Foto escolhida pelo corretor ("pixabay:123"); <see cref="NoPhoto"/> = so a cor da marca; nulo = automatica.</param>
+public sealed record GetBirthdayCardQuery(Guid ClientId, int Shuffle = 0, string? PhotoRef = null) : IQuery<Result<byte[]>>
+{
+    public const string NoPhoto = "none";
+}
 
 public sealed class GetBirthdayCardHandler(
     IClientRepository clients, ISocialSettingsRepository settings, SocialBrandService brands, SocialArtService art, BirthdayPhotos photos,
-    TimeProvider time) : IQueryHandler<GetBirthdayCardQuery, byte[]?>
+    TimeProvider time) : IQueryHandler<GetBirthdayCardQuery, Result<byte[]>>
 {
     private static readonly string[] Subtitles =
     [
@@ -225,17 +286,41 @@ public sealed class GetBirthdayCardHandler(
         "Que não faltem motivos para sorrir neste novo ano.",
     ];
 
-    public async ValueTask<byte[]?> Handle(GetBirthdayCardQuery q, CancellationToken ct)
+    public async ValueTask<Result<byte[]>> Handle(GetBirthdayCardQuery q, CancellationToken ct)
     {
         if (await clients.GetByIdAsync(q.ClientId, ct) is not { } client)
         {
-            return null;
+            return ClientErrors.NotFound(q.ClientId);
         }
 
         var first = Birthdays.FirstName(client.FullName);
         var year = time.Today().Year;
-        var usePhotos = (await settings.GetAsync(ct))?.UsePhotos ?? true;
-        var photo = usePhotos ? await photos.PickAsync(Birthdays.Pick(client.Id, year, 1000) + Math.Max(0, q.Shuffle), ct) : null;
+        byte[]? photo = null;
+        if (q.PhotoRef?.Trim() is { Length: > 0 } chosen)
+        {
+            if (chosen != GetBirthdayCardQuery.NoPhoto)
+            {
+                // Escolha do corretor: se a foto falhar, avisa (nao troca por um cartao sem foto em silencio).
+                try
+                {
+                    photo = await photos.GetAsync(chosen, ct);
+                }
+                catch (Exception ex) when (ex is StockPhotoException or HttpRequestException)
+                {
+                    return SocialErrors.PhotoUnavailable(ex.Message);
+                }
+
+                if (photo is null)
+                {
+                    return SocialErrors.PhotoNotFound;
+                }
+            }
+        }
+        else if ((await settings.GetAsync(ct))?.UsePhotos ?? true)
+        {
+            photo = await photos.PickAsync(Birthdays.Pick(client.Id, year, 1000) + Math.Max(0, q.Shuffle), ct);
+        }
+
         return art.Render($"Feliz aniversário, {first}!", Subtitles[Birthdays.Pick(client.Id, year, Subtitles.Length)], "Aniversário",
             await brands.GetAsync(ct), PostArtVariant.Feed, photo);
     }
@@ -272,40 +357,49 @@ public sealed class BirthdayPhotos(IStockPhotoService stock, TimeProvider time, 
                 return null;
             }
 
-            var photoRef = list[index % list.Count].Ref;
-            lock (Gate)
-            {
-                if (Files.TryGetValue(photoRef, out var cached))
-                {
-                    return cached;
-                }
-            }
-
-            var file = await stock.DownloadAsync(photoRef, ct);
-            if (file is null)
-            {
-                return null;
-            }
-
-            lock (Gate)
-            {
-                if (Files.TryAdd(photoRef, file.Data))
-                {
-                    FileOrder.Enqueue(photoRef);
-                    while (FileOrder.Count > MaxCachedFiles)
-                    {
-                        Files.Remove(FileOrder.Dequeue());
-                    }
-                }
-            }
-
-            return file.Data;
+            return await GetAsync(list[index % list.Count].Ref, ct);
         }
         catch (Exception ex) when (ex is StockPhotoException or HttpRequestException or TaskCanceledException)
         {
             logger.LogWarning(ex, "Foto de aniversario indisponivel; cartao sai so com a cor da marca.");
             return null;
         }
+    }
+
+    /// <summary>Uma foto pelo identificador; nulo = nao existe (ou sem banco de fotos). Lanca <see cref="StockPhotoException"/>.</summary>
+    public async Task<byte[]?> GetAsync(string photoRef, CancellationToken ct)
+    {
+        if (!stock.IsEnabled)
+        {
+            return null;
+        }
+
+        lock (Gate)
+        {
+            if (Files.TryGetValue(photoRef, out var cached))
+            {
+                return cached;
+            }
+        }
+
+        if (await stock.DownloadAsync(photoRef, ct) is not { } file)
+        {
+            return null;
+        }
+
+        lock (Gate)
+        {
+            if (Files.TryAdd(photoRef, file.Data))
+            {
+                FileOrder.Enqueue(photoRef);
+                while (FileOrder.Count > MaxCachedFiles)
+                {
+                    Files.Remove(FileOrder.Dequeue());
+                }
+            }
+        }
+
+        return file.Data;
     }
 
     private async Task<IReadOnlyList<StockPhoto>> ListAsync(CancellationToken ct)

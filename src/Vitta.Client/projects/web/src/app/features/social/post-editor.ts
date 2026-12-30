@@ -3,13 +3,14 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, Eleme
 import { catchError, debounceTime, map, Observable, of, Subject, switchMap } from 'rxjs';
 import {
   AuthService, canShareOnWhatsApp, isEditablePost, PostArtVariant, problemMessage, SOCIAL_CHANNEL_LABELS, SOCIAL_CHANNELS, SOCIAL_LIMITS,
-  SOCIAL_STATUS_LABELS, SOCIAL_TOPIC_LABELS, SocialApi, SocialChannel, SocialPhotoSearchDto, SocialPostDto, SocialPostInput,
+  SOCIAL_STATUS_LABELS, SOCIAL_TOPIC_LABELS, SocialApi, SocialChannel, SocialPostDto, SocialPostInput,
   SocialTopicKind, StockPhotoDto,
 } from '@vitta/core';
 import { Icon } from '../../shared/icon';
 import { Sheet } from '../../shared/sheet';
 import { ToastService } from '../../shared/toast.service';
 import { shareOnWhatsApp, whatsAppPostText } from '../../shared/whatsapp';
+import { PhotoPicker } from './photo-picker';
 
 /** "2026-12-07T10:00" (horário local do navegador) a partir de um ISO. */
 export function toLocalInput(iso: string): string {
@@ -24,7 +25,7 @@ export function toLocalInput(iso: string): string {
  */
 @Component({
   selector: 'vt-post-editor',
-  imports: [Icon, Sheet, DatePipe],
+  imports: [Icon, Sheet, DatePipe, PhotoPicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './post-editor.html',
   styleUrl: './post-editor.scss',
@@ -77,15 +78,17 @@ export class PostEditor implements OnInit {
   protected readonly showRewrite = signal(false);
   protected readonly preview = signal<'instagram' | 'google' | null>(null);
 
-  /** Escolha de foto: aberta, busca digitada ('' = sugestão da IA) e opções. */
   protected readonly showPhotos = signal(false);
-  protected readonly photoSearch = signal('');
-  protected readonly photoResults = signal<SocialPhotoSearchDto | null>(null);
-  protected readonly photoError = signal<string | null>(null);
+  /** IA no plano da corretora; sem ela, só a foto pode ser trocada. */
+  protected readonly aiEnabled = this.auth.hasModule('SocialAi');
 
   protected readonly isNew = computed(() => this.current() === null);
   protected readonly status = computed(() => this.current()?.status ?? 'Draft');
   protected readonly editable = computed(() => this.isNew() || isEditablePost(this.status()));
+  /** Botões do topo: post editável com o mínimo preenchido, ou já enviado (vira cópia). */
+  protected readonly canRefresh = computed(() => (this.isNew()
+    ? !!(this.headline().trim() && this.caption().trim() && this.topicLabel().trim() && this.selectedChannels().length)
+    : this.status() !== 'Discarded' && this.status() !== 'Publishing'));
   protected readonly canApprove = computed(() => this.auth.role() === 'Admin' || this.auth.role() === 'Broker');
   protected readonly hasFailures = computed(() => this.current()?.targets.some(t => t.status === 'Failed') ?? false);
   protected readonly title = computed(() => (this.isNew() ? 'Novo post' : `Post · ${this.statusLabels[this.status()]}`));
@@ -272,50 +275,71 @@ export class PostEditor implements OnInit {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  /** Abre o painel à vista (no celular ele fica acima dos botões, fora da tela) com o cursor no campo. */
+  /**
+   * Texto da IA e foto precisam de um post salvo e editável: o post novo é salvo como rascunho antes, e o já enviado
+   * vira uma cópia em rascunho (o enviado não muda).
+   */
+  private withDraft(then: () => void): void {
+    if (this.isNew()) {
+      this.run('save', () => this.api.createPost(this.input()), r => this.reload(r.id, then));
+    } else if (this.editable()) {
+      then();
+    } else if (confirm('Este post já saiu. Criar uma cópia em rascunho para mudar o texto ou a foto? O que já foi enviado não muda.')) {
+      this.run('duplicate', () => this.api.duplicate(this.current()!.id), r => {
+        this.toast.success('Cópia criada como rascunho. Confira a data antes de aprovar.');
+        this.reload(r.id, then);
+      });
+    }
+  }
+
+  /** Abre o painel à vista (o botão também existe no fim do formulário) com o cursor no campo. */
   protected openRewrite(): void {
     if (this.showRewrite()) {
       this.showRewrite.set(false);
       return;
     }
 
-    this.showRewrite.set(true);
+    this.withDraft(() => {
+      this.showPhotos.set(false);
+      this.showRewrite.set(true);
+      this.reveal('.rewrite', 'input');
+    });
+  }
+
+  private reveal(selector: string, focus?: string): void {
     setTimeout(() => {
-      const panel = this.host.nativeElement.querySelector<HTMLElement>('.rewrite');
-      panel?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      panel?.querySelector('input')?.focus({ preventScroll: true });
+      const panel = this.host.nativeElement.querySelector<HTMLElement>(selector);
+      panel?.scrollIntoView({ behavior: 'smooth', block: focus ? 'center' : 'start' });
+      if (focus) {
+        panel?.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true });
+      }
     });
   }
 
   protected rewrite(): void {
+    if (this.status() === 'Approved'
+      && !confirm('Um texto novo tira a aprovação: o post volta para rascunho e precisa ser aprovado de novo. Continuar?')) {
+      return;
+    }
+
     this.run('rewrite', () => this.api.rewrite(this.current()!.id, this.instruction().trim() || null), () => {
       this.showRewrite.set(false);
       this.instruction.set('');
-      this.toast.success('Texto refeito pela IA. Revise antes de aprovar.');
+      this.toast.success('Texto novo escrito pela IA. Revise antes de aprovar.');
       this.reload(this.current()!.id);
     });
   }
 
   protected togglePhotos(): void {
-    this.showPhotos.update(open => !open);
-    if (this.showPhotos() && !this.photoResults()) {
-      this.searchPhotos();
+    if (this.showPhotos()) {
+      this.showPhotos.set(false);
+      return;
     }
-  }
 
-  /** Sem texto digitado, mostra as fotos da busca sugerida pela IA. */
-  protected searchPhotos(page = 1): void {
-    const id = this.current()?.id ?? null;
-    this.photoError.set(null);
-    if (page === 1) {
-      this.photoResults.set(null);
-    }
-    this.api.searchPhotos(id, this.photoSearch().trim() || null, page).subscribe({
-      next: r => this.photoResults.set(r),
-      error: err => {
-        this.photoError.set(problemMessage(err));
-        this.photoResults.set({ enabled: true, query: '', page, photos: [] });
-      },
+    this.withDraft(() => {
+      this.showRewrite.set(false);
+      this.showPhotos.set(true);
+      this.reveal('.photo');
     });
   }
 

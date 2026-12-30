@@ -246,6 +246,14 @@ export interface WhatsAppAgendaDto {
   isDefaultMessage: boolean;
   birthdays: BirthdayDto[];
   photosEnabled: boolean;
+  /** Banco de imagens configurado no servidor: dá para escolher a foto do cartão. */
+  photosAvailable: boolean;
+}
+
+export interface BirthdayTextDto {
+  text: string;
+  /** A mesma mensagem com {nome} e {corretora}. */
+  template: string;
 }
 
 export function isEditablePost(status: SocialPostStatus): boolean {

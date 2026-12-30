@@ -578,6 +578,47 @@ public sealed class ApiSocialTests : IClassFixture<ApiSocialTests.Api>
     }
 
     [Fact]
+    public async Task WhatsApp_Birthday_AiText_AndChosenPhoto()
+    {
+        var (_, http) = await NewTenantAsync();
+        var res = await http.PostAsJsonAsync("/api/clients", new { fullName = "MARIA da Silva", cpf = "529.982.247-25", birthDate = "1985-03-10", phone = "(21) 98888-7777" });
+        var clientId = (await res.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var url = $"/api/social/whatsapp/birthdays/{clientId}";
+
+        // Texto novo da IA: o nome so entra aqui, nunca no pedido.
+        var written = await http.PostAsJsonAsync($"{url}/text", new { instruction = "mais curta", avoid = new[] { "Viva, {nome}!" } });
+        Assert.Equal(HttpStatusCode.OK, written.StatusCode);
+        var dto = await written.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Que alegria, Maria! Um abraço da Corretora", dto.GetProperty("text").GetString()![..42]);
+        Assert.Contains("{nome}", dto.GetProperty("template").GetString());
+        Assert.Equal("mais curta", _api.Ai.LastBirthday!.Instruction);
+        Assert.Contains("Viva, {nome}!", _api.Ai.LastBirthday.Avoid);
+        Assert.DoesNotContain("maria", JsonSerializer.Serialize(_api.Ai.LastBirthday), StringComparison.OrdinalIgnoreCase);
+
+        _api.Ai.Offline = true;
+        try
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsJsonAsync($"{url}/text", new { })).StatusCode);
+        }
+        finally
+        {
+            _api.Ai.Offline = false;
+        }
+
+        // Foto escolhida, sem foto, e foto que nao existe.
+        Assert.Equal(HttpStatusCode.OK, (await http.GetAsync($"{url}/card?photo=pexels:5")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await http.GetAsync($"{url}/card?photo=none")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync($"{url}/card?photo=pexels:404")).StatusCode);
+
+        // Outra corretora nao ve o cliente; quem nao quer mensagens nao ganha texto.
+        var (_, other) = await NewTenantAsync();
+        Assert.Equal(HttpStatusCode.NotFound, (await other.PostAsJsonAsync($"{url}/text", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"{url}/card?photo=pexels:5")).StatusCode);
+        await http.PutAsJsonAsync($"/api/social/whatsapp/clients/{clientId}/messages", new { accepts = false });
+        Assert.Equal(HttpStatusCode.Conflict, (await http.PostAsJsonAsync($"{url}/text", new { })).StatusCode);
+    }
+
+    [Fact]
     public async Task WhatsApp_Queue_SendsOnePerPhone_KeepsProgress_AndPublicPage()
     {
         var (_, http) = await NewTenantAsync();
@@ -699,6 +740,16 @@ public sealed class ApiSocialTests : IClassFixture<ApiSocialTests.Api>
             var posts = request.Slots.Select(s => new SocialAiPost($"Post sobre {s.TopicLabel}", "Subtítulo", $"Legenda sobre {s.TopicLabel}.",
                 "Resumo Google", ["#vida"], [], "family park")).ToList();
             return Task.FromResult(new SocialPostsResult(posts, "fake/model"));
+        }
+
+        public BirthdayMessageRequest? LastBirthday { get; private set; }
+
+        public Task<BirthdayMessageResult> WriteBirthdayMessageAsync(BirthdayMessageRequest request, CancellationToken cancellationToken = default)
+        {
+            LastBirthday = request;
+            return Offline
+                ? throw new AiUnavailableException("offline")
+                : Task.FromResult(new BirthdayMessageResult("Que alegria, {nome}! Um abraço da {corretora}.", "fake/model"));
         }
 
         public Task<SocialRewriteResult> RewriteSocialPostAsync(SocialRewriteRequest request, CancellationToken cancellationToken = default)

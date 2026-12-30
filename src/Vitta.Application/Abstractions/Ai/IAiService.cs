@@ -31,6 +31,9 @@ public interface IAiService
     /// <summary>Refaz o texto de um post. Lanca <see cref="AiUnavailableException"/>.</summary>
     Task<SocialRewriteResult> RewriteSocialPostAsync(SocialRewriteRequest request, CancellationToken cancellationToken = default);
 
+    /// <summary>Mensagem de aniversario com {nome} e {corretora} (nada do cliente vai para a IA). Lanca <see cref="AiUnavailableException"/>.</summary>
+    Task<BirthdayMessageResult> WriteBirthdayMessageAsync(BirthdayMessageRequest request, CancellationToken cancellationToken = default);
+
     /// <summary>Comentario da analise da carteira sobre numeros ja calculados. Lanca <see cref="AiUnavailableException"/>.</summary>
     Task<PortfolioAnalysisResult> AnalyzePortfolioAsync(PortfolioAnalysisRequest request, CancellationToken cancellationToken = default);
 }
@@ -68,6 +71,11 @@ public sealed record SocialAiCurrentPost(string TopicKind, string TopicLabel, st
 
 public sealed record SocialRewriteRequest(
     SocialAiBrand Brand, string Tone, IReadOnlyList<string> Hashtags, SocialAiCurrentPost Post, string? Instruction, LlmChoice? Llm = null);
+
+/// <param name="Avoid">Mensagens ja usadas (modelos, sem o nome do cliente), para nao repetir.</param>
+public sealed record BirthdayMessageRequest(string Tone, string? Instruction, IReadOnlyList<string> Avoid, LlmChoice? Llm = null);
+
+public sealed record BirthdayMessageResult(string Text, string Model);
 
 public sealed record SocialRewriteResult(SocialAiPost Post, string Model);
 

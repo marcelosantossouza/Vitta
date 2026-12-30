@@ -20,6 +20,7 @@ internal static class SocialEndpoints
     public sealed record ConnectInput(string ReturnUrl);
     public sealed record ChooseInput(string OptionId);
     public sealed record BirthdayMessageInput(string? Message);
+    public sealed record BirthdayTextInput(string? Instruction, IReadOnlyList<string>? Avoid);
     public sealed record BirthdaySentInput(int Year);
     public sealed record ClientMessagesInput(bool Accepts);
     public sealed record DeliveryInput(bool Skipped);
@@ -100,16 +101,19 @@ internal static class SocialEndpoints
             (await s.Send(new GetWhatsAppAgendaQuery(from, to), ct)).ToOk());
         wa.MapPut("/message", async (BirthdayMessageInput i, ISender s, CancellationToken ct) =>
             (await s.Send(new SaveBirthdayMessageCommand(i.Message), ct)).ToNoContent()).RequireAuthorization(AuthPolicies.Admin);
-        wa.MapGet("/birthdays/{clientId:guid}/card", async (Guid clientId, int? shuffle, HttpContext http, ISender s, CancellationToken ct) =>
+        wa.MapGet("/birthdays/{clientId:guid}/card", async (Guid clientId, int? shuffle, string? photo, HttpContext http, ISender s, CancellationToken ct) =>
         {
-            if (await s.Send(new GetBirthdayCardQuery(clientId, shuffle ?? 0), ct) is not { } png)
+            var card = await s.Send(new GetBirthdayCardQuery(clientId, shuffle ?? 0, photo), ct);
+            if (card.IsFailure)
             {
-                return Results.NotFound();
+                return card.ToOk();
             }
 
             http.Response.Headers.CacheControl = "private, no-cache";
-            return Results.File(png, "image/png", "feliz-aniversario.png");
+            return Results.File(card.Value, "image/png", "feliz-aniversario.png");
         });
+        wa.MapPost("/birthdays/{clientId:guid}/text", async (Guid clientId, BirthdayTextInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new WriteBirthdayTextCommand(clientId, i.Instruction, i.Avoid), ct)).ToOk());
         wa.MapPost("/birthdays/{clientId:guid}/sent", async (Guid clientId, BirthdaySentInput i, ISender s, CancellationToken ct) =>
             (await s.Send(new MarkBirthdaySentCommand(clientId, i.Year), ct)).ToNoContent());
         wa.MapDelete("/birthdays/{clientId:guid}/sent", async (Guid clientId, int year, ISender s, CancellationToken ct) =>

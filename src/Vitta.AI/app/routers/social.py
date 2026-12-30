@@ -93,6 +93,21 @@ class RewriteResponse(CamelModel):
     usage: Usage | None = None
 
 
+class BirthdayRequest(CamelModel):
+    """Sem nada do cliente: o nome entra depois, na Vitta.API, no lugar de {nome}."""
+
+    tone: Literal["Friendly", "Formal"] = "Friendly"
+    instruction: str | None = Field(default=None, max_length=500)
+    avoid: list[str] = Field(default=[], max_length=10)
+    llm: LlmChoice | None = None
+
+
+class BirthdayResponse(CamelModel):
+    text: str
+    model: str
+    usage: Usage | None = None
+
+
 # Saida estruturada pedida ao LLM (snake_case: e o que o modelo ve no schema).
 class _Post(BaseModel):
     headline: str
@@ -106,6 +121,10 @@ class _Post(BaseModel):
 
 class _Batch(BaseModel):
     posts: list[_Post]
+
+
+class _Birthday(BaseModel):
+    message: str
 
 
 SYSTEM_PROMPT = f"""Voce e redator de redes sociais de uma corretora de seguros de vida no Brasil. Escreve posts \
@@ -146,6 +165,20 @@ corretor ajuda a escolher.
 9. Data comemorativa (Natal, Ano Novo, Dia das Maes...): post de homenagem e carinho da corretora, publicado no proprio dia. \
 O titulo celebra a data (ex.: "Feliz Natal!"); fale de familia, gratidao e cuidado. Pode lembrar que a corretora esta por perto, \
 sem vender produto. Em Outubro Rosa e Novembro Azul, incentive a prevencao e os exames, sem medo.
+"""
+
+BIRTHDAY_MAX = 600
+
+BIRTHDAY_PROMPT = f"""Voce escreve a mensagem de aniversario que um corretor de seguros manda pelo WhatsApp para um cliente, \
+em portugues do Brasil.
+
+Regras:
+- Use {{nome}} no lugar do nome do cliente (uma vez, no comeco) e {{corretora}} no lugar do nome da corretora (uma vez, no final). \
+Escreva esses marcadores exatamente assim, com as chaves. Nao use nenhum outro marcador.
+- De 2 a 4 frases curtas, ate {BIRTHDAY_MAX} caracteres, no maximo 2 emojis.
+- So carinho e votos de felicidade: nao venda seguro, nao cite precos, coberturas, morte, doenca nem a idade do cliente.
+- Nao suponha genero, familia, religiao nem profissao do cliente. Sem links e sem hashtags.
+- Escreva algo diferente das mensagens ja usadas, com outra abertura e outra ideia.
 """
 
 TONES = {
@@ -198,6 +231,14 @@ def build_rewrite_prompt(req: RewriteRequest) -> str:
         lines.append("Hashtags fixas da corretora (nao repita): " + " ".join(req.hashtags))
     instruction = (req.instruction or "").strip() or "Escreva uma versao nova e melhor, com outra abordagem."
     lines.append(f"\nPedido do corretor: {instruction}\nDevolva exatamente 1 post.")
+    return "\n".join(lines)
+
+
+def build_birthday_prompt(req: BirthdayRequest) -> str:
+    lines = [TONES[req.tone]]
+    if req.avoid:
+        lines.append("Mensagens ja usadas (nao repita):\n" + "\n".join(f"- {' '.join(a.split())[:BIRTHDAY_MAX]}" for a in req.avoid))
+    lines.append(f"\nPedido do corretor: {(req.instruction or '').strip() or 'Escreva uma mensagem nova.'}")
     return "\n".join(lines)
 
 
@@ -254,3 +295,19 @@ def rewrite(req: RewriteRequest, settings: Settings = Depends(get_settings)) -> 
     if not posts:
         raise HTTPException(status_code=503, detail="A IA não devolveu o post.")
     return RewriteResponse(post=posts[0], model=f"{llm.provider}/{llm.model}", usage=llm.usage)
+
+
+@router.post("/birthday", response_model=BirthdayResponse, response_model_by_alias=True)
+def birthday(req: BirthdayRequest, settings: Settings = Depends(get_settings)) -> BirthdayResponse:
+    """Mensagem de aniversario com {nome} e {corretora}."""
+    llm = _client(settings, req.llm)
+    try:
+        result = llm.parse(BIRTHDAY_PROMPT, build_birthday_prompt(req), _Birthday)
+    except LlmUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    text = _cut(result.message, BIRTHDAY_MAX)
+    if not text:
+        raise HTTPException(status_code=503, detail="A IA não devolveu a mensagem.")
+    if "{nome}" not in text.lower():
+        text = "{nome}, " + text  # sem o marcador, a mensagem sairia sem o nome do cliente
+    return BirthdayResponse(text=text, model=f"{llm.provider}/{llm.model}", usage=llm.usage)

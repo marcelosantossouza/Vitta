@@ -224,8 +224,13 @@ O WhatsApp entra como um canal **manual** dos posts ("WhatsApp (você envia)"): 
   etiquetas `og:` e a arte em JPEG. Só funciona com `Social__PublicBaseUrl` acessível pela internet (em localhost não aparece miniatura).
 - **Aniversários:** os clientes com data de nascimento aparecem no calendário. Cada um tem o cartão com a cor e o logo da corretora e a
   mensagem pronta (modelo editável pelo administrador com `{nome}`, `{corretora}` e `{idade}`). O envio fica no histórico do cliente e não repete no ano.
+- **Aniversário: texto e foto novos:** no cartão, **Gerar texto com IA** escreve outra mensagem (pedido opcional, ex.: "mais curta") só para aquele
+  envio. O nome do cliente não vai para a IA: ela devolve `{nome}` e o Vitta preenche. **Trocar foto** busca no banco de imagens, **Outra foto**
+  sorteia e **Sem foto** deixa só a cor da marca. Texto e foto escolhidos valem enquanto a janela está aberta.
 - **Datas especiais:** Ano Novo, Dia da Mulher, Páscoa, Dia das Mães, Dia dos Pais, Dia do Cliente, Outubro Rosa, Dia das Crianças,
   Novembro Azul e Natal aparecem no calendário; um toque cria o post com o título sugerido.
+- **Posts e datas especiais: texto e foto novos:** **Gerar texto com IA** e **Trocar foto** ficam no topo do editor. Post novo é salvo como
+  rascunho antes; post que já saiu vira uma cópia em rascunho; post aprovado volta para rascunho. O texto por IA exige o módulo no plano.
 - **LGPD:** "não quer receber mensagens" por cliente bloqueia o envio.
 - **Ninguém vê ninguém:** a tela explica como montar uma **lista de transmissão** (Android e iPhone) ou um **canal**. Grupo comum mostra todos para todos.
 - O Vitta não automatiza o WhatsApp (robôs e WhatsApp Web automatizado levam a bloqueio do número): o envio é sempre um toque do corretor.

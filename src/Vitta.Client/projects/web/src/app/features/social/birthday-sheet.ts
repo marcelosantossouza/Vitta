@@ -1,24 +1,40 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, OnInit, output, signal } from '@angular/core';
-import { BirthdayDto, SocialApi, problemMessage } from '@vitta/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, OnInit, output, signal } from '@angular/core';
+import { AuthService, BirthdayDto, SocialApi, StockPhotoDto, problemMessage } from '@vitta/core';
 import { Icon } from '../../shared/icon';
 import { Sheet } from '../../shared/sheet';
 import { ToastService } from '../../shared/toast.service';
 import { shareOnWhatsApp, waLink } from '../../shared/whatsapp';
+import { PhotoPicker } from './photo-picker';
 
 /** Aniversário de um cliente (#25): cartão com a marca da corretora, mensagem pronta e envio pelo WhatsApp do corretor. */
 @Component({
   selector: 'vt-birthday-sheet',
-  imports: [Icon, Sheet, DatePipe],
+  imports: [Icon, Sheet, DatePipe, PhotoPicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <vt-sheet [title]="'Aniversário de ' + b().firstName" (closed)="closed.emit()">
       <div class="bday">
         <div class="art-col">
           <div class="card-art">@if (cardUrl(); as src) { <img [src]="src" alt="Cartão de aniversário" [class.loading]="loadingCard()" /> } @else { <div class="skeleton"></div> }</div>
-          @if (photos()) {
-            <button class="btn btn--sm btn--ghost" type="button" [disabled]="loadingCard()" (click)="otherPhoto()">
-              <vt-icon name="refresh" [size]="14" /> {{ loadingCard() ? 'Trocando…' : 'Outra foto' }}</button>
+          @if (photos() || canPickPhoto()) {
+            <div class="photo-actions">
+              @if (canPickPhoto()) {
+                <button class="btn btn--sm" type="button" [disabled]="loadingCard()" (click)="picking.set(!picking())">
+                  <vt-icon name="image" [size]="14" /> {{ picking() ? 'Fechar fotos' : 'Trocar foto' }}</button>
+              }
+              @if (photos()) {
+                <button class="btn btn--sm btn--ghost" type="button" [disabled]="loadingCard()" (click)="otherPhoto()">
+                  <vt-icon name="refresh" [size]="14" /> {{ loadingCard() ? 'Trocando…' : 'Outra foto' }}</button>
+              }
+              @if (hasPhoto()) {
+                <button class="btn btn--sm btn--ghost" type="button" [disabled]="loadingCard()" (click)="setPhoto('none')">Sem foto</button>
+              }
+            </div>
+          }
+          @if (picking()) {
+            <vt-photo-picker defaultQuery="bolo de aniversário" placeholder="Buscar foto (ex.: flores, balões)" [busy]="loadingCard()"
+              (picked)="choosePhoto($event)" />
           }
         </div>
         <div class="info">
@@ -35,6 +51,25 @@ import { shareOnWhatsApp, waLink } from '../../shared/whatsapp';
           <div class="alert alert--warning"><vt-icon name="alert" [size]="18" />
             <span>{{ b().firstName }} pediu para não receber mensagens (LGPD). O envio fica bloqueado.</span></div>
         } @else {
+          @if (aiEnabled) {
+            @if (askingAi()) {
+              <div class="ai">
+                <strong class="ai__title"><vt-icon name="sparkles" [size]="16" /> Gerar outra mensagem com a IA</strong>
+                <input [value]="instruction()" (input)="instruction.set($any($event.target).value)" maxlength="500"
+                  (keydown.enter)="$event.preventDefault(); writeWithAi()"
+                  placeholder="Opcional: como quer? Ex.: mais curta, mais formal" aria-label="Como quer a mensagem (opcional)" />
+                <span class="hint">O Vitta não envia o nome do cliente à IA: ele entra depois. O texto abaixo será substituído.</span>
+                <div class="ai__actions">
+                  <button class="btn btn--ghost btn--sm" type="button" [disabled]="writing()" (click)="askingAi.set(false)">Fechar</button>
+                  <button class="btn btn--primary btn--sm" type="button" [disabled]="writing()" (click)="writeWithAi()">
+                    <vt-icon name="sparkles" [size]="14" /> {{ writing() ? 'Escrevendo…' : 'Gerar agora' }}</button>
+                </div>
+              </div>
+            } @else {
+              <button class="btn btn--primary ai-open" type="button" (click)="askingAi.set(true)">
+                <vt-icon name="sparkles" [size]="16" /> Gerar texto com IA</button>
+            }
+          }
           <label class="field"><span class="msg-head">Mensagem
               @if (b().texts.length > 1) {
                 <button class="link-btn" type="button" (click)="otherText()"><vt-icon name="refresh" [size]="13" /> Outra mensagem</button>
@@ -64,6 +99,13 @@ import { shareOnWhatsApp, waLink } from '../../shared/whatsapp';
   styles: `
     .bday { display: grid; gap: 0.9rem; }
     .art-col { display: grid; gap: 0.4rem; justify-items: start; }
+    .photo-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    vt-photo-picker { max-width: 420px; }
+    .ai-open { justify-self: start; gap: 0.4rem; }
+    .ai { display: grid; gap: 0.5rem; padding: 0.875rem; border-radius: 12px; border: 1px solid var(--vt-primary);
+      background: color-mix(in srgb, var(--vt-primary) 6%, transparent); }
+    .ai__title { display: flex; align-items: center; gap: 0.375rem; }
+    .ai__actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 0.5rem; }
     .msg-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
     .link-btn { display: inline-flex; align-items: center; gap: 0.25rem; border: 0; background: none; color: var(--vt-primary); font: inherit;
       font-size: 0.8125rem; font-weight: 600; cursor: pointer; padding: 0; }
@@ -83,6 +125,8 @@ export class BirthdaySheet implements OnInit {
   readonly b = input.required<BirthdayDto>();
   /** Banco de fotos ligado: mostra "Outra foto". */
   readonly photos = input(false);
+  /** Banco de fotos configurado: dá para buscar e escolher a foto. */
+  readonly canPickPhoto = input(false);
   readonly closed = output<void>();
   /** Enviado ou preferência mudada: o calendário recarrega. */
   readonly changed = output<void>();
@@ -93,6 +137,16 @@ export class BirthdaySheet implements OnInit {
   protected readonly accepts = signal(true);
   protected readonly sentAt = signal<string | null>(null);
   protected readonly loadingCard = signal(false);
+  protected readonly aiEnabled = inject(AuthService).hasModule('SocialAi');
+  protected readonly askingAi = signal(false);
+  protected readonly writing = signal(false);
+  protected readonly instruction = signal('');
+  protected readonly picking = signal(false);
+  /** Foto do cartão: nula = automática; "none" = só a cor; senão, a escolhida. */
+  private readonly photo = signal<string | null>(null);
+  protected readonly hasPhoto = computed(() => (this.photo() === null ? this.photos() : this.photo() !== 'none'));
+  /** Modelos da IA já mostrados aqui, para a próxima vir diferente. */
+  private used: string[] = [];
   private card: Blob | null = null;
   private shuffle = 0;
   private textIndex = 0;
@@ -109,23 +163,51 @@ export class BirthdaySheet implements OnInit {
     this.loadCard();
   }
 
-  private loadCard(): void {
+  private loadCard(photo = this.photo()): void {
     this.loadingCard.set(true);
-    this.api.birthdayCard(this.b().clientId, this.shuffle).subscribe({
+    this.api.birthdayCard(this.b().clientId, this.shuffle, photo).subscribe({
       next: blob => {
         const old = this.cardUrl();
         this.card = blob;
         this.cardUrl.set(URL.createObjectURL(blob));
         if (old) URL.revokeObjectURL(old);
+        this.photo.set(photo);
         this.loadingCard.set(false);
       },
-      error: () => this.loadingCard.set(false),
+      error: () => {
+        this.loadingCard.set(false);
+        if (photo) this.toast.error('Não foi possível usar esta foto. Escolha outra.');
+      },
     });
   }
 
   protected otherPhoto(): void {
     this.shuffle++;
-    this.loadCard();
+    this.loadCard(null);
+  }
+
+  /** O cartão só muda se a foto nova carregar; se falhar, continua o anterior. */
+  protected setPhoto(ref: string): void {
+    this.picking.set(false);
+    this.loadCard(ref);
+  }
+
+  protected choosePhoto(photo: StockPhotoDto): void {
+    this.setPhoto(photo.ref);
+  }
+
+  protected writeWithAi(): void {
+    if (this.writing()) return;
+    this.writing.set(true);
+    this.api.birthdayText(this.b().clientId, this.instruction().trim() || null, this.used).subscribe({
+      next: r => {
+        this.writing.set(false);
+        this.used = [...this.used, r.template].slice(-5);
+        this.text.set(r.text);
+        this.toast.success('Mensagem nova pronta. Revise antes de enviar.');
+      },
+      error: err => { this.writing.set(false); this.toast.error(problemMessage(err)); },
+    });
   }
 
   protected otherText(): void {

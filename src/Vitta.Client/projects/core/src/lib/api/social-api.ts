@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../config/api-config';
 import { IdResponse } from '../models/common';
 import {
-  PostArtVariant, PostQueueDto, SocialAccountsDto, SocialConnectRequestDto, SocialNetwork, SocialPhotoSearchDto, SocialPostDto, SocialPostInput,
+  BirthdayTextDto, PostArtVariant, PostQueueDto, SocialAccountsDto, SocialConnectRequestDto, SocialNetwork, SocialPhotoSearchDto, SocialPostDto, SocialPostInput,
   SocialSettingsDto, SocialSettingsInput, WhatsAppAgendaDto
 } from '../models/social';
 
@@ -121,9 +121,18 @@ export class SocialApi {
     return this.http.put<void>(`${this.baseUrl}/whatsapp/message`, { message });
   }
 
-  /** shuffle 0 = foto escolhida para o cliente; 1, 2... = "Outra foto". */
-  birthdayCard(clientId: string, shuffle = 0): Observable<Blob> {
-    return this.http.get(`${this.baseUrl}/whatsapp/birthdays/${clientId}/card`, { responseType: 'blob', params: shuffle ? { shuffle } : {} });
+  /**
+   * shuffle 0 = foto escolhida para o cliente; 1, 2... = "Outra foto".
+   * photo = foto escolhida no banco de imagens ("pixabay:123") ou "none" (só a cor da marca).
+   */
+  birthdayCard(clientId: string, shuffle = 0, photo: string | null = null): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/whatsapp/birthdays/${clientId}/card`,
+      { responseType: 'blob', params: photo ? { photo } : shuffle ? { shuffle } : {} });
+  }
+
+  /** Mensagem de aniversário nova escrita pela IA (avoid = modelos já mostrados, com {nome}). */
+  birthdayText(clientId: string, instruction: string | null, avoid: string[]): Observable<BirthdayTextDto> {
+    return this.http.post<BirthdayTextDto>(`${this.baseUrl}/whatsapp/birthdays/${clientId}/text`, { instruction, avoid });
   }
 
   /** Desfaz o registro do envio (teste): o aniversário volta a ficar pendente. */

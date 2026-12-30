@@ -111,3 +111,31 @@ def test_generate_prompt_marks_special_dates():
     prompt = social.build_generate_prompt(req)
     assert "data comemorativa: Ano Novo" in prompt
     assert "Data comemorativa" in social.SYSTEM_PROMPT
+
+
+def test_birthday_keeps_placeholders_and_avoids_used(monkeypatch) -> None:
+    captured = {}
+    messages = iter(["Feliz dia, {nome}! Abraço da {corretora}.", "Muitas alegrias hoje!", "  "])
+
+    def fake_parse(self, system, prompt, output):
+        captured["system"], captured["prompt"] = system, prompt
+        return output(message=next(messages))
+
+    monkeypatch.setattr(LlmClient, "enabled", property(lambda self: True))
+    monkeypatch.setattr(LlmClient, "parse", fake_parse)
+
+    first = client.post("/v1/social/birthday", json={"instruction": "mais curta", "avoid": ["Parabéns, {nome}!"]}).json()
+    assert first["text"] == "Feliz dia, {nome}! Abraço da {corretora}."
+    assert "mais curta" in captured["prompt"] and "Parabéns, {nome}!" in captured["prompt"]
+    assert "{nome}" in captured["system"] and "{{" not in captured["system"]
+
+    assert client.post("/v1/social/birthday", json={}).json()["text"] == "{nome}, Muitas alegrias hoje!"
+    assert client.post("/v1/social/birthday", json={}).status_code == 503
+
+
+def test_birthday_offline_returns_503() -> None:
+    app.dependency_overrides[get_settings] = lambda: Settings(anthropic_api_key=None)
+    try:
+        assert client.post("/v1/social/birthday", json={}).status_code == 503
+    finally:
+        app.dependency_overrides.clear()

@@ -107,6 +107,9 @@ internal sealed class HttpAiService(HttpClient http, IUsageRecorder usage) : IAi
     public Task<SocialRewriteResult> RewriteSocialPostAsync(SocialRewriteRequest request, CancellationToken cancellationToken = default) =>
         PostAsync<SocialRewriteRequest, SocialRewriteResult>("v1/social/rewrite", "ai:social", request, cancellationToken);
 
+    public Task<BirthdayMessageResult> WriteBirthdayMessageAsync(BirthdayMessageRequest request, CancellationToken cancellationToken = default) =>
+        PostAsync<BirthdayMessageRequest, BirthdayMessageResult>("v1/social/birthday", "ai:social", request, cancellationToken);
+
     /// <summary>POST com JSON; qualquer falha (fora do ar, 503 sem chave, resposta estranha) vira <see cref="AiUnavailableException"/>.</summary>
     private async Task<TResponse> PostAsync<TRequest, TResponse>(string path, string metric, TRequest body, CancellationToken cancellationToken)
     {

@@ -130,6 +130,9 @@ internal sealed class FakeAiService(Func<SpreadsheetAnalysisRequest, Spreadsheet
         return Social is null ? throw new AiUnavailableException("offline") : Task.FromResult(Social(request));
     }
 
+    public Task<BirthdayMessageResult> WriteBirthdayMessageAsync(BirthdayMessageRequest request, CancellationToken cancellationToken = default) =>
+        throw new AiUnavailableException("offline");
+
     public Task<SocialRewriteResult> RewriteSocialPostAsync(SocialRewriteRequest request, CancellationToken cancellationToken = default)
     {
         LastRewrite = request;

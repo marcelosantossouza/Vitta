@@ -173,7 +173,8 @@ export class SocialPage implements OnInit {
       this.open(existing);
       return;
     }
-    if (!this.aiEnabled) {
+    // Data que já passou: a geração começa de hoje e criaria um post de outro assunto.
+    if (!this.aiEnabled || day.key < dayKey(new Date())) {
       this.newSpecialManual(day, s);
       return;
     }
