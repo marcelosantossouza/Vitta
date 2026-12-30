@@ -41,6 +41,15 @@ describe('Shell', () => {
     expect(el.querySelector('.avatar')?.textContent?.trim()).toBe('CS');
   });
 
+  it('o logo leva ao painel (e a equipe da Vitta, à área dela)', async () => {
+    login('Broker');
+    const links = Array.from((await render()).querySelectorAll('a.home')).map(a => a.getAttribute('href'));
+    expect(links).toEqual(['/painel', '/painel']);
+    TestBed.resetTestingModule();
+    login('SuperAdmin');
+    expect((await render()).querySelector('a.home')?.getAttribute('href')).toBe('/vitta');
+  });
+
   it('esconde Usuarios e Configuracoes de quem nao e administrador', async () => {
     login('Assistant');
     const el = await render();

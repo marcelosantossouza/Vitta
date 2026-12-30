@@ -150,6 +150,24 @@ internal sealed class FakeAiSettingsRepository(AiSettings? saved = null) : IAiSe
     public void Remove(AiSettings settings) => Saved = null;
 }
 
+internal sealed class FakeDeliveryRepository : Vitta.Application.Features.Social.ISocialDeliveryRepository
+{
+    public List<Vitta.Domain.Social.SocialPostDelivery> Items { get; } = [];
+    public Task<IReadOnlyList<Vitta.Application.Features.Social.QueueClient>> ClientsAsync(CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<Vitta.Application.Features.Social.QueueClient>>([]);
+    public Task<IReadOnlyList<Vitta.Application.Features.Social.QueueClient>> ProspectsAsync(CancellationToken ct = default) => ClientsAsync(ct);
+    public Task<IReadOnlyList<Vitta.Domain.Social.SocialPostDelivery>> ListByProspectAsync(Guid prospectId, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<Vitta.Domain.Social.SocialPostDelivery>>(Items.Where(d => d.ProspectId == prospectId).ToList());
+    public Task<IReadOnlyList<Vitta.Domain.Social.SocialPostDelivery>> ListAsync(Guid postId, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<Vitta.Domain.Social.SocialPostDelivery>>(Items.Where(d => d.PostId == postId).ToList());
+    public Task<Vitta.Domain.Social.SocialPostDelivery?> GetAsync(Guid postId, Guid contactId, CancellationToken ct = default) =>
+        Task.FromResult(Items.FirstOrDefault(d => d.PostId == postId && d.ContactId == contactId));
+    public Task<int> CountSentAsync(Guid? userId, DateTimeOffset since, CancellationToken ct = default) => Task.FromResult(0);
+    public void Add(Vitta.Domain.Social.SocialPostDelivery delivery) => Items.Add(delivery);
+    public void Remove(Vitta.Domain.Social.SocialPostDelivery delivery) => Items.Remove(delivery);
+    public Task ClearAsync(Guid postId, CancellationToken ct = default) { Items.RemoveAll(d => d.PostId == postId); return Task.CompletedTask; }
+}
+
 internal sealed class FakeContactLogRepository : IContactLogRepository
 {
     public List<ContactLog> Logs { get; } = [];

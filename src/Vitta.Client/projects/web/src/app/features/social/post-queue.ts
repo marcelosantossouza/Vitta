@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, output, signal } from '@angular/core';
-import { PostQueueDto, QueueClientDto, SocialApi, SocialPostDto, problemMessage } from '@vitta/core';
+import { PostQueueDto, QueueClientDto, ProspectsApi, SocialApi, SocialPostDto, problemMessage } from '@vitta/core';
 import { Icon } from '../../shared/icon';
 import { PhonePipe } from '../../shared/pipes';
 import { Sheet } from '../../shared/sheet';
@@ -17,6 +17,8 @@ interface Saved {
   opened?: string | null;
   /** Confirmados que ainda não chegaram ao servidor (sem internet). */
   unsynced?: string[];
+  /** Caixa "Incluir prospects" marcada. */
+  prospects?: boolean;
 }
 
 /**
@@ -58,7 +60,8 @@ interface Saved {
               </div>
             } @else {
               <div class="card who">
-                <div><strong class="name">{{ c.name }}</strong><span class="phone">{{ c.phone | phone }}</span></div>
+                <div><strong class="name">{{ c.name }}</strong>
+                  @if (c.isProspect) { <span class="badge badge--info">Prospect{{ c.askedContact ? ' · pediu contato' : '' }}</span> }<span class="phone">{{ c.phone | phone }}</span></div>
                 @if (opened()) {
                   <p class="ask">Enviou a mensagem para {{ c.name }}?</p>
                   @if (next(); as n) {
@@ -84,13 +87,23 @@ interface Saved {
             }
           } @else {
             <div class="card stop">
-              <strong>{{ total() ? 'Todos os clientes da lista foram atendidos.' : 'Nenhum cliente para enviar.' }}</strong>
+              <strong>{{ total() ? 'Todos da lista foram atendidos.' : 'Ninguém para enviar.' }}</strong>
               <p>{{ total() ? sentCount() + ' enviado(s), ' + (total() - sentCount()) + ' pulado(s).' : 'Confira o celular no cadastro dos clientes.' }}</p>
             </div>
           }
 
           <label class="check small"><input type="checkbox" [checked]="onlyActive()" [disabled]="!!opened()" (change)="onlyActive.set($any($event.target).checked); finishIfDone()" />
             Só clientes com apólice ativa</label>
+          @if (data()!.prospectCount || prospects()) {
+            <div class="prospects">
+              <label class="check"><input type="checkbox" [checked]="prospects()" [disabled]="busy() || !!opened() || unsynced().length > 0" (change)="toggleProspects($any($event.target).checked)" />
+                <strong>Incluir prospects ({{ data()!.prospectCount }})</strong></label>
+              @if (prospects()) {
+                <p class="small muted">Vão depois dos clientes, começando por quem pediu contato. Prefira quem já conhece você:
+                  mensagem para quem não espera aumenta o risco de o WhatsApp bloquear o seu número. Use "Pular" nos outros.</p>
+              }
+            </div>
+          }
 
           <details>
             <summary>Mudar o texto</summary>
@@ -104,8 +117,8 @@ interface Saved {
           <details>
             <summary>Ver a lista ({{ total() }})</summary>
             <ul>
-              @for (c of clients(); track c.clientId) {
-                <li><span>{{ c.name }}<small class="muted">{{ c.phone | phone }}</small></span>
+              @for (c of listed(); track c.clientId) {
+                <li><span>{{ c.name }}{{ c.isProspect ? ' (prospect)' : '' }}<small class="muted">{{ c.phone | phone }}</small></span>
                   @if (c.status) {
                     <span class="small muted">{{ c.status === 'Sent' ? 'Enviado' : 'Pulado' }} {{ c.at | date: 'dd/MM HH:mm' }}</span>
                     <button class="link-btn" type="button" [disabled]="busy()" (click)="undo(c)">Desfazer</button>
@@ -113,6 +126,7 @@ interface Saved {
                 </li>
               }
             </ul>
+            @if (total() > listed().length) { <p class="small muted">E mais {{ total() - listed().length }} para enviar.</p> }
           </details>
 
           @if (excluded(); as e) { <p class="small muted">Fora da lista: {{ e }}.</p> }
@@ -131,6 +145,7 @@ interface Saved {
     .name { display: block; font-size: 1.15rem; }
     .phone { font-size: 1.05rem; }
     li small { display: block; font-size: max(0.8125rem, var(--vt-fmin)); }
+    .prospects { display: grid; gap: 0.35rem; }
     .ask { font-weight: 600; }
     .message { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: max(0.875rem, var(--vt-fmin)); margin: 0; padding: 0.75rem; max-height: 200px; overflow: auto;
       border-radius: 10px; background: var(--vt-surface-2); border: 1px solid var(--vt-border); }
@@ -148,6 +163,7 @@ interface Saved {
 })
 export class PostQueue implements OnInit {
   private readonly api = inject(SocialApi);
+  private readonly prospectsApi = inject(ProspectsApi);
   private readonly toast = inject(ToastService);
 
   readonly post = input.required<SocialPostDto>();
@@ -160,6 +176,7 @@ export class PostQueue implements OnInit {
   protected readonly busy = signal(false);
   protected readonly body = signal('');
   protected readonly onlyActive = signal(false);
+  protected readonly prospects = signal(false);
   protected readonly ignoreLimit = signal(false);
   protected readonly opened = signal<string | null>(null);
   protected readonly unsynced = signal<string[]>([]);
@@ -168,7 +185,12 @@ export class PostQueue implements OnInit {
   private readonly syncing = new Set<string>();
   private finished = false;
 
-  protected readonly clients = computed(() => (this.data()?.clients ?? []).filter(c => !this.onlyActive() || c.hasActivePolicy));
+  protected readonly clients = computed(() => (this.data()?.clients ?? []).filter(c => c.isProspect || !this.onlyActive() || c.hasActivePolicy));
+  /** Listas de prospects podem ter milhares: mostra os já atendidos e os próximos 200. */
+  protected readonly listed = computed(() => {
+    let left = 200;
+    return this.clients().filter(c => c.status || left-- > 0);
+  });
   protected readonly total = computed(() => this.clients().length);
   protected readonly pending = computed(() => this.clients().filter(c => !c.status));
   protected readonly sentCount = computed(() => this.clients().filter(c => c.status === 'Sent').length);
@@ -193,9 +215,20 @@ export class PostQueue implements OnInit {
   protected readonly canFinish = computed(() => this.sentCount() > 0 && this.pending().length > 0 && !this.opened() && this.whatsAppPending());
 
   ngOnInit(): void {
-    this.api.postQueue(this.post().id).subscribe({
+    this.fetch(this.load().prospects ?? false);
+  }
+
+  protected toggleProspects(on: boolean): void {
+    this.busy.set(true);
+    this.fetch(on);
+  }
+
+  private fetch(prospects: boolean): void {
+    this.api.postQueue(this.post().id, prospects).subscribe({
       next: d => {
         const saved = this.load();
+        this.busy.set(false);
+        this.prospects.set(prospects);
         const waiting = (saved.unsynced ?? []).filter(id => d.clients.some(c => c.clientId === id && c.status !== 'Sent'));
         this.body.set(saved.body && saved.original === d.body ? saved.body : d.body);
         this.data.set(d);
@@ -206,7 +239,17 @@ export class PostQueue implements OnInit {
         this.save();
         this.sync();
       },
-      error: err => this.error.set(problemMessage(err)),
+      error: err => {
+        if (!this.data()) {
+          this.error.set(problemMessage(err));
+          return;
+        }
+        // A caixa volta ao que estava: o navegador já a tinha mudado.
+        const before = this.prospects();
+        this.prospects.set(!before);
+        setTimeout(() => this.prospects.set(before));
+        this.fail(err);
+      },
     });
   }
 
@@ -293,12 +336,13 @@ export class PostQueue implements OnInit {
   }
 
   protected optOut(c: QueueClientDto): void {
-    if (!confirm(`Marcar que ${c.name} não quer receber mensagens? Vale também para aniversário e datas especiais.`)) return;
+    if (!confirm(`Marcar que ${c.name} não quer receber mensagens?${c.isProspect ? '' : ' Vale também para aniversário e datas especiais.'}`)) return;
     this.busy.set(true);
-    this.api.setClientMessages(c.clientId, false).subscribe({
+    (c.isProspect ? this.prospectsApi.setMessages(c.clientId, false) : this.api.setClientMessages(c.clientId, false)).subscribe({
       next: () => {
         this.busy.set(false);
-        this.data.update(d => d && { ...d, clients: d.clients.filter(x => x.clientId !== c.clientId), optedOut: d.optedOut + 1 });
+        this.data.update(d => d && { ...d, clients: d.clients.filter(x => x.clientId !== c.clientId), optedOut: d.optedOut + 1,
+          prospectCount: d.prospectCount - (c.isProspect ? 1 : 0) });
         this.finishIfDone();
       },
       error: err => this.fail(err),
@@ -369,11 +413,11 @@ export class PostQueue implements OnInit {
   private save(change: Partial<Saved> = {}): void {
     const original = this.data()?.body;
     const state: Saved = {
-      opened: this.opened(), unsynced: this.unsynced(),
+      opened: this.opened(), unsynced: this.unsynced(), ...(this.prospects() ? { prospects: true } : {}),
       ...(this.body() !== original ? { body: this.body(), original } : {}), ...change,
     };
     try {
-      if (state.opened || state.unsynced?.length || state.body !== undefined) {
+      if (state.opened || state.unsynced?.length || state.body !== undefined || state.prospects) {
         localStorage.setItem(this.key, JSON.stringify(state));
       } else {
         localStorage.removeItem(this.key);

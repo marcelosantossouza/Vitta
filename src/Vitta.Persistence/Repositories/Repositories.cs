@@ -355,14 +355,25 @@ internal sealed class SocialDeliveryRepository(VittaDbContext db) : Application.
     public async Task<IReadOnlyList<Application.Features.Social.QueueClient>> ClientsAsync(CancellationToken ct = default) =>
         await db.Clients.AsNoTracking()
             .Select(c => new Application.Features.Social.QueueClient(c.Id, c.FullName, c.Phone, c.AcceptsMessages,
-                db.Policies.Any(p => p.ClientId == c.Id && p.Status == PolicyStatus.Active)))
+                db.Policies.Any(p => p.ClientId == c.Id && p.Status == PolicyStatus.Active),
+                false, null, false, false))
             .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Application.Features.Social.QueueClient>> ProspectsAsync(CancellationToken ct = default) =>
+        await db.Prospects.AsNoTracking()
+            .Where(p => p.ConvertedClientId == null && p.Stage != ProspectStage.Won && p.Stage != ProspectStage.Lost)
+            .Select(p => new Application.Features.Social.QueueClient(p.Id, p.Name, p.Phone, p.AcceptsMessages, false,
+                true, p.Phone2, p.ConsentAt != null, p.Cnpj != null))
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<SocialPostDelivery>> ListByProspectAsync(Guid prospectId, CancellationToken ct = default) =>
+        await db.SocialPostDeliveries.Where(d => d.ProspectId == prospectId).ToListAsync(ct);
 
     public async Task<IReadOnlyList<SocialPostDelivery>> ListAsync(Guid postId, CancellationToken ct = default) =>
         await db.SocialPostDeliveries.AsNoTracking().Where(d => d.PostId == postId).ToListAsync(ct);
 
-    public Task<SocialPostDelivery?> GetAsync(Guid postId, Guid clientId, CancellationToken ct = default) =>
-        db.SocialPostDeliveries.FirstOrDefaultAsync(d => d.PostId == postId && d.ClientId == clientId, ct);
+    public Task<SocialPostDelivery?> GetAsync(Guid postId, Guid contactId, CancellationToken ct = default) =>
+        db.SocialPostDeliveries.FirstOrDefaultAsync(d => d.PostId == postId && (d.ClientId == contactId || d.ProspectId == contactId), ct);
 
     public Task<int> CountSentAsync(Guid? userId, DateTimeOffset since, CancellationToken ct = default) =>
         db.SocialPostDeliveries.CountAsync(d => d.UserId == userId && d.Status == DeliveryStatus.Sent && d.At >= since, ct);

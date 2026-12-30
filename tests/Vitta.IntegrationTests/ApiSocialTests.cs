@@ -670,6 +670,41 @@ public sealed class ApiSocialTests : IClassFixture<ApiSocialTests.Api>
         Assert.Equal(HttpStatusCode.Conflict, (await http.PostAsJsonAsync($"/api/social/posts/{id}/queue/{beto}", new { skipped = false })).StatusCode);
         Assert.Equal(1, (await Queue()).GetProperty("optedOut").GetInt32());
 
+        // Prospects: so com a caixa marcada; telefone que ja e de cliente nao repete e o perdido fica fora.
+        async Task<Guid> NewProspect(string name, string phone)
+        {
+            var r = await http.PostAsJsonAsync("/api/prospects", new { name, phone });
+            Assert.Equal(HttpStatusCode.Created, r.StatusCode);
+            return (await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        }
+
+        var duda = await NewProspect("Duda Reis", "(21) 96666-5555");
+        await NewProspect("Ana de Novo", "(21) 98888-7777");
+        var lost = await NewProspect("Perdido Silva", "(21) 95555-4444");
+        await http.PostAsJsonAsync($"/api/prospects/{lost}/stage", new { stage = "Lost" });
+        q = await Queue();
+        Assert.Equal(1, q.GetProperty("prospectCount").GetInt32());
+        Assert.DoesNotContain(q.GetProperty("clients").EnumerateArray(), c => c.GetProperty("isProspect").GetBoolean());
+        async Task<List<JsonElement>> Prospects() => (await http.GetFromJsonAsync<JsonElement>($"/api/social/posts/{id}/queue?prospects=true"))
+            .GetProperty("clients").EnumerateArray().Where(c => c.GetProperty("isProspect").GetBoolean()).ToList();
+        Assert.Equal(duda, Assert.Single(await Prospects()).GetProperty("clientId").GetGuid());
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsJsonAsync($"/api/social/posts/{id}/queue/{duda}", new { skipped = false })).StatusCode);
+        Assert.Equal("Sent", Assert.Single(await Prospects()).GetProperty("status").GetString());
+        var prospectHistory = await http.GetFromJsonAsync<JsonElement>($"/api/contacts?prospectId={duda}");
+        Assert.Contains(prospectHistory.EnumerateArray(), h => h.GetProperty("summary").GetString()!.Contains("enviado pelo WhatsApp"));
+
+        // Pediu para nao receber: sai da fila e, ao virar cliente, continua valendo (o envio feito tambem acompanha).
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PutAsJsonAsync($"/api/prospects/{duda}/messages", new { accepts = false })).StatusCode);
+        Assert.Empty(await Prospects());
+        Assert.Equal(HttpStatusCode.Conflict, (await http.PostAsJsonAsync($"/api/social/posts/{id}/queue/{duda}", new { skipped = false })).StatusCode);
+        var converted = await http.PostAsJsonAsync($"/api/prospects/{duda}/convert", new { cpf = "390.533.447-05" });
+        Assert.Equal(HttpStatusCode.Created, converted.StatusCode);
+        var dudaClient = (await converted.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("clientId").GetGuid();
+        Assert.Equal(2, (await Queue()).GetProperty("optedOut").GetInt32());
+        await http.PutAsJsonAsync($"/api/social/whatsapp/clients/{dudaClient}/messages", new { accepts = true });
+        Assert.Equal("Sent", (await Queue()).GetProperty("clients").EnumerateArray()
+            .Single(c => c.GetProperty("clientId").GetGuid() == dudaClient).GetProperty("status").GetString());
+
         // Outra corretora nao ve a fila.
         var (_, other) = await NewTenantAsync();
         Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/api/social/posts/{id}/queue")).StatusCode);

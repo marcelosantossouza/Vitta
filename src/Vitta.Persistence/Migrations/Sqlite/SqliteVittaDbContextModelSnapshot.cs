@@ -1146,6 +1146,11 @@ namespace Vitta.Persistence.Migrations.Sqlite
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("AcceptsMessages")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("Activity")
                         .HasMaxLength(250)
                         .HasColumnType("TEXT");
@@ -1826,13 +1831,16 @@ namespace Vitta.Persistence.Migrations.Sqlite
                     b.Property<long>("At")
                         .HasColumnType("INTEGER");
 
-                    b.Property<Guid>("ClientId")
+                    b.Property<Guid?>("ClientId")
                         .HasColumnType("TEXT");
 
                     b.Property<long>("CreatedAt")
                         .HasColumnType("INTEGER");
 
                     b.Property<Guid>("PostId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ProspectId")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Status")
@@ -1853,7 +1861,12 @@ namespace Vitta.Persistence.Migrations.Sqlite
 
                     b.HasIndex("ClientId");
 
+                    b.HasIndex("ProspectId");
+
                     b.HasIndex("PostId", "ClientId")
+                        .IsUnique();
+
+                    b.HasIndex("PostId", "ProspectId")
                         .IsUnique();
 
                     b.HasIndex("TenantId", "UserId", "At");
@@ -2743,14 +2756,18 @@ namespace Vitta.Persistence.Migrations.Sqlite
                     b.HasOne("Vitta.Domain.Clients.Client", null)
                         .WithMany()
                         .HasForeignKey("ClientId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.HasOne("Vitta.Domain.Social.SocialPost", null)
                         .WithMany()
                         .HasForeignKey("PostId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("Vitta.Domain.Prospects.Prospect", null)
+                        .WithMany()
+                        .HasForeignKey("ProspectId")
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.HasOne("Vitta.Domain.Tenants.Tenant", null)
                         .WithMany()

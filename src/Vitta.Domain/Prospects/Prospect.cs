@@ -83,6 +83,15 @@ public sealed class Prospect : AggregateRoot, ITenantOwned
         Touch();
     }
 
+    /// <summary>LGPD: falso = pediu para nao receber mensagens.</summary>
+    public bool AcceptsMessages { get; private set; } = true;
+
+    public void SetAcceptsMessages(bool accepts)
+    {
+        AcceptsMessages = accepts;
+        Touch();
+    }
+
     /// <summary>Acrescenta uma linha nas anotacoes (ex.: novo pedido de contato pela pagina).</summary>
     public void AppendNote(string line)
     {

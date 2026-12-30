@@ -2,13 +2,13 @@
   <button class="icon-btn" type="button" (click)="toggleMenu()" aria-label="Abrir menu">
     <vt-icon name="menu" [size]="22" />
   </button>
-  <vt-logo [size]="30" />
+  <a class="home" [routerLink]="homeUrl()" (click)="closeMenu()" aria-label="Ir para o painel"><vt-logo [size]="30" /></a>
   <span class="avatar avatar--sm" [title]="user()?.name ?? ''">{{ initials() }}</span>
 </header>
 
 <aside class="sidebar" [class.open]="menuOpen()">
   <div class="sidebar__brand">
-    <vt-logo [size]="36" />
+    <a class="home" [routerLink]="homeUrl()" (click)="closeMenu()" aria-label="Ir para o painel"><vt-logo [size]="36" /></a>
     <button class="icon-btn close" type="button" (click)="closeMenu()" aria-label="Fechar menu">
       <vt-icon name="x" [size]="20" />
     </button>

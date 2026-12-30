@@ -89,7 +89,8 @@ internal static class SocialEndpoints
             (await s.Send(new MarkPostWhatsAppSentCommand(id), ct)).ToNoContent());
 
         // Fila: o mesmo post para os clientes, um a um (#33).
-        posts.MapGet("/{id:guid}/queue", async (Guid id, ISender s, CancellationToken ct) => (await s.Send(new GetPostQueueQuery(id), ct)).ToOk());
+        posts.MapGet("/{id:guid}/queue", async (Guid id, bool? prospects, ISender s, CancellationToken ct) =>
+            (await s.Send(new GetPostQueueQuery(id, prospects ?? false), ct)).ToOk());
         posts.MapPost("/{id:guid}/queue/{clientId:guid}", async (Guid id, Guid clientId, DeliveryInput i, ISender s, CancellationToken ct) =>
             (await s.Send(new MarkPostDeliveryCommand(id, clientId, i.Skipped ? DeliveryStatus.Skipped : DeliveryStatus.Sent), ct)).ToNoContent());
         posts.MapDelete("/{id:guid}/queue/{clientId:guid}", async (Guid id, Guid clientId, ISender s, CancellationToken ct) =>

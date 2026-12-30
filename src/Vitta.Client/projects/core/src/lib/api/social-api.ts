@@ -100,8 +100,8 @@ export class SocialApi {
   }
 
   /** Fila de clientes para mandar o post, um a um (#33). */
-  postQueue(id: string): Observable<PostQueueDto> {
-    return this.http.get<PostQueueDto>(`${this.baseUrl}/posts/${id}/queue`);
+  postQueue(id: string, prospects = false): Observable<PostQueueDto> {
+    return this.http.get<PostQueueDto>(`${this.baseUrl}/posts/${id}/queue`, { params: { prospects } });
   }
 
   markDelivery(id: string, clientId: string, skipped: boolean): Observable<void> {

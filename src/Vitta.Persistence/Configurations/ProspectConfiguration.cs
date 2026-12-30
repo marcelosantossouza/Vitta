@@ -33,6 +33,7 @@ internal sealed class ProspectConfiguration : IEntityTypeConfiguration<Prospect>
         b.Property(x => x.Cpf).HasMaxLength(11);
         b.Property(x => x.ConsentText).HasMaxLength(600);
         b.HasIndex(x => x.Cpf);
+        b.Property(x => x.AcceptsMessages).HasDefaultValue(true).HasSentinel(true);
         b.Ignore(x => x.IsCompany);
         b.HasIndex(x => x.City);
         b.HasIndex(x => x.State);

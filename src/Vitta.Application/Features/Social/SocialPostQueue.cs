@@ -5,24 +5,33 @@ using Vitta.Application.Abstractions.Persistence;
 using Vitta.Application.Abstractions.Social;
 using Vitta.Application.Abstractions.Tenancy;
 using Vitta.Application.Common;
+using Vitta.Application.Features.Platform;
 using Vitta.Domain.Clients;
 using Vitta.Domain.Common;
 using Vitta.Domain.Contacts;
 using Vitta.Domain.Social;
+using Vitta.Domain.Tenants;
 
 namespace Vitta.Application.Features.Social;
 
 // Fila de envio de um post para os clientes (#33): o Vitta abre a conversa de cada um (wa.me, pelo telefone do cadastro) com o
 // texto pronto; o corretor toca em enviar e confirma. Sem API paga e sem robo.
 
-public sealed record QueueClient(Guid Id, string FullName, string? Phone, bool AcceptsMessages, bool HasActivePolicy);
+/// <summary>Cliente ou prospect que pode entrar na fila.</summary>
+/// <param name="AskedContact">Prospect que pediu contato pela pagina de captacao.</param>
+public sealed record QueueClient(
+    Guid Id, string FullName, string? Phone, bool AcceptsMessages, bool HasActivePolicy,
+    bool IsProspect = false, string? Phone2 = null, bool AskedContact = false, bool IsCompany = false);
 
 public interface ISocialDeliveryRepository
 {
     /// <summary>Todos os clientes da corretora (projecao leve).</summary>
     Task<IReadOnlyList<QueueClient>> ClientsAsync(CancellationToken ct = default);
+    /// <summary>Prospects em aberto (nem ganhos, nem perdidos, nem convertidos).</summary>
+    Task<IReadOnlyList<QueueClient>> ProspectsAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<SocialPostDelivery>> ListByProspectAsync(Guid prospectId, CancellationToken ct = default);
     Task<IReadOnlyList<SocialPostDelivery>> ListAsync(Guid postId, CancellationToken ct = default);
-    Task<SocialPostDelivery?> GetAsync(Guid postId, Guid clientId, CancellationToken ct = default);
+    Task<SocialPostDelivery?> GetAsync(Guid postId, Guid contactId, CancellationToken ct = default);
     /// <summary>Envios feitos pelo usuario desde o instante (o limite do dia e do numero de cada um).</summary>
     Task<int> CountSentAsync(Guid? userId, DateTimeOffset since, CancellationToken ct = default);
     void Add(SocialPostDelivery delivery);
@@ -33,15 +42,18 @@ public interface ISocialDeliveryRepository
 
 /// <param name="Phone">Para wa.me (55 + DDD + numero).</param>
 /// <param name="Greeting">Abertura com o nome do cliente (varia de um para outro).</param>
+/// <param name="ClientId">Id do cliente ou, com IsProspect, do prospect.</param>
 /// <param name="Status">Nulo = ainda nao enviado.</param>
 public sealed record QueueClientDto(
-    Guid ClientId, string Name, string Phone, string Greeting, bool HasActivePolicy, DeliveryStatus? Status, DateTimeOffset? At);
+    Guid ClientId, string Name, string Phone, string Greeting, bool HasActivePolicy, DeliveryStatus? Status, DateTimeOffset? At,
+    bool IsProspect, bool AskedContact);
 
 /// <param name="Body">Texto igual para todos (link, legenda e aviso), editavel antes de enviar.</param>
+/// <param name="ProspectCount">Quantos prospects a caixa "Incluir prospects" acrescenta (0 sem o modulo de prospeccao).</param>
 /// <param name="SentToday">Envios de hoje deste usuario, somando todos os posts.</param>
 public sealed record PostQueueDto(
     string Body, string? Link, int SuggestedPerDay, int SentToday, IReadOnlyList<QueueClientDto> Clients,
-    int WithoutPhone, int OptedOut, int SamePhone);
+    int WithoutPhone, int OptedOut, int SamePhone, int ProspectCount);
 
 public static class PostQueue
 {
@@ -56,8 +68,9 @@ public static class PostQueue
         "Olá, {nome}, como vai? Uma mensagem da {corretora} para você.",
     ];
 
-    public static string Greeting(Guid clientId, int seed, string fullName, string broker) =>
-        Birthdays.Fill(Greetings[Birthdays.Pick(clientId, seed, Greetings.Length)], Birthdays.FirstName(fullName), broker, null);
+    /// <summary>Empresa nao tem primeiro nome: "Oi, PADARIA!" soaria estranho.</summary>
+    public static string Greeting(Guid clientId, int seed, string fullName, string broker, bool isCompany = false) =>
+        isCompany ? $"Olá, tudo bem? Aqui é da {broker}." : Birthdays.Fill(Greetings[Birthdays.Pick(clientId, seed, Greetings.Length)], Birthdays.FirstName(fullName), broker, null);
 
     /// <summary>O link vem antes da legenda: o WhatsApp monta a miniatura do primeiro link do texto.</summary>
     public static string Body(string caption, string? link) =>
@@ -70,25 +83,27 @@ public static class PostQueue
     public static (IReadOnlyList<(QueueClient Client, string Phone)> Clients, int WithoutPhone, int OptedOut, int SamePhone) Select(
         IEnumerable<QueueClient> clients, IReadOnlySet<Guid> handled)
     {
-        var all = clients.Select(c => (Client: c, Phone: WhatsAppPhone.ForLink(c.Phone))).ToList();
+        var all = clients.Select(c => (Client: c, Phone: WhatsAppPhone.ForLink(c.Phone) ?? WhatsAppPhone.ForLink(c.Phone2))).ToList();
         var blocked = all.Where(x => !x.Client.AcceptsMessages && x.Phone is not null).Select(x => x.Phone!).ToHashSet();
         var optedOut = all.Count(x => !x.Client.AcceptsMessages || (x.Phone is not null && blocked.Contains(x.Phone)));
         var withoutPhone = all.Count(x => x.Client.AcceptsMessages && x.Phone is null);
         var eligible = all.Where(x => x.Client.AcceptsMessages && x.Phone is not null && !blocked.Contains(x.Phone)).ToList();
         var byName = StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("pt-BR"), true);
         var chosen = eligible.GroupBy(x => x.Phone!)
-            .Select(g => g.OrderByDescending(x => handled.Contains(x.Client.Id)).ThenByDescending(x => x.Client.HasActivePolicy)
+            .Select(g => g.OrderByDescending(x => handled.Contains(x.Client.Id)).ThenBy(x => x.Client.IsProspect).ThenByDescending(x => x.Client.HasActivePolicy)
                 .ThenBy(x => x.Client.FullName, byName).ThenBy(x => x.Client.Id).First())
-            .OrderBy(x => x.Client.FullName, byName).Select(x => (x.Client, x.Phone!)).ToList();
+            .OrderBy(x => x.Client.IsProspect).ThenByDescending(x => x.Client.AskedContact)
+            .ThenBy(x => x.Client.FullName, byName).Select(x => (x.Client, x.Phone!)).ToList();
         return (chosen, withoutPhone, optedOut, eligible.Count - chosen.Count);
     }
 }
 
-public sealed record GetPostQueueQuery(Guid PostId) : IQuery<Result<PostQueueDto>>;
+/// <param name="Prospects">Inclui os prospects em aberto, depois dos clientes.</param>
+public sealed record GetPostQueueQuery(Guid PostId, bool Prospects = false) : IQuery<Result<PostQueueDto>>;
 
 public sealed class GetPostQueueHandler(
     ISocialPostRepository posts, ISocialDeliveryRepository deliveries, SocialBrandService brands, SocialOptions options,
-    ICurrentUser user, TimeProvider time) : IQueryHandler<GetPostQueueQuery, Result<PostQueueDto>>
+    ICurrentUser user, ModuleGate gate, TimeProvider time) : IQueryHandler<GetPostQueueQuery, Result<PostQueueDto>>
 {
     public async ValueTask<Result<PostQueueDto>> Handle(GetPostQueueQuery q, CancellationToken ct)
     {
@@ -103,8 +118,12 @@ public sealed class GetPostQueueHandler(
         }
 
         var broker = (await brands.GetAsync(ct)).Brand.Name;
-        var done = (await deliveries.ListAsync(post.Id, ct)).ToDictionary(d => d.ClientId);
-        var (clients, withoutPhone, optedOut, samePhone) = PostQueue.Select(await deliveries.ClientsAsync(ct), done.Keys.ToHashSet());
+        var done = (await deliveries.ListAsync(post.Id, ct)).ToDictionary(d => d.ContactId);
+        var handled = done.Keys.ToHashSet();
+        var clientList = await deliveries.ClientsAsync(ct);
+        IReadOnlyList<QueueClient> prospects = await gate.HasAsync(TenantModule.Growth, ct) ? await deliveries.ProspectsAsync(ct) : [];
+        var everyone = PostQueue.Select(clientList.Concat(prospects), handled);
+        var (clients, withoutPhone, optedOut, samePhone) = q.Prospects ? everyone : PostQueue.Select(clientList, handled);
         var link = PublicPostLink.ForMessage(options.PublicBaseUrl, post);
         var midnight = AppClock.BrazilToUtc(time.Today(), TimeOnly.MinValue);
         return new PostQueueDto(PostQueue.Body(post.Caption, link), link, PostQueue.SuggestedPerDay,
@@ -113,17 +132,19 @@ public sealed class GetPostQueueHandler(
             {
                 var d = done.GetValueOrDefault(x.Client.Id);
                 return new QueueClientDto(x.Client.Id, x.Client.FullName, x.Phone,
-                    PostQueue.Greeting(x.Client.Id, post.ScheduledFor.DayOfYear, x.Client.FullName, broker), x.Client.HasActivePolicy, d?.Status, d?.At);
+                    PostQueue.Greeting(x.Client.Id, post.ScheduledFor.DayOfYear, x.Client.FullName, broker, x.Client.IsCompany),
+                    x.Client.HasActivePolicy, d?.Status, d?.At, x.Client.IsProspect, x.Client.AskedContact);
             }).ToList(),
-            withoutPhone, optedOut, samePhone);
+            withoutPhone, optedOut, samePhone, everyone.Clients.Count(x => x.Client.IsProspect));
     }
 }
 
-/// <summary>O corretor confirmou o envio (ou pulou o cliente). Repetir a chamada nao duplica.</summary>
+/// <summary>O corretor confirmou o envio (ou pulou). Repetir a chamada nao duplica.</summary>
+/// <param name="ClientId">Id do cliente ou do prospect.</param>
 public sealed record MarkPostDeliveryCommand(Guid PostId, Guid ClientId, DeliveryStatus Status) : ICommand<Result>;
 
 public sealed class MarkPostDeliveryHandler(
-    ISocialPostRepository posts, IClientRepository clients, ISocialDeliveryRepository deliveries, IContactLogRepository logs,
+    ISocialPostRepository posts, IClientRepository clients, IProspectRepository prospects, ISocialDeliveryRepository deliveries, IContactLogRepository logs,
     IUserRepository users, ICurrentUser user, TimeProvider time, IUnitOfWork uow) : ICommandHandler<MarkPostDeliveryCommand, Result>
 {
     public async ValueTask<Result> Handle(MarkPostDeliveryCommand c, CancellationToken ct)
@@ -138,19 +159,28 @@ public sealed class MarkPostDeliveryHandler(
             return SocialErrors.NotApproved;
         }
 
-        if (await clients.GetByIdAsync(c.ClientId, ct) is not { } client)
+        var client = await clients.GetByIdAsync(c.ClientId, ct);
+        var prospect = client is null ? await prospects.GetByIdAsync(c.ClientId, ct) : null;
+        // Virou cliente com a fila aberta: o envio e do cliente.
+        if (prospect?.ConvertedClientId is { } convertedId)
+        {
+            (client, prospect) = (await clients.GetByIdAsync(convertedId, ct), null);
+        }
+
+        if (client is null && prospect is null)
         {
             return ClientErrors.NotFound(c.ClientId);
         }
 
-        if (!client.AcceptsMessages)
+        var contactId = client?.Id ?? prospect!.Id;
+        if (!(client?.AcceptsMessages ?? prospect!.AcceptsMessages))
         {
-            return Error.Conflict("WhatsApp.OptOut", "Este cliente pediu para não receber mensagens.");
+            return Error.Conflict("WhatsApp.OptOut", "Este contato pediu para não receber mensagens.");
         }
 
         var now = time.GetUtcNow();
         var sent = c.Status == DeliveryStatus.Sent;
-        if (await deliveries.GetAsync(post.Id, client.Id, ct) is { } existing)
+        if (await deliveries.GetAsync(post.Id, contactId, ct) is { } existing)
         {
             if (!sent || !existing.MarkSent(now, user.UserId))
             {
@@ -159,12 +189,14 @@ public sealed class MarkPostDeliveryHandler(
         }
         else
         {
-            deliveries.Add(SocialPostDelivery.Create(post.Id, client.Id, c.Status, now, user.UserId));
+            deliveries.Add(client is not null
+                ? SocialPostDelivery.Create(post.Id, client.Id, c.Status, now, user.UserId)
+                : SocialPostDelivery.ForProspect(post.Id, contactId, c.Status, now, user.UserId));
         }
 
         if (sent)
         {
-            await PostDeliveryLog.AddAsync(logs, users, user, client.Id, now, $"Post \"{post.Headline}\" enviado pelo WhatsApp.", ct);
+            await PostDeliveryLog.AddAsync(logs, users, user, prospect?.Id, client?.Id, now, $"Post \"{post.Headline}\" enviado pelo WhatsApp.", ct);
         }
 
         await uow.SaveChangesAsync(ct);
@@ -194,7 +226,7 @@ public sealed class UndoPostDeliveryHandler(
         deliveries.Remove(delivery);
         if (delivery.Status == DeliveryStatus.Sent)
         {
-            await PostDeliveryLog.AddAsync(logs, users, user, c.ClientId, time.GetUtcNow(),
+            await PostDeliveryLog.AddAsync(logs, users, user, delivery.ProspectId, delivery.ClientId, time.GetUtcNow(),
                 $"Registro do envio do post \"{post.Headline}\" desfeito.", ct);
         }
 
@@ -205,11 +237,11 @@ public sealed class UndoPostDeliveryHandler(
 
 internal static class PostDeliveryLog
 {
-    public static async Task AddAsync(IContactLogRepository logs, IUserRepository users, ICurrentUser user, Guid clientId,
+    public static async Task AddAsync(IContactLogRepository logs, IUserRepository users, ICurrentUser user, Guid? prospectId, Guid? clientId,
         DateTimeOffset now, string text, CancellationToken ct)
     {
         var name = user.UserId is { } uid ? (await users.GetByIdAsync(uid, ct))?.Name : null;
-        var log = ContactLog.Create(null, clientId, now, ContactChannel.WhatsApp, text, user.UserId, name);
+        var log = ContactLog.Create(prospectId, clientId, now, ContactChannel.WhatsApp, text, user.UserId, name);
         if (log.IsSuccess)
         {
             logs.Add(log.Value);

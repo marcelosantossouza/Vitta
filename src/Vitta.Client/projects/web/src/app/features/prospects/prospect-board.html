@@ -187,7 +187,11 @@
       @if (editing(); as p) {
         <p class="muted small" style="margin-top: -0.5rem">Etapa atual: <span class="badge badge--primary">{{ stageLabels[p.stage] }}</span>
           @if (p.nextFollowUpOn) { · próximo contato {{ p.nextFollowUpOn | isoDate }} }
-          @if (p.consentAt) { <span class="badge badge--success">Pediu contato em {{ p.consentAt | isoDate }}</span> }</p>
+          @if (p.consentAt) { <span class="badge badge--success">Pediu contato em {{ p.consentAt | isoDate }}</span> }
+          @if (!p.acceptsMessages) {
+            <span class="badge badge--warning">Não quer receber mensagens</span>
+            <button class="btn btn--sm btn--ghost" type="button" (click)="allowMessages(p)">Permitir de novo</button>
+          }</p>
       }
       <nav class="tabs dialog-tabs" role="tablist" aria-label="Seções do prospect">
         <button type="button" role="tab" [class.active]="tab() === 'summary'" [attr.aria-selected]="tab() === 'summary'" (click)="tab.set('summary')">Resumo</button>

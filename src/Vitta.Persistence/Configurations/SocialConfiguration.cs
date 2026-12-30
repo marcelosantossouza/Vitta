@@ -145,9 +145,12 @@ internal sealed class SocialPostDeliveryConfiguration : IEntityTypeConfiguration
         b.ToTable("social_post_deliveries");
         b.HasKey(x => x.Id);
         b.HasIndex(x => new { x.PostId, x.ClientId }).IsUnique();
+        b.HasIndex(x => new { x.PostId, x.ProspectId }).IsUnique();
+        b.Ignore(x => x.ContactId);
         b.HasIndex(x => new { x.TenantId, x.UserId, x.At });
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(10);
         b.HasOne<SocialPost>().WithMany().HasForeignKey(x => x.PostId).OnDelete(DeleteBehavior.Cascade);
         b.HasOne<Vitta.Domain.Clients.Client>().WithMany().HasForeignKey(x => x.ClientId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<Vitta.Domain.Prospects.Prospect>().WithMany().HasForeignKey(x => x.ProspectId).OnDelete(DeleteBehavior.Cascade);
     }
 }

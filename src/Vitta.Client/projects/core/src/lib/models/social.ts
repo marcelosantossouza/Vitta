@@ -214,7 +214,7 @@ export interface BirthdayDto {
   texts: string[];
 }
 
-/** Cliente na fila de envio de um post (#33). `phone` já vem no formato do wa.me. */
+/** Cliente ou prospect na fila de envio de um post (#33, #38). `phone` já vem no formato do wa.me. */
 export interface QueueClientDto {
   clientId: string;
   name: string;
@@ -225,6 +225,10 @@ export interface QueueClientDto {
   /** Nulo = ainda não enviado. */
   status: 'Sent' | 'Skipped' | null;
   at: string | null;
+  /** `clientId` é o id do prospect. */
+  isProspect: boolean;
+  /** Prospect que pediu contato pela página de captação. */
+  askedContact: boolean;
 }
 
 export interface PostQueueDto {
@@ -237,6 +241,8 @@ export interface PostQueueDto {
   withoutPhone: number;
   optedOut: number;
   samePhone: number;
+  /** Quantos prospects "Incluir prospects" acrescenta. */
+  prospectCount: number;
 }
 
 export interface WhatsAppAgendaDto {

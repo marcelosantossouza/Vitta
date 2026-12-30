@@ -51,6 +51,10 @@ export class ProspectsApi {
     return this.http.post<void>(`${this.baseUrl}/${id}/stage`, request);
   }
 
+  setMessages(id: string, accepts: boolean): Observable<void> {
+    return this.http.put<void>(`${this.baseUrl}/${id}/messages`, { accepts });
+  }
+
   convert(id: string, request: ConvertProspectRequest): Observable<{ clientId: string }> {
     return this.http.post<{ clientId: string }>(`${this.baseUrl}/${id}/convert`, request);
   }

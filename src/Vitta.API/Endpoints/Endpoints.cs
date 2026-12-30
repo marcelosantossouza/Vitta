@@ -150,6 +150,8 @@ internal static class ProspectEndpoints
             (await s.Send(new UpdateProspectCommand(id, i.Name, i.Phone, i.Email, i.Source, i.Notes, i.NextFollowUpOn, i.Profile), ct)).ToNoContent());
         g.MapPost("/{id:guid}/stage", async (Guid id, StageInput i, ISender s, CancellationToken ct) =>
             (await s.Send(new MoveProspectStageCommand(id, i.Stage, i.NextFollowUpOn), ct)).ToNoContent());
+        g.MapPut("/{id:guid}/messages", async (Guid id, SocialEndpoints.ClientMessagesInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new SetProspectMessagesCommand(id, i.Accepts), ct)).ToNoContent());
         g.MapPost("/{id:guid}/convert", async (Guid id, ConvertInput i, ISender s, CancellationToken ct) =>
             (await s.Send(new ConvertProspectCommand(id, i.Cpf, i.BirthDate), ct)).ToCreated("/api/clients", "clientId"));
         g.MapDelete("/{id:guid}", async (Guid id, ISender s, CancellationToken ct) => (await s.Send(new DeleteProspectCommand(id), ct)).ToNoContent())

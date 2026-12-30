@@ -2,6 +2,7 @@ using FluentValidation;
 using Mediator;
 using Vitta.Application.Abstractions.Persistence;
 using Vitta.Application.Abstractions.Queries;
+using Vitta.Application.Features.Social;
 using Vitta.Domain.Clients;
 using Vitta.Domain.Common;
 using Vitta.Domain.Prospects;
@@ -14,12 +15,13 @@ public sealed record ProspectDto(
     string? Phone2 = null, string? Address = null, string? City = null, string? State = null, string? ZipCode = null,
     DateOnly? BirthDate = null, string? Occupation = null, decimal? EstimatedSalary = null, decimal? Discounts = null,
     decimal? Loans = null, Guid? ImportId = null, string? Cnpj = null, string? LegalName = null, string? Activity = null,
-    string? CompanySize = null, DateOnly? OpenedOn = null, string? Cpf = null, DateTimeOffset? ConsentAt = null)
+    string? CompanySize = null, DateOnly? OpenedOn = null, string? Cpf = null, DateTimeOffset? ConsentAt = null,
+    bool AcceptsMessages = true)
 {
     public static ProspectDto From(Prospect p) =>
         new(p.Id, p.Name, p.Phone, p.Email, p.Source, p.Stage, p.NextFollowUpOn, p.Notes, p.ConvertedClientId, p.CreatedAt,
             p.Phone2, p.Address, p.City, p.State, p.ZipCode, p.BirthDate, p.Occupation, p.EstimatedSalary, p.Discounts, p.Loans,
-            p.ImportId, p.Cnpj, p.LegalName, p.Activity, p.CompanySize, p.OpenedOn, p.Cpf, p.ConsentAt);
+            p.ImportId, p.Cnpj, p.LegalName, p.Activity, p.CompanySize, p.OpenedOn, p.Cpf, p.ConsentAt, p.AcceptsMessages);
 }
 
 internal static class ProspectRules
@@ -141,6 +143,24 @@ public sealed class MoveProspectStageHandler(IProspectRepository prospects, IUni
     }
 }
 
+/// <summary>LGPD: o prospect aceita (ou nao) receber mensagens.</summary>
+public sealed record SetProspectMessagesCommand(Guid Id, bool Accepts) : ICommand<Result>;
+
+public sealed class SetProspectMessagesHandler(IProspectRepository prospects, IUnitOfWork uow) : ICommandHandler<SetProspectMessagesCommand, Result>
+{
+    public async ValueTask<Result> Handle(SetProspectMessagesCommand c, CancellationToken ct)
+    {
+        if (await prospects.GetByIdAsync(c.Id, ct) is not { } prospect)
+        {
+            return ProspectErrors.NotFound(c.Id);
+        }
+
+        prospect.SetAcceptsMessages(c.Accepts);
+        await uow.SaveChangesAsync(ct);
+        return Result.Success();
+    }
+}
+
 // ---- Converter em cliente ----
 public sealed record ConvertProspectCommand(Guid Id, string Cpf, DateOnly? BirthDate) : ICommand<Result<Guid>>;
 
@@ -149,7 +169,8 @@ internal sealed class ConvertProspectValidator : AbstractValidator<ConvertProspe
     public ConvertProspectValidator() => RuleFor(x => x.Cpf).NotEmpty().WithName("CPF");
 }
 
-public sealed class ConvertProspectHandler(IProspectRepository prospects, IClientRepository clients, IContactLogRepository contacts, IUnitOfWork uow)
+public sealed class ConvertProspectHandler(IProspectRepository prospects, IClientRepository clients, IContactLogRepository contacts,
+    ISocialDeliveryRepository deliveries, IUnitOfWork uow)
     : ICommandHandler<ConvertProspectCommand, Result<Guid>>
 {
     public async ValueTask<Result<Guid>> Handle(ConvertProspectCommand c, CancellationToken ct)
@@ -182,6 +203,13 @@ public sealed class ConvertProspectHandler(IProspectRepository prospects, IClien
         foreach (var log in await contacts.ListByProspectAsync(prospect.Id, ct))
         {
             log.MoveToClient(client.Value.Id);
+        }
+
+        // Posts ja recebidos e o pedido de nao receber mensagens tambem acompanham.
+        client.Value.SetAcceptsMessages(prospect.AcceptsMessages);
+        foreach (var delivery in await deliveries.ListByProspectAsync(prospect.Id, ct))
+        {
+            delivery.MoveToClient(client.Value.Id);
         }
 
         await uow.SaveChangesAsync(ct);

@@ -155,3 +155,5 @@ a.icon-btn { color: inherit; text-decoration: none; }
 .lock { margin-left: auto; opacity: 0.6; }
 .announcement--plan { background: var(--vt-warning-soft); color: var(--vt-text); align-items: center; }
 .announcement--danger { background: var(--vt-danger-soft); }
+
+.home { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: none; border-radius: 8px; }

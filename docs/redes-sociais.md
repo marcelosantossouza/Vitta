@@ -223,6 +223,7 @@ O WhatsApp entra como um canal **manual** dos posts ("WhatsApp (você envia)"): 
   Sugestão de pausa em 30 envios por dia (cautela nossa, não regra publicada pelo WhatsApp). Reabrir o post zera a fila.
 - **Miniatura:** `wa.me` não leva imagem, então a mensagem começa com o link da página pública do post (`/api/public/p/{código}`), que tem as
   etiquetas `og:` e uma miniatura própria em JPEG (foto na imagem toda e título grande, montada na hora; prévia na aba **WhatsApp** do editor). O final do link (`?a=`) muda com a arte, porque o WhatsApp guarda a miniatura de cada endereço. Só funciona com `Social__PublicBaseUrl` acessível pela internet (em localhost não aparece miniatura).
+  A caixa **Incluir prospects** acrescenta, depois dos clientes, os prospects em aberto com celular (primeiro quem pediu contato). Telefone que já é de cliente não repete, quem não quer mensagens fica de fora e o envio entra no histórico do prospect.
 - **Aniversários:** os clientes com data de nascimento aparecem no calendário. Cada um tem o cartão com a cor e o logo da corretora e a
   mensagem pronta (modelo editável pelo administrador com `{nome}`, `{corretora}` e `{idade}`). O envio fica no histórico do cliente e não repete no ano.
 - **Aniversário: texto e foto novos:** no cartão, **Gerar texto com IA** escreve outra mensagem (pedido opcional, ex.: "mais curta") só para aquele

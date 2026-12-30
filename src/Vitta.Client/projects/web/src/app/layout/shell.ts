@@ -38,6 +38,7 @@ interface NavGroup {
 })
 export class Shell {
   private readonly auth = inject(AuthService);
+  protected readonly homeUrl = this.auth.homeUrl;
 
   protected readonly menuOpen = signal(false);
   protected readonly user = this.auth.currentUser;

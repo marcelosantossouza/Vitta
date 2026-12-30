@@ -52,7 +52,7 @@ public class ContactTests
         _prospects.Add(p);
         await Handler().Handle(new RegisterContactCommand(p.Id, null, ContactChannel.Visit, "Visita", null, null, false), default);
 
-        var clientId = (await new ConvertProspectHandler(_prospects, _clients, _logs, new FakeUnitOfWork())
+        var clientId = (await new ConvertProspectHandler(_prospects, _clients, _logs, new FakeDeliveryRepository(), new FakeUnitOfWork())
             .Handle(new ConvertProspectCommand(p.Id, "529.982.247-25", null), default)).Value;
         await Handler().Handle(new RegisterContactCommand(p.Id, null, ContactChannel.Call, "Pós-venda", null, null, false), default);
 

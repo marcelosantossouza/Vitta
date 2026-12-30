@@ -76,6 +76,8 @@ export interface ProspectDto {
   cpf: string | null;
   /** Quando a pessoa pediu contato pela página de captação (consentimento). */
   consentAt: string | null;
+  /** Falso = pediu para não receber mensagens. */
+  acceptsMessages: boolean;
 }
 
 export type LeadKind = 'Any' | 'Person' | 'Company';

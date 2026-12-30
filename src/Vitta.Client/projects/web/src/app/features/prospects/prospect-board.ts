@@ -532,6 +532,13 @@ export class ProspectBoard {
     });
   }
 
+  protected allowMessages(p: ProspectDto): void {
+    this.api.setMessages(p.id, true).subscribe({
+      next: () => { this.editing.update(e => e && { ...e, acceptsMessages: true }); this.load(); },
+      error: err => this.toast.error(err, 'Não foi possível salvar.'),
+    });
+  }
+
   protected closeDialog(): void {
     this.dialog.set(null);
     this.busy.set(false);
