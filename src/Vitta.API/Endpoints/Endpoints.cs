@@ -39,7 +39,25 @@ internal static class AuthEndpoints
         g.MapGet("/me", async (ISender s, CancellationToken ct) => (await s.Send(new GetCurrentUserQuery(), ct)).ToOk()).RequireAuthorization();
         g.MapPost("/change-password", async (ChangePasswordCommand cmd, ISender s, CancellationToken ct) => (await s.Send(cmd, ct)).ToNoContent())
             .RequireAuthorization();
+
+        // Entrar com rosto ou digital (#39).
+        static string? Origin(HttpContext http) => http.Request.Headers.Origin.FirstOrDefault();
+        var pk = g.MapGroup("/passkeys");
+        pk.MapPost("/login/options", async (HttpContext http, ISender s, CancellationToken ct) =>
+            (await s.Send(new StartPasskeyLoginCommand(Origin(http)), ct)).ToOk()).AllowAnonymous().RequireRateLimiting(PasskeyRateLimit);
+        pk.MapPost("/login", async (PasskeyInput i, HttpContext http, ISender s, CancellationToken ct) =>
+            (await s.Send(new PasskeyLoginCommand(i.Ticket, i.Credential, Origin(http)), ct)).ToOk()).AllowAnonymous().RequireRateLimiting(PasskeyRateLimit);
+        pk.MapGet("/", async (ISender s, CancellationToken ct) => (await s.Send(new GetPasskeysQuery(), ct)).ToOk()).RequireAuthorization();
+        pk.MapPost("/options", async (HttpContext http, ISender s, CancellationToken ct) =>
+            (await s.Send(new StartPasskeyCommand(Origin(http)), ct)).ToOk()).RequireAuthorization();
+        pk.MapPost("/", async (PasskeyInput i, HttpContext http, ISender s, CancellationToken ct) =>
+            (await s.Send(new AddPasskeyCommand(i.Ticket, i.Credential, i.DeviceName, Origin(http)), ct)).ToCreated("/api/auth/passkeys")).RequireAuthorization();
+        pk.MapDelete("/{id:guid}", async (Guid id, ISender s, CancellationToken ct) =>
+            (await s.Send(new RemovePasskeyCommand(id), ct)).ToNoContent()).RequireAuthorization();
     }
+
+    public const string PasskeyRateLimit = "passkey";
+    public sealed record PasskeyInput(string Ticket, System.Text.Json.JsonElement Credential, string? DeviceName);
 }
 
 internal static class DashboardEndpoints

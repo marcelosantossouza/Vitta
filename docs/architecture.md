@@ -78,7 +78,10 @@ Se um dia for necessário: criar `MariaDbVittaDbContext` + `Migrations/MariaDb` 
 ## Autenticação
 
 - JWT (HMAC) gerado em `Infrastructure/Auth`; senha com o hasher do ASP.NET Core Identity (PBKDF2).
-- Todos os endpoints `/api/*` exigem token, exceto `POST /api/auth/login`.
+- Todos os endpoints `/api/*` exigem token, exceto `POST /api/auth/login` e `/api/auth/passkeys/login*`.
+- Rosto ou digital: passkey (WebAuthn, Fido2NetLib). O Vitta guarda só a chave pública. Vale para o domínio de `Email__AppUrl`
+  e subdomínios: **se o domínio mudar, cada pessoa ativa de novo** (a senha continua). Senha redefinida por um administrador
+  invalida os aparelhos já ativados.
 - O primeiro usuário é criado a partir de `Auth:SeedAdmin` se o banco não tiver nenhum.
 - Futuro: mais usuários (assistente), troca de senha, refresh token.
 

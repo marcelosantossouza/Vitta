@@ -31,6 +31,7 @@ public static class DependencyInjection
             .Validate(o => o.Key.Length >= 32, "Auth:Jwt:Key precisa ter ao menos 32 caracteres.")
             .ValidateOnStart();
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
+        services.AddSingleton<Vitta.Application.Features.Auth.IPasskeyService, PasskeyService>();
         services.AddSingleton<ITokenService, JwtTokenService>();
 
         services.AddSingleton(TimeProvider.System);

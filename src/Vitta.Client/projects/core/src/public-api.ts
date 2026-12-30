@@ -48,6 +48,7 @@ export * from './lib/api/billing-api';
 export * from './lib/api/account-api';
 
 export * from './lib/auth/auth.service';
+export * from './lib/auth/passkey.service';
 export * from './lib/auth/auth.interceptor';
 export * from './lib/auth/auth.guards';
 

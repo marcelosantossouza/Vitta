@@ -36,6 +36,8 @@ public sealed class TenantIsolationTests : IDisposable
     private static readonly Type[] Global =
     [
         typeof(Tenant), typeof(Insurer), typeof(User),
+        // Do usuario (que pode ser da equipe da Vitta, sem corretora) e lido antes de entrar: sempre buscado pelo dono.
+        typeof(Domain.Users.UserPasskey),
         // Area da Vitta: dados da plataforma (sem corretora), so o superadmin acessa.
         typeof(Domain.Platform.PlatformSettings), typeof(Domain.Platform.AuditEntry), typeof(Domain.Platform.Announcement),
         typeof(Domain.Platform.UsageCounter), typeof(Domain.Platform.LibraryTemplate), typeof(Domain.Platform.PlanUsage), typeof(Domain.Platform.Proposal),

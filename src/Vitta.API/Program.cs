@@ -63,6 +63,10 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy(PublicEndpoints.RateLimitPolicy, http => System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "desconhecido",
         _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(1) }));
+    // Sem login: folga para um escritorio inteiro atras do mesmo IP.
+    o.AddPolicy(AuthEndpoints.PasskeyRateLimit, http => System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "desconhecido",
+        _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions { PermitLimit = 40, Window = TimeSpan.FromMinutes(1) }));
 });
 
 // Atras do Caddy (rede interna do Docker): o IP real do visitante vem no X-Forwarded-For.

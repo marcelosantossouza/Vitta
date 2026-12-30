@@ -99,11 +99,21 @@ public sealed class User : AggregateRoot
     public static Result ValidatePassword(string? password) =>
         password is null || password.Length < MinPasswordLength ? UserErrors.WeakPassword : Result.Success();
 
+    /// <summary>Senha redefinida por outra pessoa: aparelhos com rosto/digital ativados antes disso deixam de valer.</summary>
+    public DateTimeOffset? PasskeysValidFrom { get; private set; }
+
+    public bool Trusts(UserPasskey passkey) => passkey.UserId == Id && (PasskeysValidFrom is not { } from || passkey.CreatedAt >= from);
+
     /// <param name="temporary">true quando um administrador define a senha por outra pessoa.</param>
     public void SetPasswordHash(string hash, bool temporary = false)
     {
         PasswordHash = hash;
         MustChangePassword = temporary;
+        if (temporary)
+        {
+            PasskeysValidFrom = DateTimeOffset.UtcNow;
+        }
+
         FailedLoginCount = 0;
         LockedUntil = null;
         Touch();

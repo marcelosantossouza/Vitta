@@ -2,10 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } 
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, startWith } from 'rxjs';
-import { AccountApi, AnnouncementDto, AuthService, BillingApi, LegalStatusDto, BillingDto, PlanApi, TenantPlanDto, PlatformSharedApi, SUPER_ADMIN_HOME, TenantModule, USER_ROLE_LABELS } from '@vitta/core';
+import { AccountApi, AnnouncementDto, AuthService, BillingApi, LegalStatusDto, BillingDto, PasskeyService, PlanApi, TenantPlanDto, PlatformSharedApi, SUPER_ADMIN_HOME, TenantModule, USER_ROLE_LABELS } from '@vitta/core';
 import { Icon, IconName } from '../shared/icon';
 import { BrandStore } from '../shared/brand-store';
 import { BrandWelcome } from './brand-welcome';
+import { PasskeySheet } from '../shared/passkey-sheet';
 import { LegalConsent } from './legal-consent';
 import { InstallApp, InstallHelp } from '../shared/install-app';
 import { Logo } from '../shared/logo';
@@ -30,7 +31,7 @@ interface NavGroup {
 
 @Component({
   selector: 'vt-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, Logo, BrandWelcome, LegalConsent, InstallHelp],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, Logo, BrandWelcome, LegalConsent, InstallHelp, PasskeySheet],
   host: { '[style.--vt-brand]': 'brandColor()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shell.html',
@@ -210,6 +211,14 @@ export class Shell {
   /** Instalar como app (celular ou navegador que ofereca). */
   protected readonly app = inject(InstallApp);
   protected readonly installHelp = signal(false);
+  /** Entrar com rosto ou digital (#39). */
+  protected readonly passkeys = inject(PasskeyService);
+  protected readonly passkeySheet = signal(false);
+
+  protected openPasskeys(): void {
+    this.closeMenu();
+    this.passkeySheet.set(true);
+  }
 
   protected async install(): Promise<void> {
     this.closeMenu();

@@ -9,7 +9,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const auth = inject(AuthService);
   const baseUrl = inject(API_BASE_URL);
   const isApiCall = req.url.startsWith(baseUrl);
-  const isLogin = req.url.endsWith('/auth/login');
+  const isLogin = req.url.endsWith('/auth/login') || req.url.includes('/auth/passkeys/login');
   const token = isApiCall && !isLogin ? auth.token : null;
 
   const request = token ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;

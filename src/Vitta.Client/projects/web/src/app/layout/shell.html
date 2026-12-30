@@ -70,6 +70,11 @@
       <strong>{{ user()?.name }}</strong>
       <small>{{ roleLabel() }} · {{ user()?.email }}</small>
     </div>
+    @if (!isSupport()) {
+      <button class="icon-btn" type="button" title="Entrar com rosto ou digital" aria-label="Entrar com rosto ou digital" (click)="openPasskeys()">
+        <vt-icon name="fingerprint" [size]="20" />
+      </button>
+    }
     <a class="icon-btn" routerLink="/trocar-senha" title="Trocar senha" aria-label="Trocar senha" (click)="closeMenu()">
       <vt-icon name="key" [size]="18" />
     </a>
@@ -84,6 +89,9 @@
   <div class="backdrop" (click)="closeMenu()"></div>
 }
 
+@if (passkeySheet()) {
+  <vt-passkey-sheet (closed)="passkeySheet.set(false)" />
+}
 @if (installHelp()) {
   <vt-install-help (closed)="installHelp.set(false)" />
 }
@@ -120,6 +128,14 @@
       <vt-icon name="megaphone" [size]="16" />
       <div><strong>{{ a.title }}</strong><p>{{ a.body }}</p></div>
       <button class="icon-btn" type="button" (click)="dismiss(a.id)" aria-label="Fechar aviso"><vt-icon name="x" [size]="16" /></button>
+    </div>
+  }
+  @if (passkeys.invite()) {
+    <div class="announcement" role="note">
+      <vt-icon name="fingerprint" [size]="18" />
+      <div><strong>Entre com rosto ou digital</strong><p>Sem digitar a senha neste celular.</p></div>
+      <button class="btn btn--sm" type="button" (click)="openPasskeys()">Ativar</button>
+      <button class="icon-btn" type="button" (click)="passkeys.dismiss()" aria-label="Fechar aviso"><vt-icon name="x" [size]="16" /></button>
     </div>
   }
   @if (app.invite()) {

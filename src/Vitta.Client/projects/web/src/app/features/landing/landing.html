@@ -42,6 +42,11 @@
       <div class="auth__mobile-brand"><vt-logo [size]="40" /></div>
       <h2>Bem-vindo de volta</h2>
       <p class="muted">Entre para acessar sua corretora.</p>
+      @if (passkeys.available() && passkeys.remembered()) {
+        <button class="btn btn--primary btn--block btn--lg" type="button" [disabled]="loading()" (click)="usePasskey()">
+          <vt-icon name="fingerprint" [size]="20" /> Entrar com rosto ou digital</button>
+        <p class="or muted">ou use a senha</p>
+      }
 
       <label class="field">
         E-mail
@@ -75,6 +80,10 @@
           Entrar <vt-icon name="arrow-right" [size]="18" />
         }
       </button>
+      @if (passkeys.available() && !passkeys.remembered()) {
+        <button class="btn  btn--block btn--lg" type="button" [disabled]="loading()" (click)="usePasskey()">
+          <vt-icon name="fingerprint" [size]="20" /> Entrar com rosto ou digital</button>
+      }
       <p class="signup-hint">Ainda não usa o Vitta? <a routerLink="/cadastro">Criar conta grátis</a></p>
     </form>
   </section>

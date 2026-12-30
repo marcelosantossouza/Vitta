@@ -11,6 +11,8 @@ Base: `/api`. JSON em camelCase. Enums trafegam como **string**. Datas `DateOnly
 | Método | Rota | Corpo | Resposta |
 |---|---|---|---|
 | POST | `/auth/login` | `{ email, password }` | 200 `LoginResponse` · 401 |
+| POST | `/auth/passkeys/login/options` → `/auth/passkeys/login` | `{ ticket, credential }` | 200 `LoginResponse` · 400 · 404 (sem login) |
+| GET/POST/DELETE | `/auth/passkeys`, `/auth/passkeys/options`, `/auth/passkeys/{id}` | aparelhos do usuário | 200/201/204 |
 | GET | `/auth/me` | — | 200 `UserDto` |
 
 ```ts

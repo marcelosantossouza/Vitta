@@ -412,3 +412,13 @@ internal sealed class ClientMessageRepository(VittaDbContext db) : Application.F
         return found.Count > 0;
     }
 }
+
+internal sealed class PasskeyRepository(VittaDbContext db) : Application.Features.Auth.IPasskeyRepository
+{
+    public Task<UserPasskey?> GetByCredentialAsync(string credentialId, CancellationToken ct = default) =>
+        db.UserPasskeys.FirstOrDefaultAsync(p => p.CredentialId == credentialId, ct);
+    public async Task<IReadOnlyList<UserPasskey>> ListAsync(Guid userId, CancellationToken ct = default) =>
+        await db.UserPasskeys.Where(p => p.UserId == userId).ToListAsync(ct);
+    public void Add(UserPasskey passkey) => db.UserPasskeys.Add(passkey);
+    public void Remove(UserPasskey passkey) => db.UserPasskeys.Remove(passkey);
+}

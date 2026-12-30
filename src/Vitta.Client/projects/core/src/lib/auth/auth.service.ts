@@ -92,6 +92,11 @@ export class AuthService {
     return this.api.login(request).pipe(tap(response => this.store(response)));
   }
 
+  /** Sessão obtida com rosto ou digital (PasskeyService). */
+  enter(response: LoginResponse): void {
+    this.store(response);
+  }
+
   /** Atualiza nome/perfil a partir da API (perfil pode ter mudado desde o login). */
   refreshUser(): void {
     if (!this.isAuthenticated()) return;
