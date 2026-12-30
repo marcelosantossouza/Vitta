@@ -114,9 +114,9 @@ const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
       border: 1px solid var(--vt-border); border-radius: var(--vt-radius-sm); background: var(--vt-surface);
       input { flex: 1; min-width: 180px; border: 0; outline: 0; padding: 0.25rem; background: transparent; min-height: 0; box-shadow: none; }
     }
-    .chip { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.2rem 0.3rem 0.2rem 0.6rem; border-radius: 999px;
+    .chip { display: inline-flex; align-items: center; gap: 0.25rem; max-width: 100%; min-width: 0; overflow-wrap: anywhere; padding: 0.2rem 0.3rem 0.2rem 0.6rem; border-radius: 999px;
       background: var(--vt-primary-soft); color: var(--vt-primary); font-size: 0.85rem; font-weight: 550; }
-    .chip__x { display: inline-grid; place-items: center; border: 0; background: transparent; color: inherit; cursor: pointer; padding: 2px; border-radius: 50%; }
+    .chip__x { display: inline-grid; place-items: center; flex: none; min-width: 32px; min-height: 32px; border: 0; background: transparent; color: inherit; cursor: pointer; padding: 2px; border-radius: 50%; }
     .time input { max-width: 160px; }
     .analysis { display: grid; gap: 0.3rem; padding-top: 0.8rem; border-top: 1px solid var(--vt-border); }
     code { font-size: 0.85em; }

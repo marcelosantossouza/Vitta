@@ -107,6 +107,7 @@ export class ProspectBoard {
     if (best !== this.activeIndex()) {
       this.activeIndex.set(best);
       (this.tabsEl()?.nativeElement.children[best] as HTMLElement | undefined)?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+      this.showStageTop();
     }
   }
 
@@ -116,6 +117,16 @@ export class ProspectBoard {
     if (!board || !col) return;
     this.activeIndex.set(index);
     board.scrollTo({ left: col.offsetLeft, behavior: 'smooth' });
+    this.showStageTop();
+  }
+
+  /** Cada etapa comeca do alto: com a pagina rolada, uma etapa com poucos cartoes apareceria vazia. */
+  private showStageTop(): void {
+    const board = this.boardEl()?.nativeElement;
+    const tabs = this.tabsEl()?.nativeElement;
+    if (!board || !tabs || !this.isMobile()) return;
+    const hidden = board.getBoundingClientRect().top - tabs.getBoundingClientRect().bottom;
+    if (hidden < 0) window.scrollBy({ top: hidden });
   }
 
   protected nextStage(p: ProspectDto): ProspectStage | null {

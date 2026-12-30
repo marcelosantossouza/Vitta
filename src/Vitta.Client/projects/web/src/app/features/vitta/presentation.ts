@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, HostListener, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, HostListener, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { ANALYSIS_FREQUENCY_LABELS, formatBrl, PlanCatalog, PlatformApi, policyLimitLabel, TENANT_MODULE_LABELS } from '@vitta/core';
 import { BarList, BarRow, ColumnChart, ColumnSeries, LineChart, LinePoint, SERIES_COLORS } from '../../shared/charts';
@@ -92,7 +92,15 @@ export class Presentation {
   protected readonly brl = (v: number) => formatBrl(Math.round(v));
   protected readonly brlK = (v: number) => `R$ ${Math.round(v / 1000)} mil`;
 
+  private readonly stage = viewChild<ElementRef<HTMLElement>>('stage');
+
   constructor() {
+    // Cada slide abre do comeco, mesmo que o anterior tenha sido rolado.
+    effect(() => {
+      this.index();
+      const el = this.stage()?.nativeElement;
+      if (el) el.scrollTop = 0;
+    });
     inject(PlatformApi).plans().subscribe({ next: d => this.catalog.set(d.catalog), error: () => undefined });
   }
 

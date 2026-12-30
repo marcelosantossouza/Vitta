@@ -30,6 +30,15 @@ function useWidth(initial = 600) {
   return width;
 }
 
+/**
+ * Deslocamento da dica: centrada no meio do grafico e encostada para dentro nas pontas. Assim ela nunca passa da borda
+ * (no celular, isso deixava a pagina inteira mais larga que a tela).
+ */
+export function tipShift(x: number, width: number): string {
+  const share = Math.min(1, Math.max(0, x / (width || 1)));
+  return `${-Math.round(share * 100)}%`;
+}
+
 /** Marcas "redondas" para o eixo (0, 500, 1.000...). */
 export function niceTicks(min: number, max: number, count = 4): number[] {
   if (!isFinite(min) || !isFinite(max)) return [0];
@@ -46,6 +55,9 @@ export function niceTicks(min: number, max: number, count = 4): number[] {
   if (ticks[ticks.length - 1] < max) ticks.push(ticks[ticks.length - 1] + step);
   return ticks;
 }
+
+/** Espaco (px) do valor escrito ao lado do ultimo ponto. */
+const fmtEnd = (text: string) => text.length * 7.2 + 12;
 
 export interface LinePoint {
   label: string;
@@ -76,11 +88,11 @@ export interface LinePoint {
           <circle [attr.cx]="g.points[i].x" [attr.cy]="g.points[i].y" r="5" [attr.fill]="color()" stroke="#fff" stroke-width="2" />
         }
         <circle [attr.cx]="g.last.x" [attr.cy]="g.last.y" r="4.5" [attr.fill]="color()" stroke="#fff" stroke-width="2" />
-        <text [attr.x]="g.last.x + 8" [attr.y]="g.last.y + 4" class="end">{{ format()(g.last.value) }}</text>
+        <text [attr.x]="g.endX" [attr.y]="g.endY" [attr.text-anchor]="g.narrow ? 'end' : 'start'" class="end">{{ format()(g.last.value) }}</text>
       </svg>
       @if (hover() !== null) {
           @let i = hover()!;
-        <div class="tip" [style.left.px]="g.points[i].x" [style.top.px]="g.top">
+        <div class="tip" [style.left.px]="g.points[i].x" [style.top.px]="g.top" [style.--shift]="tipShift(g.points[i].x, width())">
           <strong>{{ format()(g.points[i].value) }}</strong>
           <span><i [style.background]="color()"></i>{{ g.points[i].label }} · {{ seriesName() }}</span>
         </div>
@@ -91,8 +103,8 @@ export interface LinePoint {
     :host { display: block; position: relative; width: 100%; min-width: 0; contain: inline-size; }
     svg { display: block; overflow: visible; touch-action: pan-y; }
     .tick { font-size: 11px; fill: #666; font-variant-numeric: tabular-nums; }
-    .end { font-size: 12px; font-weight: 650; fill: #191919; }
-    .tip { position: absolute; transform: translate(-50%, -105%); pointer-events: none; background: #fff; border: 1px solid rgba(11,11,11,.1);
+    .end { font-size: 12px; font-weight: 650; fill: #191919; stroke: #fff; stroke-width: 3px; paint-order: stroke; }
+    .tip { position: absolute; transform: translate(var(--shift), -105%); pointer-events: none; background: #fff; border: 1px solid rgba(11,11,11,.1);
       box-shadow: 0 4px 14px rgba(0,0,0,.08); border-radius: 8px; padding: 0.35rem 0.55rem; font-size: 0.8rem; white-space: nowrap;
       display: grid; gap: 0.1rem; z-index: 2; }
     .tip span { color: #666; display: flex; align-items: center; gap: 0.35rem; }
@@ -109,6 +121,7 @@ export class LineChart {
   readonly height = input(220);
 
   protected readonly width = useWidth();
+  protected readonly tipShift = tipShift;
   protected readonly hover = signal<number | null>(null);
   protected readonly grid = GRID;
   protected readonly axis = AXIS;
@@ -127,8 +140,10 @@ export class LineChart {
     const min = ticks[0];
     const max = ticks[ticks.length - 1];
     const left = 64;
-    const right = w - 76;
-    const top = 12;
+    // Grafico estreito (celular): o valor final fica acima do ponto; ao lado ele passaria da borda do cartao.
+    const narrow = w < 480;
+    const right = narrow ? w - 18 : w - Math.max(76, fmtEnd(this.format()(values[values.length - 1])));
+    const top = narrow ? 26 : 12;
     const bottom = h - 28;
     const x = (i: number) => (pts.length === 1 ? (left + right) / 2 : left + (i * (right - left)) / (pts.length - 1));
     const y = (v: number) => bottom - ((v - min) / (max - min || 1)) * (bottom - top);
@@ -138,8 +153,10 @@ export class LineChart {
     // Rótulos do eixo X: no máximo ~1 a cada 56px.
     const every = Math.max(1, Math.ceil(pts.length / Math.max(1, Math.floor((right - left) / 56))));
     const showX = points.map((_, i) => (points.length - 1 - i) % every === 0); // ancorado no último mês
+    const last = points[points.length - 1];
     return {
-      left, right, top, bottom, points, line, area, showX, last: points[points.length - 1],
+      left, right, top, bottom, points, line, area, showX, last, narrow,
+      endX: narrow ? last.x + 14 : last.x + 8, endY: narrow ? last.y - 11 : last.y + 4,
       ticks: ticks.map(t => ({ value: t, y: y(t), text: fmt(t) })),
     };
   });
@@ -195,7 +212,7 @@ export interface ColumnSeries {
       </svg>
       @if (hover() !== null) {
           @let i = hover()!;
-        <div class="tip" [style.left.px]="g.columns[i].x" [style.top.px]="g.top">
+        <div class="tip" [style.left.px]="g.columns[i].x" [style.top.px]="g.top" [style.--shift]="tipShift(g.columns[i].x, width())">
           <span class="tip__title">{{ g.columns[i].label }}</span>
           @for (s of series(); track s.key) {
             <span class="tip__row"><i [style.background]="s.color"></i><strong>{{ format()(s.values[i]) }}</strong> {{ s.label }}</span>
@@ -213,7 +230,7 @@ export interface ColumnSeries {
     .legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; list-style: none; margin: 0 0 0.6rem; padding: 0; font-size: 0.8rem; color: #666; }
     .legend li { display: inline-flex; align-items: center; gap: 0.35rem; }
     .legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
-    .tip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; background: #fff; border: 1px solid rgba(11,11,11,.1);
+    .tip { position: absolute; transform: translate(var(--shift), -100%); pointer-events: none; background: #fff; border: 1px solid rgba(11,11,11,.1);
       box-shadow: 0 4px 14px rgba(0,0,0,.08); border-radius: 8px; padding: 0.4rem 0.6rem; font-size: 0.8rem; white-space: nowrap;
       display: grid; gap: 0.15rem; z-index: 2; }
     .tip__title { color: #666; }
@@ -233,6 +250,7 @@ export class ColumnChart {
   readonly labelLast = input(true);
 
   protected readonly width = useWidth();
+  protected readonly tipShift = tipShift;
   protected readonly hover = signal<number | null>(null);
   protected readonly grid = GRID;
   protected readonly axis = AXIS;

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, startWith } from 'rxjs';
@@ -7,6 +7,7 @@ import { Icon, IconName } from '../shared/icon';
 import { BrandStore } from '../shared/brand-store';
 import { BrandWelcome } from './brand-welcome';
 import { LegalConsent } from './legal-consent';
+import { InstallApp, InstallHelp } from '../shared/install-app';
 import { Logo } from '../shared/logo';
 
 interface NavItem {
@@ -29,7 +30,7 @@ interface NavGroup {
 
 @Component({
   selector: 'vt-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, Logo, BrandWelcome, LegalConsent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, Logo, BrandWelcome, LegalConsent, InstallHelp],
   host: { '[style.--vt-brand]': 'brandColor()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shell.html',
@@ -205,7 +206,22 @@ export class Shell {
     return role ? USER_ROLE_LABELS[role] : '';
   });
 
+  /** Instalar como app (celular ou navegador que ofereca). */
+  protected readonly app = inject(InstallApp);
+  protected readonly installHelp = signal(false);
+
+  protected async install(): Promise<void> {
+    this.closeMenu();
+    if (!(await this.app.install())) this.installHelp.set(true);
+  }
+
   constructor() {
+    this.app.enable();
+    // Voltar do celular troca a pagina: o menu nao pode continuar por cima.
+    effect(() => {
+      this.url();
+      this.menuOpen.set(false);
+    });
     // O perfil pode ter mudado desde o login (outro admin editou): busca o atual.
     this.auth.refreshUser();
     if (!this.auth.isSuperAdmin()) {

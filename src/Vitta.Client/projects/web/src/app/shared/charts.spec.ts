@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { compactBrl, shortMonth } from '../features/portfolio-dashboard/portfolio-dashboard';
-import { BarList, BarRow, ColumnChart, ColumnSeries, LineChart, LinePoint, niceTicks } from './charts';
+import { BarList, BarRow, ColumnChart, ColumnSeries, LineChart, LinePoint, niceTicks, tipShift } from './charts';
 
 @Component({
   imports: [LineChart, ColumnChart, BarList],
@@ -76,5 +76,16 @@ describe('charts', () => {
     const tip = el.querySelector('vt-column-chart .tip');
     expect(tip?.textContent).toContain('nov/26');
     expect(tip?.textContent).toContain('Entradas');
+  });
+});
+
+describe('tipShift', () => {
+  it('mantem a dica dentro do grafico em qualquer ponto', () => {
+    const [chart, tip] = [300, 160];
+    for (const x of [0, 40, 150, 280, 300]) {
+      const left = x + (parseFloat(tipShift(x, chart)) / 100) * tip;
+      expect(left).toBeGreaterThanOrEqual(-1);
+      expect(left + tip).toBeLessThanOrEqual(chart + 1);
+    }
   });
 });

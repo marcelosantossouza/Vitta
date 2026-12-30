@@ -106,7 +106,7 @@
 
   .quick { display: flex; align-items: center; gap: 0.25rem; width: 100%; margin-top: 0.15rem;
     .btn--icon { width: 40px; height: 40px; }
-    .move-btn { margin-left: auto; min-height: 36px; } }
+    .move-btn { order: -1; margin-right: auto; margin-left: 0; min-height: 40px; } }
 
   .fab {
     display: grid; place-items: center; position: fixed; right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom)); z-index: 20;

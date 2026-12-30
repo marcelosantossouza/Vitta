@@ -19,7 +19,7 @@ import { Logo } from '../../shared/logo';
   `,
   styles: `
     .top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem; max-width: 1120px; margin: 0 auto; }
-    nav { display: flex; align-items: center; gap: 1rem; a:not(.btn) { color: var(--vt-text); text-decoration: none; font-weight: 600; font-size: 0.92rem; } }
+    nav { display: flex; align-items: center; gap: 1rem; a:not(.btn) { display: inline-flex; align-items: center; min-height: 40px; color: var(--vt-text); text-decoration: none; font-weight: 600; font-size: 0.92rem; } }
     @media (max-width: 480px) { nav { gap: 0.7rem; } nav a:not(.btn):first-child { display: none; } }
   `,
 })

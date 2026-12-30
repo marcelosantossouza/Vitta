@@ -60,6 +60,10 @@
       </div>
     }
 
+    @if (app.available()) {
+      <button class="install" type="button" (click)="install()"><vt-icon name="download" [size]="18" /><span>Salvar como app</span></button>
+    }
+
   <div class="sidebar__user">
     <span class="avatar">{{ initials() }}</span>
     <div class="who">
@@ -80,6 +84,9 @@
   <div class="backdrop" (click)="closeMenu()"></div>
 }
 
+@if (installHelp()) {
+  <vt-install-help (closed)="installHelp.set(false)" />
+}
 @if (askBrand()) {
   <vt-brand-welcome (done)="brandAsked.set(true)" />
 }
@@ -113,6 +120,14 @@
       <vt-icon name="megaphone" [size]="16" />
       <div><strong>{{ a.title }}</strong><p>{{ a.body }}</p></div>
       <button class="icon-btn" type="button" (click)="dismiss(a.id)" aria-label="Fechar aviso"><vt-icon name="x" [size]="16" /></button>
+    </div>
+  }
+  @if (app.invite()) {
+    <div class="announcement" role="note">
+      <vt-icon name="download" [size]="16" />
+      <div><strong>Use o Vitta como app</strong><p>Abre em tela cheia, com ícone no celular.</p></div>
+      <button class="btn btn--sm" type="button" (click)="install()">Salvar</button>
+      <button class="icon-btn" type="button" (click)="app.dismiss()" aria-label="Fechar aviso"><vt-icon name="x" [size]="16" /></button>
     </div>
   }
   <router-outlet />

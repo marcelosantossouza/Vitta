@@ -123,21 +123,22 @@ interface Saved {
     </vt-sheet>
   `,
   styles: `
-    .queue { display: grid; gap: 0.9rem; p { margin: 0; } }
+    .queue { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9rem; p { margin: 0; } }
     .progress-head { display: flex; justify-content: space-between; gap: 0.75rem; span { white-space: nowrap; color: var(--vt-muted); } }
     progress { width: 100%; height: 8px; accent-color: #15803d; }
-    .who, .stop { display: grid; gap: 0.75rem; }
+    .who, .stop { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
     .name { display: block; font-size: 1.15rem; }
     .ask { font-weight: 600; }
     .message { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 0.875rem; margin: 0; padding: 0.75rem; max-height: 200px; overflow: auto;
       border-radius: 10px; background: var(--vt-surface-2); border: 1px solid var(--vt-border); }
     .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-    .big { width: 100%; justify-content: center; min-height: 48px; }
+    .big { width: 100%; justify-content: center; min-height: 48px; white-space: normal; overflow-wrap: anywhere; }
     .btn--wa { background: #15803d; border-color: #15803d; color: #fff; gap: 0.45rem; &:hover:not(:disabled) { background: #166534; } }
+    @media (pointer: coarse) { summary { padding: 0.6rem 0; } .link-btn { min-height: 38px; } }
     summary { cursor: pointer; font-weight: 600; font-size: 0.9rem; }
     details .field { margin: 0.6rem 0; }
     ul { list-style: none; margin: 0.5rem 0 0; padding: 0; max-height: 260px; overflow: auto; }
-    li { display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem 0; border-top: 1px solid var(--vt-border); span:first-child { flex: 1; min-width: 0; } }
+    li { display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem 0; border-top: 1px solid var(--vt-border); span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; } }
     .link-btn { border: 0; background: none; color: var(--vt-primary); font: inherit; font-size: 0.8125rem; font-weight: 600; cursor: pointer; padding: 0; }
     .finish { justify-self: start; }
   `,

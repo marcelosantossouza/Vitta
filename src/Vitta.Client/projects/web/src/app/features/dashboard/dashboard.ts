@@ -4,6 +4,7 @@ import { AuthService, DashboardApi, DashboardDto, occurrenceCategoryLabel, PROSP
 import { EmptyState } from '../../shared/empty-state';
 import { Icon } from '../../shared/icon';
 import { BrlPipe, ChangeTypePipe, IsoDatePipe, MonthPipe, PercentPipe, StagePipe } from '../../shared/pipes';
+import { MOBILE_QUERY, mediaQuery } from '../../shared/media';
 import { ToastService } from '../../shared/toast.service';
 
 @Component({
@@ -40,6 +41,18 @@ export class Dashboard {
     const max = Math.max(1, ...rows.map(r => r.count));
     return rows.map(r => ({ ...r, pct: (r.count / max) * 100 }));
   });
+
+  /** No celular a lista nao rola por dentro: mostra as primeiras e um botao para ver o resto. */
+  private readonly isMobile = mediaQuery(MOBILE_QUERY);
+  private readonly allFollowUps = signal(false);
+  protected readonly followUps = computed(() => {
+    const all = this.data()?.followUpsDue ?? [];
+    return this.isMobile() && !this.allFollowUps() ? all.slice(0, 8) : all;
+  });
+
+  protected showAllFollowUps(): void {
+    this.allFollowUps.set(true);
+  }
 
   protected readonly insurers = computed(() => {
     const d = this.data();

@@ -95,3 +95,11 @@ vt-whatsapp-help { display: block; margin-bottom: 1rem; }
 .row--bday { --st: #db2777; }
 .status--late { color: var(--vt-muted); }
 .status--wa { color: #15803d; }
+
+/* Calendario no celular: dias com largura legivel, deslizando para o lado dentro do cartao. */
+@media (max-width: 720px) {
+  .calendar { overflow-x: auto; grid-template-columns: repeat(7, minmax(108px, 1fr)); }
+  .day__add { min-width: 36px; min-height: 36px; }
+  .post, .bday, .special { min-height: 34px; }
+  .help-toggle { min-height: 40px; }
+}

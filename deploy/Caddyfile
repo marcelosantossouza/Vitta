@@ -22,6 +22,9 @@
 	}
 	handle {
 		root * /srv
+		# A pagina (sem extensao) e sempre conferida no servidor: o app salvo no celular pega a versao nova apos o deploy.
+		@page not path *.*
+		header @page Cache-Control no-cache
 		try_files {path} /index.html
 		file_server
 	}

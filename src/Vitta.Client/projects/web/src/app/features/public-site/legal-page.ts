@@ -32,7 +32,7 @@ import { PublicFooter, PublicHeader } from './public-chrome';
     :host { display: block; min-height: 100vh; background: var(--vt-bg); }
     .wrap { max-width: 860px; margin: 0 auto; padding: 1rem 1.25rem 2rem; display: grid; gap: 1rem; }
     .tabs-legal { display: flex; gap: 0.4rem; flex-wrap: wrap;
-      a { padding: 0.45rem 0.85rem; border-radius: 999px; text-decoration: none; color: var(--vt-muted); font-weight: 600; font-size: 0.9rem; border: 1px solid var(--vt-border); background: var(--vt-surface); }
+      a { padding: 0.6rem 0.85rem; border-radius: 999px; text-decoration: none; color: var(--vt-muted); font-weight: 600; font-size: 0.9rem; border: 1px solid var(--vt-border); background: var(--vt-surface); }
       a.on { background: var(--vt-primary); color: #fff; border-color: var(--vt-primary); } }
     .doc { padding: 1.6rem 1.8rem; line-height: 1.6;
       h1 { margin: 0; font-size: 1.8rem; letter-spacing: -0.02em; }

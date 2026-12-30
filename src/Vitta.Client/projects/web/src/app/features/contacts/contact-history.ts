@@ -101,6 +101,7 @@ export interface ContactRegistered {
     .item__body { flex: 1; min-width: 0; p { margin: 0.2rem 0 0; white-space: pre-line; font-size: 0.9rem; overflow-wrap: anywhere; } }
     .item__head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; strong { font-size: 0.875rem; } }
     .del { margin-left: auto; width: 26px; height: 26px; min-height: 0; }
+    @media (pointer: coarse) { .del { width: 40px; height: 40px; } }
     .empty { margin: 0; padding: 0.5rem 0; }
   `,
 })

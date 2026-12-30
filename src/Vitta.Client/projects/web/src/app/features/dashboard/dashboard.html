@@ -89,7 +89,7 @@
           <vt-empty-state icon="check" title="Tudo em dia" text="Nenhum contato pendente para hoje." />
         } @else {
           <ul class="list">
-            @for (p of d.followUpsDue; track p.id) {
+            @for (p of followUps(); track p.id) {
               <li>
                 <a [routerLink]="['/prospeccao']" [queryParams]="{ abrir: p.id }" class="list__main">
                   <strong>{{ p.name }}</strong>
@@ -102,6 +102,9 @@
               </li>
             }
           </ul>
+          @if (followUps().length < d.followUpsDue.length) {
+            <button class="btn btn--ghost btn--sm" type="button" (click)="showAllFollowUps()">Ver todos ({{ d.followUpsDue.length }})</button>
+          }
         }
       </section>
 

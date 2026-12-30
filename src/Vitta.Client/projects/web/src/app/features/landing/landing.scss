@@ -89,7 +89,7 @@ h1 {
 .password__toggle {
   position: absolute; right: 0.35rem; top: 50%; transform: translateY(-50%);
   border: 0; background: transparent; color: var(--vt-primary); font: inherit; font-size: 0.8rem;
-  font-weight: 600; padding: 0.4rem 0.6rem; cursor: pointer; border-radius: 8px;
+  font-weight: 600; padding: 0.4rem 0.6rem; min-height: 38px; cursor: pointer; border-radius: 8px;
   &:hover { background: var(--vt-primary-soft); }
 }
 

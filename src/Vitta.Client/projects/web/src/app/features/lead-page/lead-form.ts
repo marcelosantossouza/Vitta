@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { problemMessage, PublicApi } from '@vitta/core';
 import { Icon } from '../../shared/icon';
@@ -83,6 +83,7 @@ function maskPhone(value: string): string {
   `,
   styles: `
     :host { display: block; }
+    .field-error { color: var(--vt-danger); font-size: 0.8rem; font-weight: 500; }
     .lead-form { display: flex; flex-direction: column; gap: 1rem; }
     .sent { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; text-align: center; padding: 1rem 0;
       h2 { margin: 0; } p { margin: 0; } }
@@ -99,6 +100,7 @@ function maskPhone(value: string): string {
 })
 export class LeadForm {
   private readonly api = inject(PublicApi);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly brokerName = input.required<string>();
   readonly consentText = input.required<string>();
@@ -140,6 +142,10 @@ export class LeadForm {
   protected submit(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      // No celular o erro pode estar fora da tela: leva a pessoa ate o primeiro campo que falta.
+      const el = this.host.nativeElement.querySelector<HTMLElement>('input.ng-invalid, select.ng-invalid');
+      el?.scrollIntoView({ block: 'center' });
+      el?.focus({ preventScroll: true });
       return;
     }
     const v = this.form.getRawValue();

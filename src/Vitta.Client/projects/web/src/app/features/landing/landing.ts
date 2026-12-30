@@ -3,6 +3,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService, problemMessage } from '@vitta/core';
 import { Icon, IconName } from '../../shared/icon';
+import { InstallApp } from '../../shared/install-app';
 import { Logo } from '../../shared/logo';
 
 interface Feature {
@@ -38,6 +39,10 @@ export class Landing {
     { icon: 'trending-down', title: 'Alertas de saída', text: 'Suba a planilha mensal e veja quem entrou, saiu ou mudou.' },
     { icon: 'target', title: 'Prospecção', text: 'Funil de possíveis clientes com lembretes de follow-up.' },
   ];
+
+  constructor() {
+    inject(InstallApp).enable(); // da para salvar como app ja na tela de entrada
+  }
 
   protected submit(): void {
     if (this.form.invalid) {

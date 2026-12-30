@@ -102,7 +102,7 @@ import { ToastService } from '../../shared/toast.service';
   styles: `
     .lib-notes { display: block; margin-top: 0.2rem; max-width: 40rem; }
     .name { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; justify-content: flex-end; }
-    @media (min-width: 721px) { .name { justify-content: flex-start; } }
+    @media (min-width: 961px) { .name { justify-content: flex-start; } }
   `,
 })
 export class TemplateList {

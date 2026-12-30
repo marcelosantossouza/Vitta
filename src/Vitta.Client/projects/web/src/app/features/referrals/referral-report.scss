@@ -32,6 +32,17 @@ th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.03em; colo
 
 .print-only { display: none; }
 
+/* Celular: cada linha vira um cartao. So na tela: o PDF continua com a tabela. */
+@media screen and (max-width: 900px) {
+  table, tbody, tr { display: block; }
+  thead, td.bar-col { display: none; }
+  tr { padding: 0.5rem 0; border-bottom: 1px solid var(--vt-border); }
+  tr:last-child { border-bottom: 0; }
+  td { display: flex; justify-content: space-between; gap: 1rem; padding: 0.2rem 0.4rem; border: 0; text-align: right; overflow-wrap: anywhere; }
+  td[data-label]::before { content: attr(data-label); flex-shrink: 0; color: var(--vt-muted); font-size: 0.8rem; font-weight: 500; }
+  td.no-print { justify-content: flex-end; }
+}
+
 /* ---------- PDF (Imprimir > Salvar como PDF) ---------- */
 @media print {
   .no-print { display: none !important; }

@@ -30,11 +30,16 @@ import { ToastService } from './toast.service';
       box-shadow: var(--vt-shadow-lg); border-left: 4px solid var(--vt-primary);
       animation: toast-in 0.25s ease-out; font-size: 0.925rem;
     }
-    .toast span { flex: 1; }
+    .toast span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
     .toast--success { border-left-color: var(--vt-success); vt-icon { color: var(--vt-success); } }
     .toast--error { border-left-color: var(--vt-danger); vt-icon { color: var(--vt-danger); } }
     .toast--info vt-icon { color: var(--vt-primary); }
     .close { background: none; border: 0; padding: 0; cursor: pointer; color: var(--vt-muted); }
+    /* No celular os botoes das janelas ficam embaixo: o aviso vai para o topo. */
+    @media (max-width: 720px) {
+      .toasts { bottom: auto; top: calc(4.4rem + env(safe-area-inset-top)); left: 1rem; max-width: none; }
+      .close { display: grid; place-items: center; min-width: 40px; min-height: 40px; margin: -0.6rem -0.5rem -0.6rem 0; }
+    }
     @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   `,
 })

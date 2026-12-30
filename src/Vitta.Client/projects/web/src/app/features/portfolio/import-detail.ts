@@ -38,7 +38,7 @@ const percent = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
     td.wrap-anywhere { overflow-wrap: break-word; min-width: 7rem; }
     tr.extras-row { background: var(--vt-surface-2); }
     tr.extras-row td { text-align: left; padding: 0.6rem 1rem 0.8rem; }
-    @media (max-width: 720px) { tr.extras-row td { display: block; } }
+    @media (max-width: 960px) { tr.extras-row td { display: block; } }
     tr.extras-row td::before { content: none; }
     .extras { margin: 0; display: grid; gap: 0.25rem 1.25rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
       font-size: 0.85rem; overflow-wrap: anywhere; }

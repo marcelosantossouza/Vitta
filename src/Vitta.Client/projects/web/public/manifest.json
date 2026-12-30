@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "Vitta",
+  "short_name": "Vitta",
+  "description": "Gestão da sua corretora de seguros de vida",
+  "lang": "pt-BR",
+  "start_url": "/entrar",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0f2924",
+  "theme_color": "#0f2924",
+  "icons": [
+    { "src": "/icons/app-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/app-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/app-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

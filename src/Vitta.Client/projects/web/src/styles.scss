@@ -40,6 +40,11 @@ html, body {
   font-size: 15px;
 }
 
+/* O iPhone aumenta o texto sozinho ao deitar a tela: aqui ele fica no tamanho definido. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* Dois toques seguidos num botao nao dao zoom. O zoom com dois dedos continua. */
+body { touch-action: manipulation; }
+
 a { color: var(--vt-primary); }
 
 h1, h2, h3 { letter-spacing: -0.015em; margin: 0; }
@@ -214,14 +219,19 @@ table.responsive {
   .primary-cell { font-weight: 600; color: var(--vt-text); text-decoration: none; }
   a.primary-cell:hover { color: var(--vt-primary); }
 
-  @media (max-width: 720px) {
+  /* Vale ate o ponto em que o menu lateral some, e no celular deitado: a tabela inteira nao caberia. */
+  @media (max-width: 720px), screen and (max-width: 900px), screen and (max-width: 960px) and (pointer: coarse) {
+    /* Sem isso a tabela cresce ate o texto mais longo e corta os valores de todas as linhas. */
+    &, tbody { display: block; }
     thead { display: none; }
     tr { display: block; border-bottom: 1px solid var(--vt-border); padding: 0.6rem 0; }
     tbody tr:last-child { border-bottom: 0; }
-    td { display: flex; justify-content: space-between; align-items: center; gap: 1rem; border: 0; padding: 0.3rem 1rem; text-align: right; }
+    td { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.2rem 0.5rem; border: 0; padding: 0.3rem 1rem; text-align: right; overflow-wrap: anywhere; }
+    td > * { min-width: 0; }
+    td br { display: none; }
     td.num, td.actions { text-align: right; }
-    td::before { content: attr(data-label); color: var(--vt-muted); font-size: 0.8rem; text-align: left; font-weight: 500; }
-    td.actions { justify-content: flex-end; }
+    td::before { content: attr(data-label); margin-right: auto; color: var(--vt-muted); font-size: 0.8rem; text-align: left; font-weight: 500; }
+    td.actions { justify-content: flex-end; gap: 0.4rem; white-space: normal; }
     td.actions::before { content: none; }
   }
 }
@@ -312,6 +322,23 @@ a.kpi__hint { color: var(--vt-primary); font-weight: 550; }
 
 /* Some no celular (ex.: texto de botao que vira so icone) */
 @media (max-width: 720px) { .hide-mobile { display: none !important; } }
+
+/* ---------- Celular e tablet: a tela nao sai do enquadramento ---------- */
+/* Campo com letra menor que 16px faz o iPhone dar zoom ao tocar (e nao voltar). O !important vence os estilos das telas. */
+@media (max-width: 900px), (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']), select, textarea { font-size: 16px !important; }
+}
+/* Alvos de toque confortaveis para o dedo. */
+@media (pointer: coarse) {
+  .btn--sm, .btn--icon, .tabs button, .tabs a { min-height: 40px; }
+  .btn--icon { min-width: 40px; }
+  .chip, .stage-tab { min-height: 38px; }
+}
+
+/* Com janela ou menu aberto, o fundo nao rola junto. */
+html:has(.dialog-backdrop) { overflow: hidden; }
+@media (max-width: 900px) { html:has(.sidebar.open) { overflow: hidden; } }
+.dialog, .sidebar nav { overscroll-behavior: contain; }
 
 /* ---------- Impressao / PDF: so o conteudo da pagina ---------- */
 @media print {

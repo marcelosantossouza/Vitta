@@ -75,7 +75,7 @@ import { PublicFooter, PublicHeader } from './public-chrome';
     h1 { margin: 0; font-size: clamp(1.7rem, 4vw, 2.6rem); letter-spacing: -0.03em; }
     .lead { margin: 0; color: var(--vt-muted); font-size: 1.05rem; }
     .toggle { display: inline-flex; background: var(--vt-surface); border: 1px solid var(--vt-border); border-radius: 999px; padding: 4px; margin-top: 0.4rem;
-      button { border: 0; background: none; padding: 0.5rem 1rem; border-radius: 999px; font: inherit; font-weight: 600; cursor: pointer; color: var(--vt-muted); }
+      button { border: 0; background: none; padding: 0.5rem 1rem; min-height: 40px; border-radius: 999px; font: inherit; font-weight: 600; cursor: pointer; color: var(--vt-muted); }
       button.on { background: var(--vt-primary); color: #fff; .save { color: #d8f3eb; } }
       .save { font-size: 0.75rem; color: var(--vt-primary); margin-left: 0.25rem; } }
     .plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; align-items: stretch; }
@@ -88,8 +88,8 @@ import { PublicFooter, PublicHeader } from './public-chrome';
     .founder { display: flex; gap: 0.8rem; align-items: center; background: var(--vt-primary-soft); border-color: transparent; vt-icon { color: var(--vt-primary); flex-shrink: 0; } }
     .faq { display: grid; gap: 0.5rem; max-width: 760px; width: 100%; margin: 0 auto;
       h2 { font-size: 1.3rem; margin: 0 0 0.4rem; text-align: center; }
-      details { background: var(--vt-surface); border: 1px solid var(--vt-border); border-radius: var(--vt-radius-sm); padding: 0.8rem 1rem; }
-      summary { font-weight: 650; cursor: pointer; } p { margin: 0.5rem 0 0; color: var(--vt-muted); } }
+      details { background: var(--vt-surface); border: 1px solid var(--vt-border); border-radius: var(--vt-radius-sm); padding: 0.4rem 1rem; }
+      summary { padding: 0.4rem 0; font-weight: 650; cursor: pointer; } p { margin: 0.5rem 0 0; color: var(--vt-muted); } }
     @media (max-width: 900px) { .plans { grid-template-columns: 1fr; } }
   `,
 })

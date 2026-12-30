@@ -14,7 +14,7 @@
 .checklist li vt-icon { flex: none; margin-top: 2px; color: var(--vt-warning, #b45309); }
 .checklist li.ok vt-icon { color: var(--vt-success, #15803d); }
 
-.networks { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.networks { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
 .network {
   display: flex; flex-direction: column; gap: 0.5rem; padding: 0.9rem; border: 1px solid var(--vt-border);
   border-radius: 12px; background: var(--vt-surface-2);
@@ -27,7 +27,7 @@
 
 .guide-toggle {
   display: inline-flex; align-items: center; gap: 0.4rem; align-self: flex-start; border: 0; background: none;
-  color: var(--vt-primary); font: inherit; font-weight: 600; font-size: 0.875rem; cursor: pointer; padding: 0;
+  color: var(--vt-primary); font: inherit; font-weight: 600; font-size: 0.875rem; cursor: pointer; padding: 0; min-height: 40px;
   .rot { transform: rotate(180deg); }
 }
 .guide {

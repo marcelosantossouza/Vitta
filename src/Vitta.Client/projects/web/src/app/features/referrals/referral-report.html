@@ -68,11 +68,11 @@
           <tbody>
             @for (h of r.history; track h.month) {
               <tr [class.current]="h.month === r.month">
-                <td>{{ h.month | month }}</td>
-                <td class="num">{{ h.activeMembers }}</td>
-                <td class="num">{{ h.premium | brl }}</td>
-                <td class="num">{{ h.commission === null ? '—' : (h.commission | brl) }}</td>
-                <td class="num">{{ h.share === null ? '—' : (h.share | brl) }}</td>
+                <td data-label="Mês">{{ h.month | month }}</td>
+                <td class="num" data-label="Ativos">{{ h.activeMembers }}</td>
+                <td class="num" data-label="Prêmio">{{ h.premium | brl }}</td>
+                <td class="num" data-label="Comissão">{{ h.commission === null ? '—' : (h.commission | brl) }}</td>
+                <td class="num" [attr.data-label]="r.group.shareLabel">{{ h.share === null ? '—' : (h.share | brl) }}</td>
                 <td class="bar-col no-print"><span class="bar" [style.width.%]="(h.premium / maxShare()) * 100"></span></td>
               </tr>
             }
@@ -98,20 +98,20 @@
             <tbody>
               @for (m of r.members; track m.clientId) {
                 <tr>
-                  <td><a class="name" [routerLink]="['/clientes', m.clientId]">{{ m.name }}</a></td>
-                  <td>
+                  <td data-label="Nome"><a class="name" [routerLink]="['/clientes', m.clientId]">{{ m.name }}</a></td>
+                  <td data-label="Situação">
                     <span class="badge" [class.badge--success]="m.status === 'Ativo'" [class.badge--danger]="m.status === 'Cancelado'">{{ m.status }}</span>
                   </td>
-                  <td class="nowrap">{{ m.since | isoDate }}</td>
-                  <td>
+                  <td class="nowrap" data-label="Desde">{{ m.since | isoDate }}</td>
+                  <td data-label="Produto(s)">
                     @for (p of m.policies; track p.id) {
                       <span class="product">{{ p.productName }} <span class="muted">({{ p.insurerName }})</span>
                         @if (p.status !== 'Ativa') { <span class="badge" [class.badge--info]="p.status === 'Nova'" [class.badge--danger]="p.status === 'Cancelada'">{{ p.status }}</span> }</span>
                     } @empty { <span class="muted">—</span> }
                   </td>
                   @if (showValues()) {
-                    <td class="num nowrap">{{ m.monthlyPremium | brl }}</td>
-                    <td class="num nowrap">{{ (m.importedCommission ?? m.monthlyCommission) === null ? '—' : ((m.importedCommission ?? m.monthlyCommission) | brl) }}</td>
+                    <td class="num nowrap" data-label="Prêmio">{{ m.monthlyPremium | brl }}</td>
+                    <td class="num nowrap" data-label="Comissão">{{ (m.importedCommission ?? m.monthlyCommission) === null ? '—' : ((m.importedCommission ?? m.monthlyCommission) | brl) }}</td>
                   }
                   <td class="no-print">
                     <button class="btn btn--ghost btn--icon btn--sm" type="button" (click)="removeMember(m.clientId, m.name)" [attr.aria-label]="'Tirar ' + m.name"><vt-icon name="x" [size]="14" /></button>

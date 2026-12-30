@@ -29,11 +29,11 @@ h4 { margin: 0.4rem 0 0; font-size: 0.85rem; color: var(--vt-muted); font-weight
 .bullets { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.7rem; font-size: 1.05rem;
   li { padding-left: 1.6rem; position: relative; line-height: 1.45; }
   li::before { content: ''; position: absolute; left: 0; top: 0.45em; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--vt-primary); opacity: 0.85; } }
-.screen { display: grid; gap: 0.7rem; box-shadow: 0 24px 60px -24px rgba(11, 79, 66, 0.35); padding: 1rem 1.1rem 1.2rem; min-width: 0; }
+.screen { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.7rem; box-shadow: 0 24px 60px -24px rgba(11, 79, 66, 0.35); padding: 1rem 1.1rem 1.2rem; min-width: 0; }
 .screen__head { display: flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; color: var(--vt-muted); font-weight: 600;
   .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--vt-border); } span:last-child { margin-left: 0.5rem; } }
 .screen .kpis { grid-template-columns: 1fr 1fr; }
-.mini-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; font-variant-numeric: tabular-nums;
+.mini-table { display: block; overflow-x: auto; width: 100%; border-collapse: collapse; font-size: 0.8rem; font-variant-numeric: tabular-nums;
   th, td { padding: 0.3rem 0.4rem; text-align: right; border-bottom: 1px solid var(--vt-border); }
   th:first-child { text-align: left; font-weight: 500; white-space: nowrap; }
   .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 0.4rem; vertical-align: -1px; } }
@@ -58,7 +58,8 @@ h4 { margin: 0.4rem 0 0; font-size: 0.85rem; color: var(--vt-muted); font-weight
   strong { width: 38px; height: 38px; border-radius: 50%; background: var(--vt-primary); color: #fff; display: grid; place-items: center; flex-shrink: 0; } }
 .nav { display: flex; align-items: center; justify-content: center; gap: 1rem; padding: 0.7rem 1rem 1rem; }
 .dots { display: flex; gap: 0.4rem; flex-wrap: wrap; justify-content: center;
-  button { width: 9px; height: 9px; border-radius: 50%; border: 0; padding: 0; background: rgba(15, 110, 92, 0.22); cursor: pointer; }
+  button { position: relative; width: 9px; height: 9px; border-radius: 50%; border: 0; padding: 0; background: rgba(15, 110, 92, 0.22); cursor: pointer; }
+  button::after { content: ''; position: absolute; inset: -14px -4px; } /* area de toque maior, mesmo desenho */
   button.active { background: var(--vt-primary); width: 24px; border-radius: 5px; } }
 @media (max-width: 1000px) {
   .four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
