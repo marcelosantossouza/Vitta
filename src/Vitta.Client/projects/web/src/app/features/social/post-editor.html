@@ -29,10 +29,12 @@
       <div class="tabs" role="tablist" aria-label="Formato da arte">
         <button type="button" [class.active]="variant() === 'Feed'" (click)="variant.set('Feed')">Instagram/Facebook</button>
         <button type="button" [class.active]="variant() === 'Google'" (click)="variant.set('Google')">Google</button>
+        <button type="button" [class.active]="variant() === 'Link'" (click)="variant.set('Link')">WhatsApp</button>
       </div>
-      <div class="art__frame" [class.art__frame--google]="variant() === 'Google'">
+      <div class="art__frame" [class.art__frame--google]="variant() !== 'Feed'">
         @if (artUrl(); as src) { <img [src]="src" alt="Prévia da arte do post" /> } @else { <div class="skeleton"></div> }
       </div>
+      @if (variant() === 'Link') { <span class="hint">É assim que a imagem aparece na conversa em "Enviar para clientes".</span> }
       <span class="hint">A arte usa o logo, a cor e o SUSEP do Site da corretora.</span>
 
       @if (current(); as p) {

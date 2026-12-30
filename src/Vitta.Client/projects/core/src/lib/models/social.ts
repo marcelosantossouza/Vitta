@@ -8,7 +8,7 @@ export type SocialPostStatus =
   | 'Draft' | 'Approved' | 'Publishing' | 'Published' | 'PartiallyPublished' | 'Failed' | 'Discarded' | 'Expired';
 export type SocialTargetStatus = 'Pending' | 'Publishing' | 'Published' | 'Failed';
 export type SocialAccountStatus = 'Active' | 'NeedsReconnect';
-export type PostArtVariant = 'Feed' | 'Google';
+export type PostArtVariant = 'Feed' | 'Google' | 'Link';
 export type Weekday = 'Sunday' | 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday';
 
 export const SOCIAL_CHANNELS: SocialChannel[] = ['Instagram', 'Facebook', 'GoogleBusiness', 'WhatsApp'];

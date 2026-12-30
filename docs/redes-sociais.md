@@ -176,6 +176,7 @@ A Vitta **não vê nem guarda a senha** da rede, só a autorização (cifrada). 
 - Autorização vencida ou revogada: a conta fica **Precisa reconectar**, um aviso aparece no calendário
   e em Configurações, e os posts daquela rede esperam a reconexão.
 - Rascunho cujo horário passa sem aprovação **expira** (não é publicado). É só escolher outra data e aprovar.
+- Enquanto o post não saiu em nenhuma rede, a arte segue o desenho e a marca atuais, sem precisar reabrir; depois de publicado, fica a que saiu.
 - A arte é gravada no momento da aprovação. Editar o texto depois tira a aprovação, para que ninguém
   publique uma versão que não foi revisada.
 - Opcional: **gerar rascunhos automaticamente** (uma vez por dia, mantendo N dias à frente). Continuam
@@ -221,7 +222,7 @@ O WhatsApp entra como um canal **manual** dos posts ("WhatsApp (você envia)"): 
   por post e cliente e entra no histórico. Quem não quer mensagens ou está sem celular fica fora, e telefone repetido recebe uma vez.
   Sugestão de pausa em 30 envios por dia (cautela nossa, não regra publicada pelo WhatsApp). Reabrir o post zera a fila.
 - **Miniatura:** `wa.me` não leva imagem, então a mensagem começa com o link da página pública do post (`/api/public/p/{código}`), que tem as
-  etiquetas `og:` e a arte em JPEG. Só funciona com `Social__PublicBaseUrl` acessível pela internet (em localhost não aparece miniatura).
+  etiquetas `og:` e uma miniatura própria em JPEG (foto na imagem toda e título grande, montada na hora; prévia na aba **WhatsApp** do editor). O final do link (`?a=`) muda com a arte, porque o WhatsApp guarda a miniatura de cada endereço. Só funciona com `Social__PublicBaseUrl` acessível pela internet (em localhost não aparece miniatura).
 - **Aniversários:** os clientes com data de nascimento aparecem no calendário. Cada um tem o cartão com a cor e o logo da corretora e a
   mensagem pronta (modelo editável pelo administrador com `{nome}`, `{corretora}` e `{idade}`). O envio fica no histórico do cliente e não repete no ano.
 - **Aniversário: texto e foto novos:** no cartão, **Gerar texto com IA** escreve outra mensagem (pedido opcional, ex.: "mais curta") só para aquele

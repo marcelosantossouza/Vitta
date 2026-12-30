@@ -321,7 +321,7 @@ internal static class SocialPostActions
 
 // ---------- Arte ----------
 
-/// <summary>Arte do post para o editor: gravada (se aprovado e atual) ou montada na hora com a marca atual.</summary>
+/// <summary>Arte do post para o editor e o WhatsApp: a gravada, se ja saiu em alguma rede; senao, montada na hora.</summary>
 public sealed record GetSocialPostArtQuery(Guid Id, PostArtVariant Variant) : IQuery<byte[]?>;
 
 public sealed class GetSocialPostArtHandler(ISocialPostRepository posts, SocialBrandService brands, SocialArtService art)
@@ -334,8 +334,7 @@ public sealed class GetSocialPostArtHandler(ISocialPostRepository posts, SocialB
             return null;
         }
 
-        if (post.Status != SocialPostStatus.Draft && post.Status != SocialPostStatus.Expired
-            && await posts.GetImageAsync(post.Id, q.Variant, ct) is { } stored && stored.ArtVersion == post.ArtVersion)
+        if (SocialArtService.IsFrozen(post) && await posts.GetImageAsync(post.Id, q.Variant, ct) is { } stored && stored.ArtVersion == post.ArtVersion)
         {
             return stored.Data;
         }

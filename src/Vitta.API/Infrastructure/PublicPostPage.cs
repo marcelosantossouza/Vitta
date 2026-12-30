@@ -12,7 +12,7 @@ internal static class PublicPostPage
     public static string Render(PublicPostDto p)
     {
         static string H(string? s) => HtmlEncoder.Default.Encode(s ?? string.Empty);
-        var image = $"{p.Url}/arte.jpg?v={p.ArtVersion}";
+        var image = $"{p.Url}/arte.jpg?v={p.ArtVersion}.{PublicPostLink.Design}";
         var summary = p.Subtitle ?? (p.Caption.Length > 160 ? p.Caption[..160].TrimEnd() + "…" : p.Caption);
         var site = p.SiteUrl is null ? string.Empty : $"<a class=\"btn\" href=\"{H(p.SiteUrl)}\">Falar com {H(p.BrokerName)}</a>";
         return $$"""
@@ -31,13 +31,15 @@ internal static class PublicPostPage
             <meta property="og:url" content="{{H(p.Url)}}">
             <meta property="og:image" content="{{H(image)}}">
             <meta property="og:image:type" content="image/jpeg">
+            <meta property="og:image:width" content="1200">
+            <meta property="og:image:height" content="900">
             <meta name="twitter:card" content="summary_large_image">
             <style>
-            body { margin: 0; background: #f2f5f4; color: #16211e; font: 17px/1.55 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+            body { margin: 0; background: #f2f5f4; color: #16211e; font: 19px/1.55 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
             main { max-width: 600px; margin: 0 auto; background: #fff; min-height: 100vh; }
             img { display: block; width: 100%; height: auto; }
             .txt { padding: 20px; }
-            h1 { font-size: 1.4rem; line-height: 1.25; margin: 0 0 12px; }
+            h1 { font-size: 1.6rem; line-height: 1.25; margin: 0 0 12px; }
             p { white-space: pre-line; margin: 0 0 20px; overflow-wrap: anywhere; }
             .btn { display: block; text-align: center; padding: 14px; border-radius: 10px; background: #16211e; color: #fff; font-weight: 600; text-decoration: none; }
             footer { margin-top: 20px; font-size: .85rem; color: #66756f; }

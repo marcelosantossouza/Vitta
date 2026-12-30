@@ -23,9 +23,11 @@ internal sealed class PostArtRenderer : IPostArtRenderer
     private static readonly Layout Feed = new(1080, 1350, 72, 108, 60, 5, 50, 164, 0.30f);
     private static readonly Layout Google = new(1200, 900, 64, 92, 52, 4, 44, 138, 0.36f);
 
+    private static readonly Layout Link = new(1200, 900, 56, 128, 76, 2, 40, 0, 0);
+
     public byte[] Render(PostArtSpec spec, PostArtVariant variant)
     {
-        var l = variant == PostArtVariant.Google ? Google : Feed;
+        var l = variant switch { PostArtVariant.Google => Google, PostArtVariant.Link => Link, _ => Feed };
         var accent = ParseColor(spec.Brand.AccentColor);
         using var photo = spec.Photo is { Length: > 0 } photoBytes ? SKImage.FromEncodedData(photoBytes) : null;
         var light = Luminance(accent) > 0.55; // fundo claro -> texto escuro
@@ -34,6 +36,12 @@ internal sealed class PostArtRenderer : IPostArtRenderer
         var info = new SKImageInfo(l.Width, l.Height, SKColorType.Rgba8888, SKAlphaType.Premul);
         using var surface = SKSurface.Create(info);
         var c = surface.Canvas;
+
+        if (variant == PostArtVariant.Link)
+        {
+            DrawLink(c, spec, l, photo, accent);
+            return Encode(surface);
+        }
 
         if (photo is not null)
         {
@@ -113,8 +121,20 @@ internal sealed class PostArtRenderer : IPostArtRenderer
         surface.Canvas.Clear(SKColors.White);
         surface.Canvas.DrawImage(source, new SKRect(0, 0, info.Width, info.Height), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
         using var image = surface.Snapshot();
-        using var data = image.Encode(SKEncodedImageFormat.Jpeg, 82);
-        return data.ToArray();
+
+        // O WhatsApp ignora miniatura pesada: baixa a qualidade ate ficar leve.
+        byte[] jpg = [];
+        foreach (var quality in new[] { 84, 74, 64, 50 })
+        {
+            using var data = image.Encode(SKEncodedImageFormat.Jpeg, quality);
+            jpg = data.ToArray();
+            if (jpg.Length <= 280_000)
+            {
+                break;
+            }
+        }
+
+        return jpg;
     }
 
     private static void DrawBackground(SKCanvas c, Layout l, SKColor accent)
@@ -212,6 +232,73 @@ internal sealed class PostArtRenderer : IPostArtRenderer
         }
 
         DrawFooter(c, spec.Brand, l, footerTop);
+    }
+
+    /// <summary>
+    /// Miniatura do link no WhatsApp (#37): aparece pequena na conversa e o WhatsApp ja escreve o titulo e o subtitulo
+    /// embaixo. Por isso a foto ocupa a imagem inteira, com o titulo bem grande e uma linha com o nome e o SUSEP.
+    /// </summary>
+    private static void DrawLink(SKCanvas c, PostArtSpec spec, Layout l, SKImage? photo, SKColor accent)
+    {
+        var maxWidth = l.Width - 2 * l.Margin;
+        var size = l.HeadlineMax;
+        using var font = new SKFont(Bold.Value, size);
+        var lines = Wrap(spec.Headline, font, maxWidth);
+        while (lines.Count > l.HeadlineLines && size > l.HeadlineMin)
+        {
+            size -= 4;
+            font.Size = size;
+            lines = Wrap(spec.Headline, font, maxWidth);
+        }
+
+        lines = Clip(lines, 3, font, maxWidth);
+        var lineHeight = size * 1.1f;
+        var brandY = l.Height - l.Margin * 0.7f;
+        var textTop = brandY - l.Subtitle * 1.5f - lines.Count * lineHeight;
+
+        SKColor ink;
+        if (photo is null)
+        {
+            DrawBackground(c, l, accent);
+            ink = Luminance(accent) > 0.55 ? new SKColor(0x1f, 0x29, 0x37) : SKColors.White;
+        }
+        else
+        {
+            var scale = Math.Max((float)l.Width / photo.Width, (float)l.Height / photo.Height);
+            var (w, h) = (photo.Width * scale, photo.Height * scale);
+            var top = (l.Height - h) * 0.35f;
+            c.DrawImage(photo, new SKRect((l.Width - w) / 2, top, (l.Width + w) / 2, top + h), new SKSamplingOptions(SKCubicResampler.Mitchell));
+
+            // So atras do texto; o resto da foto fica sem nada por cima.
+            var dark = Luminance(accent) > 0.4 ? new SKColor(0x11, 0x18, 0x27) : Shade(accent, 0.3f);
+            var from = textTop - l.Height * 0.12f;
+            using var fade = new SKPaint
+            {
+                Shader = SKShader.CreateLinearGradient(new SKPoint(0, from), new SKPoint(0, l.Height),
+                    [dark.WithAlpha(0), dark.WithAlpha(185), dark.WithAlpha(235)], [0f, 0.35f, 1f], SKShaderTileMode.Clamp),
+            };
+            c.DrawRect(0, from, l.Width, l.Height - from, fade);
+            ink = SKColors.White;
+        }
+
+        if (spec.Logo is { Length: > 0 })
+        {
+            DrawLogo(c, spec, l, l.Margin * 0.7f, ink, 0.85f);
+        }
+
+        using var paint = new SKPaint { Color = ink, IsAntialias = true };
+        var y = textTop;
+        foreach (var line in lines)
+        {
+            y += lineHeight;
+            c.DrawText(line, l.Margin, y - size * 0.2f, SKTextAlign.Left, font, paint);
+        }
+
+        // O numero do SUSEP nunca e cortado: se nao couber, encurta o nome.
+        using var brandFont = new SKFont(Medium.Value, l.Subtitle);
+        var susep = string.IsNullOrWhiteSpace(spec.Brand.Susep) ? string.Empty : $" · SUSEP nº {spec.Brand.Susep!.Trim()}";
+        var name = Ellipsize(spec.Brand.Name, brandFont, maxWidth - brandFont.MeasureText(susep));
+        c.DrawText(name + susep, l.Margin, brandY, SKTextAlign.Left, brandFont, paint);
     }
 
     /// <summary>Limita as linhas; a ultima ganha reticencias quando sobra texto.</summary>

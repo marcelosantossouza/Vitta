@@ -6,14 +6,14 @@ import { debounceTime, distinctUntilChanged, merge, Subject, switchMap, map } fr
 import { EmptyState } from '../../shared/empty-state';
 import { Icon } from '../../shared/icon';
 import { BookKpis } from '../../shared/book-kpis';
-import { BrlPipe, PercentPipe } from '../../shared/pipes';
+import { BrlPipe, PercentPipe, PhonePipe } from '../../shared/pipes';
 import { ToastService } from '../../shared/toast.service';
 
 const PAGE_SIZE = 20;
 
 @Component({
   selector: 'vt-client-list',
-  imports: [RouterLink, Icon, EmptyState, BrlPipe, PercentPipe, BookKpis],
+  imports: [RouterLink, Icon, EmptyState, BrlPipe, PercentPipe, PhonePipe, BookKpis],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './client-list.html',
 })

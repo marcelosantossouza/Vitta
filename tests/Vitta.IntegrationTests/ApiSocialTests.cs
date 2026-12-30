@@ -650,7 +650,7 @@ public sealed class ApiSocialTests : IClassFixture<ApiSocialTests.Api>
         Assert.Contains("Ana", clients[0].GetProperty("greeting").GetString());
         Assert.Equal(1, q.GetProperty("samePhone").GetInt32());
         Assert.Equal(1, q.GetProperty("withoutPhone").GetInt32());
-        Assert.StartsWith($"https://vitta.test{page}\n\n", q.GetProperty("body").GetString());
+        Assert.StartsWith($"https://vitta.test{page}?a={PublicPostLink.Design}.1\n\n", q.GetProperty("body").GetString());
 
         // Confirmar duas vezes conta uma; pular nao conta como envio.
         for (var i = 0; i < 2; i++)
@@ -677,7 +677,7 @@ public sealed class ApiSocialTests : IClassFixture<ApiSocialTests.Api>
         // Pagina publica, sem login: etiquetas da miniatura, SUSEP e arte leve.
         var html = await Client().GetStringAsync(page);
         Assert.Contains("property=\"og:title\"", html);
-        Assert.Contains($"{page}/arte.jpg?v=1", html);
+        Assert.Contains($"{page}/arte.jpg?v=1.{PublicPostLink.Design}", html);
         Assert.Contains("202012345", html);
         var jpg = await Client().GetAsync($"{page}/arte.jpg");
         Assert.Equal("image/jpeg", jpg.Content.Headers.ContentType!.MediaType);

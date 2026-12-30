@@ -105,7 +105,7 @@ public sealed class GetPostQueueHandler(
         var broker = (await brands.GetAsync(ct)).Brand.Name;
         var done = (await deliveries.ListAsync(post.Id, ct)).ToDictionary(d => d.ClientId);
         var (clients, withoutPhone, optedOut, samePhone) = PostQueue.Select(await deliveries.ClientsAsync(ct), done.Keys.ToHashSet());
-        var link = PublicPostLink.For(options.PublicBaseUrl, post.Id);
+        var link = PublicPostLink.ForMessage(options.PublicBaseUrl, post);
         var midnight = AppClock.BrazilToUtc(time.Today(), TimeOnly.MinValue);
         return new PostQueueDto(PostQueue.Body(post.Caption, link), link, PostQueue.SuggestedPerDay,
             await deliveries.CountSentAsync(user.UserId, midnight, ct),
@@ -225,6 +225,16 @@ public static class PublicPostLink
     public static string? For(string? baseUrl, Guid postId) =>
         string.IsNullOrWhiteSpace(baseUrl) ? null : $"{baseUrl.TrimEnd('/')}/api/public/p/{Code(postId)}";
 
+    /// <summary>Muda quando o desenho da miniatura muda.</summary>
+    public const int Design = 2;
+
+    /// <summary>
+    /// Link que vai na mensagem. O final muda com a arte: o WhatsApp guarda a miniatura de cada endereco e continuaria
+    /// mostrando a antiga.
+    /// </summary>
+    public static string? ForMessage(string? baseUrl, SocialPost post) =>
+        For(baseUrl, post.Id) is { } url ? $"{url}?a={Design}.{post.ArtVersion}" : null;
+
     public static string Code(Guid postId) => Base64Url.EncodeToString(postId.ToByteArray());
 
     public static Guid? Parse(string? code)
@@ -262,10 +272,11 @@ public sealed class GetPublicPostHandler(ISocialPostRepository posts, SocialBran
     }
 }
 
-/// <summary>Arte em JPEG leve: o WhatsApp nao mostra miniatura de imagem pesada. Prefere a deitada (miniatura grande).</summary>
+/// <summary>Miniatura do link em JPEG leve (o WhatsApp nao mostra imagem pesada), montada na hora: segue o desenho e a marca atuais.</summary>
 public sealed record GetPublicPostImageQuery(string Code) : IQuery<byte[]?>;
 
-public sealed class GetPublicPostImageHandler(ISocialPostRepository posts, IPostArtRenderer renderer, ITenantContext tenant)
+public sealed class GetPublicPostImageHandler(
+    ISocialPostRepository posts, IPostArtRenderer renderer, SocialArtService art, SocialBrandService brands, ITenantContext tenant)
     : IQueryHandler<GetPublicPostImageQuery, byte[]?>
 {
     public async ValueTask<byte[]?> Handle(GetPublicPostImageQuery q, CancellationToken ct)
@@ -276,14 +287,6 @@ public sealed class GetPublicPostImageHandler(ISocialPostRepository posts, IPost
         }
 
         tenant.Use(post.TenantId);
-        foreach (var variant in new[] { PostArtVariant.Google, PostArtVariant.Feed })
-        {
-            if (await posts.GetImageAsync(post.Id, variant, ct) is { } image && image.ArtVersion == post.ArtVersion)
-            {
-                return renderer.ToJpeg(image.Data, 1000);
-            }
-        }
-
-        return null;
+        return renderer.ToJpeg(await art.RenderAsync(post, await brands.GetAsync(ct), PostArtVariant.Link, ct), 1200);
     }
 }

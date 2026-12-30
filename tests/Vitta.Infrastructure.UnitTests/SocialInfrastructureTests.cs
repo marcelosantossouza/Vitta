@@ -83,6 +83,8 @@ public class PostArtRendererTests
     [Theory]
     [InlineData(PostArtVariant.Feed, 1080, 1350, "#0f6e5c")]
     [InlineData(PostArtVariant.Google, 1200, 900, "#0f6e5c")]
+    [InlineData(PostArtVariant.Link, 1200, 900, "#0f6e5c")]
+    [InlineData(PostArtVariant.Link, 1200, 900, "#ffd400")]
     [InlineData(PostArtVariant.Feed, 1080, 1350, "#ffd400")] // cor clara: com foto o texto continua branco
     public void Renders_WithPhoto_CoveringTheBackground(PostArtVariant variant, int width, int height, string accent)
     {
@@ -110,6 +112,7 @@ public class PostArtRendererTests
     [Theory]
     [InlineData(PostArtVariant.Feed, 1080, 1350)]
     [InlineData(PostArtVariant.Google, 1200, 900)]
+    [InlineData(PostArtVariant.Link, 1200, 900)]
     public void Renders_Png_InVariantSize(PostArtVariant variant, int width, int height)
     {
         var png = _renderer.Render(Spec(), variant);
@@ -136,6 +139,7 @@ public class PostArtRendererTests
     [Theory]
     [InlineData(PostArtVariant.Feed, 0.5)]
     [InlineData(PostArtVariant.Google, 0.35)]
+    [InlineData(PostArtVariant.Link, 0.4)]
     public void Photo_StaysClean_InMostOfTheArt(PostArtVariant variant, double clean)
     {
         using var red = new SKBitmap(800, 600);

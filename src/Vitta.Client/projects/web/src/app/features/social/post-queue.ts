@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, output, signal } from '@angular/core';
 import { PostQueueDto, QueueClientDto, SocialApi, SocialPostDto, problemMessage } from '@vitta/core';
 import { Icon } from '../../shared/icon';
+import { PhonePipe } from '../../shared/pipes';
 import { Sheet } from '../../shared/sheet';
 import { ToastService } from '../../shared/toast.service';
 import { waLink } from '../../shared/whatsapp';
@@ -24,7 +25,7 @@ interface Saved {
  */
 @Component({
   selector: 'vt-post-queue',
-  imports: [Icon, Sheet, DatePipe],
+  imports: [Icon, Sheet, DatePipe, PhonePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:visibilitychange)': 'sync()', '(window:online)': 'sync()' },
   template: `
@@ -57,7 +58,7 @@ interface Saved {
               </div>
             } @else {
               <div class="card who">
-                <div><strong class="name">{{ c.name }}</strong><span class="small muted">+{{ c.phone }}</span></div>
+                <div><strong class="name">{{ c.name }}</strong><span class="phone">{{ c.phone | phone }}</span></div>
                 @if (opened()) {
                   <p class="ask">Enviou a mensagem para {{ c.name }}?</p>
                   @if (next(); as n) {
@@ -104,7 +105,7 @@ interface Saved {
             <summary>Ver a lista ({{ total() }})</summary>
             <ul>
               @for (c of clients(); track c.clientId) {
-                <li><span>{{ c.name }}</span>
+                <li><span>{{ c.name }}<small class="muted">{{ c.phone | phone }}</small></span>
                   @if (c.status) {
                     <span class="small muted">{{ c.status === 'Sent' ? 'Enviado' : 'Pulado' }} {{ c.at | date: 'dd/MM HH:mm' }}</span>
                     <button class="link-btn" type="button" [disabled]="busy()" (click)="undo(c)">Desfazer</button>
@@ -128,6 +129,8 @@ interface Saved {
     progress { width: 100%; height: 8px; accent-color: #15803d; }
     .who, .stop { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
     .name { display: block; font-size: 1.15rem; }
+    .phone { font-size: 1.05rem; }
+    li small { display: block; font-size: max(0.8125rem, var(--vt-fmin)); }
     .ask { font-weight: 600; }
     .message { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: max(0.875rem, var(--vt-fmin)); margin: 0; padding: 0.75rem; max-height: 200px; overflow: auto;
       border-radius: 10px; background: var(--vt-surface-2); border: 1px solid var(--vt-border); }

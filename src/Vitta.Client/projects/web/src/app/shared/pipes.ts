@@ -31,6 +31,16 @@ export class CpfPipe implements PipeTransform {
   }
 }
 
+/** (21) 98888-7777, com ou sem o 55. O que nao for telefone brasileiro aparece como foi digitado. */
+@Pipe({ name: 'phone' })
+export class PhonePipe implements PipeTransform {
+  transform(value: string | null | undefined): string {
+    let d = (value ?? '').replace(/\D/g, '');
+    if (d.length > 11 && d.startsWith('55')) d = d.slice(2);
+    return d.length === 10 || d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, -4)}-${d.slice(-4)}` : (value ?? '');
+  }
+}
+
 @Pipe({ name: 'policyStatus' })
 export class PolicyStatusPipe implements PipeTransform {
   transform(value: string | null | undefined): string {

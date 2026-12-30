@@ -39,7 +39,7 @@
               <tr>
                 <th>Nome</th>
                 <th>CPF</th>
-                <th>Contato</th>
+                <th>Telefone</th>
                 <th class="num">Apólices ativas</th>
                 <th class="num">Prêmio mensal</th>
                 <th class="num">% comissão</th>
@@ -51,7 +51,9 @@
                 <tr class="clickable" (click)="router.navigate(['/clientes', c.id])">
                   <td data-label="Nome"><a class="primary-cell" [routerLink]="['/clientes', c.id]" (click)="$event.stopPropagation()">{{ c.fullName }}</a></td>
                   <td data-label="CPF" class="mono nowrap">{{ c.cpf }}</td>
-                  <td data-label="Contato">{{ c.phone || c.email || '—' }}</td>
+                  <td data-label="Telefone" class="nowrap">
+                    @if (c.phone) { <a [href]="'tel:' + c.phone" (click)="$event.stopPropagation()">{{ c.phone | phone }}</a> } @else { <span class="muted">Sem telefone</span> }
+                  </td>
                   <td data-label="Apólices ativas" class="num">
                     <span class="badge" [class.badge--success]="c.activePolicyCount > 0">{{ c.activePolicyCount }}</span>
                   </td>

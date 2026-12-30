@@ -626,4 +626,6 @@ public enum PostArtVariant
 {
     Feed = 1,
     Google = 2,
+    /// <summary>Miniatura do link no WhatsApp (1200x900). Montada na hora, nunca gravada.</summary>
+    Link = 3,
 }

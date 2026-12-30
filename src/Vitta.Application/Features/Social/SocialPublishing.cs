@@ -87,9 +87,9 @@ public sealed class PublishDueSocialPostsHandler(
             return false;
         }
 
-        // A arte precisa existir para a URL publica (aprovada antes desta versao, ou post refeito).
+        // A arte precisa existir para a URL publica. Ate sair na primeira rede, usa sempre o desenho atual (#37).
         var variant = SocialArtService.VariantFor(channel);
-        if (await posts.GetImageAsync(post.Id, variant, ct) is not { } image || image.ArtVersion != post.ArtVersion)
+        if (!SocialArtService.IsFrozen(post) || await posts.GetImageAsync(post.Id, variant, ct) is not { } image || image.ArtVersion != post.ArtVersion)
         {
             await art.StoreAsync(post, brand, ct);
         }

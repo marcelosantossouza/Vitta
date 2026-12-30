@@ -17,14 +17,17 @@ public sealed class SocialArtService(
             variants.Add(PostArtVariant.Feed);
         }
 
-        // No WhatsApp, a arte deitada e a miniatura do link do post (#33).
-        if (list.Any(c => c is SocialChannel.GoogleBusiness or SocialChannel.WhatsApp))
+        if (list.Contains(SocialChannel.GoogleBusiness))
         {
             variants.Add(PostArtVariant.Google);
         }
 
         return variants;
     }
+
+    /// <summary>Ja publicado em alguma rede: a arte gravada e a que esta la. No WhatsApp nada fica publicado.</summary>
+    public static bool IsFrozen(SocialPost post) =>
+        post.Targets.Any(t => t.Channel != SocialChannel.WhatsApp && t.Status == SocialTargetStatus.Published);
 
     public static PostArtVariant VariantFor(SocialChannel channel) =>
         channel == SocialChannel.GoogleBusiness ? PostArtVariant.Google : PostArtVariant.Feed;
