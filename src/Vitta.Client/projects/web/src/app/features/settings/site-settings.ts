@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { AuthService, DEFAULT_BRAND_SUGGESTIONS, problemMessage, PublicApi, SettingsApi, SiteDto, SiteImageKind } from '@vitta/core';
+import { AuthService, DEFAULT_BRAND_SUGGESTIONS, DEFAULT_HOME_SUBTITLE, problemMessage, PublicApi, SettingsApi, SiteDto, SiteImageKind } from '@vitta/core';
 import { Icon } from '../../shared/icon';
 import { ToastService } from '../../shared/toast.service';
 import { resizeImage as resize } from '../../shared/image-resize';
@@ -19,8 +19,8 @@ import { BrandStore } from '../../shared/brand-store';
         @if (site(); as s) { @if (s.enabled) { <span class="badge badge--success">No ar</span> } @else { <span class="badge">Desligado</span> } }
       </div>
       <p class="muted small intro">
-        Uma home page simples para a corretora, com o formulário de contato da página de captação. O nome, o título e o WhatsApp
-        são os mesmos da seção <strong>Página de captação</strong>.
+        Uma home page simples para a corretora, com o formulário de contato da página de captação. O nome e o WhatsApp
+        são os mesmos da aba <strong>Captação</strong>.
       </p>
 
       @if (!site()) {
@@ -55,6 +55,14 @@ import { BrandStore } from '../../shared/brand-store';
           </div>
 
           <div class="form-grid">
+            <label class="field span-all">Título da home
+              <input formControlName="homeTitle" maxlength="150" [placeholder]="titlePlaceholder()" />
+              <span class="hint">A frase grande no topo. Vazio usa o título da página de captação.</span>
+            </label>
+            <label class="field span-all">Subtítulo da home
+              <textarea formControlName="homeSubtitle" rows="2" maxlength="300" [placeholder]="defaultSubtitle"></textarea>
+              <span class="hint">Vazio usa o texto que aparece acima em cinza.</span>
+            </label>
             <label class="field span-all">Sobre a corretora
               <textarea formControlName="about" rows="4" maxlength="2000" placeholder="Quem é você, há quanto tempo atua, como é o atendimento…"></textarea>
             </label>
@@ -131,12 +139,17 @@ export class SiteSettings {
   ];
 
   protected readonly site = signal<SiteDto | null>(null);
+  protected readonly defaultSubtitle = DEFAULT_HOME_SUBTITLE;
+  /** Sem título próprio, `headline` é o da página de captação. */
+  protected readonly titlePlaceholder = computed(() => (this.site()?.homeTitle ? '' : this.site()?.headline ?? ''));
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
 
   protected readonly form = inject(NonNullableFormBuilder).group({
     enabled: [false],
     host: [''],
+    homeTitle: [''],
+    homeSubtitle: [''],
     about: [''],
     products: [''],
     address: [''],
@@ -160,7 +173,8 @@ export class SiteSettings {
       next: s => {
         this.site.set(s);
         this.form.reset({
-          enabled: s.enabled, host: s.host ?? '', about: s.about ?? '', products: s.products.join('\n'), address: s.address ?? '',
+          enabled: s.enabled, host: s.host ?? '', homeTitle: s.homeTitle ?? '', homeSubtitle: s.homeSubtitle ?? '',
+          about: s.about ?? '', products: s.products.join('\n'), address: s.address ?? '',
           phone: s.phone ?? '', email: s.email ?? '', hours: s.hours ?? '', instagram: s.instagram ?? '', facebook: s.facebook ?? '',
           linkedIn: s.linkedIn ?? '', susep: s.susep ?? '', cnpj: s.cnpj ?? '', accentColor: s.accentColor,
         });
@@ -180,7 +194,8 @@ export class SiteSettings {
     this.saving.set(true);
     this.error.set(null);
     this.api.saveSite({
-      enabled: v.enabled, host: text(v.host), about: text(v.about), address: text(v.address), phone: text(v.phone), email: text(v.email),
+      enabled: v.enabled, host: text(v.host), homeTitle: text(v.homeTitle), homeSubtitle: text(v.homeSubtitle),
+      about: text(v.about), address: text(v.address), phone: text(v.phone), email: text(v.email),
       hours: text(v.hours), instagram: text(v.instagram), facebook: text(v.facebook), linkedIn: text(v.linkedIn), susep: text(v.susep),
       cnpj: text(v.cnpj), products: v.products.split('\n').map(p => p.trim()).filter(Boolean), accentColor: v.accentColor,
     }).subscribe({

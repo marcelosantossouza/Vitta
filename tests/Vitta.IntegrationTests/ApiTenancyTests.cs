@@ -96,6 +96,25 @@ public sealed class ApiTenancyTests : IClassFixture<ApiTenancyTests.Api>
     }
 
     [Fact]
+    public async Task HomeTitle_FallsBackToLeadPage_AndIsPerTenant()
+    {
+        var a = await NewTenantAsync();
+        var b = await NewTenantAsync();
+        var http = Client(a.Token);
+        await http.PutAsJsonAsync("/api/settings/lead-page", new { enabled = true, brokerName = "Corretora A", headline = "Título da captação" });
+        Assert.Equal("Título da captação", (await http.GetFromJsonAsync<JsonElement>("/api/settings/site")).GetProperty("headline").GetString());
+
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PutAsJsonAsync("/api/settings/site",
+            new { enabled = true, homeTitle = "Título da home", homeSubtitle = "Subtítulo da home" })).StatusCode);
+        var site = await Client(host: $"{a.Slug}.vitta.test").GetFromJsonAsync<JsonElement>("/api/public/site");
+        Assert.Equal("Título da home", site.GetProperty("headline").GetString());
+        Assert.Equal("Subtítulo da home", site.GetProperty("homeSubtitle").GetString());
+        Assert.Equal("Título da captação", (await http.GetFromJsonAsync<JsonElement>("/api/settings/lead-page")).GetProperty("headline").GetString());
+
+        Assert.Equal(JsonValueKind.Null, (await Client(b.Token).GetFromJsonAsync<JsonElement>("/api/settings/site")).GetProperty("homeSubtitle").ValueKind);
+    }
+
+    [Fact]
     public async Task UsersAndSettings_ArePerTenant()
     {
         var a = await NewTenantAsync();

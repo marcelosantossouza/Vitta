@@ -45,7 +45,7 @@
       <div class="alert alert--info">
         <vt-icon name="info" [size]="18" />
         <span>Nenhuma rede conectada ainda. Posts com <strong>WhatsApp</strong> já funcionam (você envia com um toque); para publicar nas redes,
-          @if (isAdmin()) { conecte as redes em <a routerLink="/configuracoes" fragment="redes-sociais">Configurações → Redes sociais</a>. }
+          @if (isAdmin()) { conecte as redes em <a routerLink="/configuracoes" [queryParams]="{ aba: 'redes' }">Configurações → Redes sociais</a>. }
           @else { peça ao administrador para conectar as redes em Configurações. }
         </span>
       </div>
@@ -54,7 +54,7 @@
       <div class="alert alert--danger">
         <vt-icon name="alert" [size]="18" />
         <span>Uma rede perdeu a conexão e os posts dela não estão saindo.
-          @if (isAdmin()) { <a routerLink="/configuracoes" fragment="redes-sociais">Reconectar</a> } @else { Avise o administrador. }</span>
+          @if (isAdmin()) { <a routerLink="/configuracoes" [queryParams]="{ aba: 'redes' }">Reconectar</a> } @else { Avise o administrador. }</span>
       </div>
     }
     @if (a.server.dryRun) {

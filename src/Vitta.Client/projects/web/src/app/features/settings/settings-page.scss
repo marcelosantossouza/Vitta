@@ -11,5 +11,8 @@
     &.off { color: var(--vt-text-muted); vt-icon { color: var(--vt-text-muted); } }
   }
 }
-.page > section + vt-notification-settings { display: block; margin-top: 1rem; }
+.settings-tabs { margin-bottom: 1rem; button { display: inline-flex; align-items: center; gap: 0.4rem; } }
+@media (max-width: 600px) {
+  .settings-tabs { display: grid; grid-template-columns: 1fr 1fr; button { justify-content: flex-start; text-align: left; } }
+}
 .locked { display: flex; gap: 0.75rem; align-items: flex-start; p { margin: 0.25rem 0 0; } }

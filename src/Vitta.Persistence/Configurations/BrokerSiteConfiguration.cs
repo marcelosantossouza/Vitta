@@ -13,6 +13,8 @@ internal sealed class BrokerSiteConfiguration : IEntityTypeConfiguration<BrokerS
         b.Property(x => x.Host).HasMaxLength(120);
         b.HasIndex(x => x.Host).IsUnique(); // um dominio proprio so pode ser de uma corretora
         b.HasIndex(x => x.TenantId).IsUnique();
+        b.Property(x => x.HomeTitle).HasMaxLength(BrokerSite.HomeTitleMax);
+        b.Property(x => x.HomeSubtitle).HasMaxLength(BrokerSite.HomeSubtitleMax);
         b.Property(x => x.About).HasMaxLength(2000);
         b.Property(x => x.Address).HasMaxLength(250);
         b.Property(x => x.Phone).HasMaxLength(30);

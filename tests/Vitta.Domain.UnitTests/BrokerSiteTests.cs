@@ -20,6 +20,19 @@ public class BrokerSiteTests
         Assert.Equal(BrokerSite.DefaultAccent, site.AccentColor);
     }
 
+    [Fact]
+    public void Update_HomeTitleAndSubtitle_AreOptional_AndBlankGoesBackToDefault()
+    {
+        var site = BrokerSite.CreateDefault();
+        site.Update(Data() with { HomeTitle = "  Seu futuro\nseguro ", HomeSubtitle = new string('x', 400) });
+        Assert.Equal("Seu futuro seguro", site.HomeTitle);
+        Assert.Equal(BrokerSite.HomeSubtitleMax, site.HomeSubtitle!.Length);
+
+        site.Update(Data() with { HomeTitle = " ", HomeSubtitle = "" });
+        Assert.Null(site.HomeTitle);
+        Assert.Null(site.HomeSubtitle);
+    }
+
     [Theory]
     [InlineData("nao e dominio", null)]
     [InlineData(null, "verde")]

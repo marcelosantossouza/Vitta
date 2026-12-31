@@ -7,8 +7,10 @@ using Vitta.Domain.Settings;
 
 namespace Vitta.Application.Features.Site;
 
-// Home page publica da corretora. Nome, titulo, WhatsApp e o formulario de contato vem da pagina de captacao.
+// Home page publica da corretora. Nome, WhatsApp e o formulario de contato vem da pagina de captacao.
 
+/// <param name="Headline">Titulo que vale na home: o do site ou, sem ele, o da pagina de captacao.</param>
+/// <param name="HomeTitle">Titulo proprio do site (nulo = usa o da pagina de captacao).</param>
 /// <param name="LogoVersion">Muda quando a imagem muda (vai na URL para furar o cache); nulo = sem imagem.</param>
 /// <param name="LeadFormEnabled">Formulario de contato so aparece com a pagina de captacao ligada (consentimento).</param>
 /// <param name="DefaultHost">Endereco que toda corretora ganha ({slug}.{dominio da Vitta}); o Host e para dominio proprio.</param>
@@ -18,7 +20,7 @@ public sealed record SiteDto(
     string? About, string? Address, string? Phone, string? Email, string? Hours,
     string? Instagram, string? Facebook, string? LinkedIn, string? Susep, string? Cnpj, IReadOnlyList<string> Products,
     string AccentColor, string? LogoVersion, string? CoverVersion, bool LeadFormEnabled, string ConsentText,
-    string? DefaultHost = null, bool MatchedByHost = false);
+    string? DefaultHost = null, bool MatchedByHost = false, string? HomeTitle = null, string? HomeSubtitle = null);
 
 public sealed record GetSiteQuery : IQuery<SiteDto>;
 
@@ -34,9 +36,9 @@ public sealed class GetSiteHandler(
         var page = await leadPage.GetAsync(ct) ?? LeadCaptureSettings.CreateDefault();
         var versions = await images.VersionsAsync(ct);
         string? V(string kind) => versions.TryGetValue(kind, out var at) ? at.ToUnixTimeSeconds().ToString() : null;
-        return new SiteDto(s.Enabled, s.Host, page.BrokerName, page.Headline, page.WhatsApp, s.About, s.Address, s.Phone, s.Email, s.Hours,
+        return new SiteDto(s.Enabled, s.Host, page.BrokerName, s.HomeTitle ?? page.Headline, page.WhatsApp, s.About, s.Address, s.Phone, s.Email, s.Hours,
             s.Instagram, s.Facebook, s.LinkedIn, s.Susep, s.Cnpj, s.Products, s.AccentColor, V("logo"), V("cover"), page.Enabled, page.ConsentText,
-            current is null ? null : resolver.DefaultHostFor(current.Slug));
+            current is null ? null : resolver.DefaultHostFor(current.Slug), HomeTitle: s.HomeTitle, HomeSubtitle: s.HomeSubtitle);
     }
 }
 

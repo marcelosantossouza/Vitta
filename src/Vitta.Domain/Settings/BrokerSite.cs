@@ -3,10 +3,13 @@ using Vitta.Domain.Common;
 
 namespace Vitta.Domain.Settings;
 
-/// <summary>Dados da home page publica da corretora. Nome, titulo e WhatsApp vem da pagina de captacao.</summary>
+/// <summary>Dados da home page publica da corretora. Nome e WhatsApp vem da pagina de captacao.</summary>
+/// <param name="HomeTitle">Vazio = o titulo da pagina de captacao.</param>
+/// <param name="HomeSubtitle">Vazio = o texto padrao.</param>
 public sealed record BrokerSiteData(
     bool Enabled, string? Host, string? About, string? Address, string? Phone, string? Email, string? Hours,
-    string? Instagram, string? Facebook, string? LinkedIn, string? Susep, string? Cnpj, IReadOnlyList<string>? Products, string? AccentColor);
+    string? Instagram, string? Facebook, string? LinkedIn, string? Susep, string? Cnpj, IReadOnlyList<string>? Products, string? AccentColor,
+    string? HomeTitle = null, string? HomeSubtitle = null);
 
 /// <summary>Home page da corretora (uma por corretora).</summary>
 public sealed partial class BrokerSite : AggregateRoot, ITenantOwned
@@ -23,6 +26,15 @@ public sealed partial class BrokerSite : AggregateRoot, ITenantOwned
 
     /// <summary>Endereco onde a home abre na raiz (ex.: argleidson.usevitta.duckdns.org). Vazio = so em /corretora.</summary>
     public string? Host { get; private set; }
+
+    public const int HomeTitleMax = 150;
+    public const int HomeSubtitleMax = 300;
+
+    /// <summary>Titulo da home (#7). Nulo = o titulo da pagina de captacao.</summary>
+    public string? HomeTitle { get; private set; }
+
+    /// <summary>Subtitulo da home (#7). Nulo = o texto padrao da pagina.</summary>
+    public string? HomeSubtitle { get; private set; }
 
     public string? About { get; private set; }
     public string? Address { get; private set; }
@@ -118,6 +130,8 @@ public sealed partial class BrokerSite : AggregateRoot, ITenantOwned
 
         Enabled = d.Enabled;
         Host = host;
+        HomeTitle = Clean(d.HomeTitle?.ReplaceLineEndings(" "), HomeTitleMax);
+        HomeSubtitle = Clean(d.HomeSubtitle?.ReplaceLineEndings(" "), HomeSubtitleMax);
         About = Clean(d.About, 2000);
         Address = Clean(d.Address, 250);
         Phone = Clean(d.Phone, 30);

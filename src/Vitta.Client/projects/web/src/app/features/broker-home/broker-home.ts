@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AuthService, PublicApi, SiteDto } from '@vitta/core';
+import { AuthService, DEFAULT_HOME_SUBTITLE, PublicApi, SiteDto } from '@vitta/core';
 import { Icon, IconName } from '../../shared/icon';
 import { LeadForm } from '../lead-page/lead-form';
 
@@ -57,6 +57,7 @@ export class BrokerHome {
   protected readonly site = signal<SiteDto | null>(null);
   protected readonly state = signal<'loading' | 'off' | 'on'>('loading');
   protected readonly year = new Date().getFullYear();
+  protected readonly defaultSubtitle = DEFAULT_HOME_SUBTITLE;
   protected readonly productIcon = productIcon;
   protected readonly productBlurb = productBlurb;
 

@@ -3,6 +3,10 @@ export interface SiteInput {
   enabled: boolean;
   /** Domínio onde a home abre na raiz (ex.: corretora.usevitta.duckdns.org). */
   host: string | null;
+  /** Título da home; vazio = o título da página de captação. */
+  homeTitle?: string | null;
+  /** Subtítulo da home; vazio = o texto padrão. */
+  homeSubtitle?: string | null;
   about: string | null;
   address: string | null;
   phone: string | null;
@@ -33,5 +37,9 @@ export interface SiteDto extends Omit<SiteInput, 'accentColor'> {
   /** Página pública: o endereço acessado é o desta corretora (a raiz mostra a home). */
   matchedByHost?: boolean;
 }
+
+/** Subtítulo da home de quem não escreveu o próprio. */
+export const DEFAULT_HOME_SUBTITLE =
+  'Seguro de vida com atendimento próximo: a gente entende sua família e o seu momento e indica a proteção certa, sem complicação.';
 
 export type SiteImageKind = 'logo' | 'cover';

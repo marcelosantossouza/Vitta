@@ -344,7 +344,8 @@ internal static class SettingsEndpoints
     public sealed record LeadPageInput(bool Enabled, string? BrokerName, string? Headline, string? WhatsApp);
     public sealed record SiteInput(
         bool Enabled, string? Host, string? About, string? Address, string? Phone, string? Email, string? Hours,
-        string? Instagram, string? Facebook, string? LinkedIn, string? Susep, string? Cnpj, IReadOnlyList<string>? Products, string? AccentColor);
+        string? Instagram, string? Facebook, string? LinkedIn, string? Susep, string? Cnpj, IReadOnlyList<string>? Products, string? AccentColor,
+        string? HomeTitle = null, string? HomeSubtitle = null);
 
     public static void MapSettingsEndpoints(this IEndpointRouteBuilder app)
     {
@@ -358,7 +359,7 @@ internal static class SettingsEndpoints
         g.MapGet("/site", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetSiteQuery(), ct)));
         g.MapPut("/site", async (SiteInput i, ISender s, CancellationToken ct) =>
             (await s.Send(new UpdateSiteCommand(new(i.Enabled, i.Host, i.About, i.Address, i.Phone, i.Email, i.Hours, i.Instagram, i.Facebook,
-                i.LinkedIn, i.Susep, i.Cnpj, i.Products, i.AccentColor)), ct)).ToNoContent());
+                i.LinkedIn, i.Susep, i.Cnpj, i.Products, i.AccentColor, i.HomeTitle, i.HomeSubtitle)), ct)).ToNoContent());
         g.MapPut("/site/images/{kind}", async (string kind, IFormFile file, ISender s, CancellationToken ct) =>
         {
             if (file is null || file.Length is 0 or > Domain.Settings.SiteImage.MaxBytes)

@@ -2,59 +2,82 @@
   <div class="page-header">
     <div>
       <h1>Configurações</h1>
-      <p class="subtitle">E-mails, site, página de captação e redes sociais da corretora.</p>
+      <p class="subtitle">Tudo o que é da sua corretora, separado por assunto.</p>
     </div>
   </div>
 
-  <section class="card ai">
-    <div class="card__header">
-      <h2><vt-icon name="sparkles" [size]="18" /> Inteligência artificial</h2>
-      <span class="badge badge--primary">Fornecida pela Vitta</span>
-    </div>
-    <p class="muted small intro">
-      A Vitta escolhe e mantém a IA para você: nada para configurar nem chave para cadastrar. Antes de qualquer envio, CPFs,
-      telefones, valores e e-mails são mascarados.
-    </p>
-
-    @if (loading()) {
-      @for (i of [1, 2]; track i) { <div class="skeleton" style="height: 2.4rem"></div> }
-    } @else if (data(); as d) {
-      @if (!d.serviceOnline) {
-        <div class="alert alert--warning">
-          <vt-icon name="alert" [size]="18" />
-          <span>A IA está temporariamente indisponível. Enquanto isso, os modelos de planilha são sugeridos pelos nomes das colunas.</span>
-        </div>
-      }
-      <ul class="modules">
-        @for (m of d.modules; track m.module) {
-          <li [class.off]="!m.enabled">
-            <vt-icon [name]="m.enabled ? 'check' : 'key'" [size]="16" />
-            <span>{{ m.label }}</span>
-            @if (m.enabled) {
-              <span class="badge badge--success">No seu plano</span>
-            } @else {
-              <span class="badge">Fale com a Vitta para liberar</span>
-            }
-          </li>
-        }
-      </ul>
+  <div class="tabs settings-tabs" role="tablist" aria-label="Assuntos">
+    @for (t of tabs; track t.key) {
+      <button type="button" role="tab" [class.active]="tab() === t.key" [attr.aria-selected]="tab() === t.key" [attr.aria-controls]="'aba-' + t.key"
+        (click)="select(t.key)"><vt-icon [name]="t.icon" [size]="16" /> {{ t.label }}</button>
     }
-  </section>
+  </div>
 
-  <vt-notification-settings />
-
-  @if (growth) {
-    <vt-lead-page-settings />
-  } @else {
-    <section class="card locked">
-      <vt-icon name="key" [size]="18" />
-      <div><strong>Página de captação</strong>
-        <p class="muted small">Prospecção, indicações e página de captação não estão no plano da sua corretora.
-          <a routerLink="/meu-plano">Veja os planos em Meu plano</a>.</p></div>
-    </section>
+  @if (opened().has('site')) {
+    <div role="tabpanel" id="aba-site" [hidden]="tab() !== 'site'">
+      <vt-site-settings />
+    </div>
   }
+  @if (opened().has('captacao')) {
+    <div role="tabpanel" id="aba-captacao" [hidden]="tab() !== 'captacao'">
+      @if (growth) {
+        <vt-lead-page-settings />
+      } @else {
+        <section class="card locked">
+          <vt-icon name="key" [size]="18" />
+          <div><strong>Página de captação</strong>
+            <p class="muted small">Prospecção, indicações e página de captação não estão no plano da sua corretora.
+              <a routerLink="/meu-plano">Veja os planos em Meu plano</a>.</p></div>
+        </section>
+      }
+    </div>
+  }
+  @if (opened().has('emails')) {
+    <div role="tabpanel" id="aba-emails" [hidden]="tab() !== 'emails'">
+      <vt-notification-settings />
+    </div>
+  }
+  @if (opened().has('redes')) {
+    <div role="tabpanel" id="aba-redes" [hidden]="tab() !== 'redes'">
+      <vt-social-settings />
+    </div>
+  }
+  @if (opened().has('ia')) {
+    <div role="tabpanel" id="aba-ia" [hidden]="tab() !== 'ia'">
+      <section class="card ai">
+        <div class="card__header">
+          <h2><vt-icon name="sparkles" [size]="18" /> Inteligência artificial</h2>
+          <span class="badge badge--primary">Fornecida pela Vitta</span>
+        </div>
+        <p class="muted small intro">
+          A Vitta escolhe e mantém a IA para você: nada para configurar nem chave para cadastrar. Antes de qualquer envio, CPFs,
+          telefones, valores e e-mails são mascarados.
+        </p>
 
-  <vt-site-settings />
-
-  <vt-social-settings />
+        @if (loading()) {
+          @for (i of [1, 2]; track i) { <div class="skeleton" style="height: 2.4rem"></div> }
+        } @else if (data(); as d) {
+          @if (!d.serviceOnline) {
+            <div class="alert alert--warning">
+              <vt-icon name="alert" [size]="18" />
+              <span>A IA está temporariamente indisponível. Enquanto isso, os modelos de planilha são sugeridos pelos nomes das colunas.</span>
+            </div>
+          }
+          <ul class="modules">
+            @for (m of d.modules; track m.module) {
+              <li [class.off]="!m.enabled">
+                <vt-icon [name]="m.enabled ? 'check' : 'key'" [size]="16" />
+                <span>{{ m.label }}</span>
+                @if (m.enabled) {
+                  <span class="badge badge--success">No seu plano</span>
+                } @else {
+                  <span class="badge">Fale com a Vitta para liberar</span>
+                }
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    </div>
+  }
 </div>

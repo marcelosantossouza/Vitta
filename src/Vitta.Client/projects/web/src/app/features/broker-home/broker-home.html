@@ -34,7 +34,7 @@
           <div class="hero__text">
             <span class="eyebrow"><vt-icon name="shield" [size]="15" /> Corretora de seguros de vida</span>
             <h1>{{ s.headline }}</h1>
-            <p>Seguro de vida com atendimento próximo: a gente entende sua família e o seu momento e indica a proteção certa, sem complicação.</p>
+            <p>{{ s.homeSubtitle || defaultSubtitle }}</p>
             <div class="hero__actions">
               <a class="btn btn--primary btn--lg" href="#contato" (click)="scrollTo('contato', $event)">Quero uma proposta <vt-icon name="arrow-right" [size]="18" /></a>
               @if (whatsAppLink(); as wa) {
