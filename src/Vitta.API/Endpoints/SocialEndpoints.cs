@@ -97,6 +97,11 @@ internal static class SocialEndpoints
             (await s.Send(new UndoPostDeliveryCommand(id, clientId), ct)).ToNoContent());
 
         // WhatsApp do proprio corretor (#25): aniversariantes, cartao, mensagem e registro do envio.
+        // Endereco da agenda (.ics) da propria pessoa (#26).
+        g.MapGet("/calendar", async (ISender s, CancellationToken ct) => (await s.Send(new GetCalendarLinkQuery(), ct)).ToOk());
+        g.MapPost("/calendar", async (ISender s, CancellationToken ct) => (await s.Send(new SetCalendarLinkCommand(true), ct)).ToOk());
+        g.MapDelete("/calendar", async (ISender s, CancellationToken ct) => (await s.Send(new SetCalendarLinkCommand(false), ct)).ToOk());
+
         var wa = g.MapGroup("/whatsapp");
         wa.MapGet("/agenda", async (DateOnly from, DateOnly to, ISender s, CancellationToken ct) =>
             (await s.Send(new GetWhatsAppAgendaQuery(from, to), ct)).ToOk());
@@ -152,6 +157,18 @@ internal static class SocialEndpoints
             var outcome = await s.Send(new CompleteSocialConnectCommand(net, code, state, error), ct);
             return Results.Redirect(outcome.RedirectUrl);
         }).WithTags("Redes sociais").AllowAnonymous();
+
+        // Agenda do Vitta no Google Agenda/iPhone (#26): sem login, o codigo secreto do endereco e a chave.
+        app.MapGet("/public/calendar/{file}", async (string file, HttpContext http, ISender s, CancellationToken ct) =>
+        {
+            if (!file.EndsWith(".ics", StringComparison.OrdinalIgnoreCase) || await s.Send(new GetCalendarFeedQuery(file[..^4]), ct) is not { } ics)
+            {
+                return Results.NotFound();
+            }
+
+            http.Response.Headers.CacheControl = "private, max-age=600";
+            return Results.Text(ics, "text/calendar", System.Text.Encoding.UTF8);
+        }).WithTags("Publico").AllowAnonymous();
 
         // Link do post mandado aos clientes: pagina com as etiquetas og: (miniatura do WhatsApp) e a arte em JPEG.
         app.MapGet("/public/p/{code}", async (string code, ISender s, CancellationToken ct) =>

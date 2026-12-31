@@ -11,6 +11,7 @@ import { ToastService } from '../../shared/toast.service';
 import { shareOnWhatsApp, whatsAppPostText } from '../../shared/whatsapp';
 import { mediaQuery, MOBILE_QUERY } from '../../shared/media';
 import { BirthdaySheet } from './birthday-sheet';
+import { CalendarLink } from './calendar-link';
 import { PostEditor, toLocalInput } from './post-editor';
 import { PostQueue } from './post-queue';
 import { SpecialDate, specialDates } from './special-dates';
@@ -33,7 +34,7 @@ function dayKey(d: Date): string {
 /** Calendário dos posts das redes sociais: gerar com IA, revisar, aprovar e acompanhar a publicação. */
 @Component({
   selector: 'vt-social-page',
-  imports: [Icon, Sheet, RouterLink, DatePipe, NgTemplateOutlet, PostEditor, PostQueue, BirthdaySheet, WhatsAppHelp],
+  imports: [Icon, Sheet, RouterLink, DatePipe, NgTemplateOutlet, PostEditor, PostQueue, BirthdaySheet, WhatsAppHelp, CalendarLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './social-page.html',
   styleUrl: './social-page.scss',

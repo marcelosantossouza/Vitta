@@ -119,6 +119,19 @@ public sealed class User : AggregateRoot
         Touch();
     }
 
+    /// <summary>
+    /// Codigo secreto do endereco da agenda (.ics, #26). Quem tem o endereco ve a agenda sem login: por isso e aleatorio,
+    /// da pessoa, e pode ser trocado ou desligado. Nulo = sem agenda.
+    /// </summary>
+    public string? CalendarToken { get; private set; }
+
+    /// <summary>Endereco novo (o anterior para na hora) ou nulo para desligar.</summary>
+    public void SetCalendarToken(string? token)
+    {
+        CalendarToken = token;
+        Touch();
+    }
+
     public Result Update(string name, UserRole role)
     {
         if (string.IsNullOrWhiteSpace(name))

@@ -169,6 +169,12 @@ internal sealed class UserRepository(VittaDbContext db) : IUserRepository
     public void Add(User user) => db.Users.Add(user);
 }
 
+internal sealed class CalendarFeedRepository(VittaDbContext db) : Application.Features.Social.ICalendarFeedRepository
+{
+    public Task<User?> FindUserAsync(string token, CancellationToken ct = default) =>
+        db.Users.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(u => u.CalendarToken == token, ct);
+}
+
 internal sealed class ImportTemplateRepository(VittaDbContext db) : IImportTemplateRepository
 {
     public Task<ImportTemplate?> GetByIdAsync(Guid id, CancellationToken ct = default) => db.ImportTemplates.FirstOrDefaultAsync(t => t.Id == id, ct);

@@ -68,6 +68,7 @@
   }
 
   <vt-whatsapp-help [message]="agenda()?.message ?? ''" [isAdmin]="isAdmin()" (saved)="loadAgenda()" />
+  <vt-calendar-link />
 
   <div class="summary">
     @if (drafts() > 0) { <span class="badge badge--warning">{{ drafts() }} aguardando aprovação</span> }

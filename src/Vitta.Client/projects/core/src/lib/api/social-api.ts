@@ -117,6 +117,20 @@ export class SocialApi {
     return this.http.get<WhatsAppAgendaDto>(`${this.baseUrl}/whatsapp/agenda`, { params: { from, to } });
   }
 
+  /** Endereço secreto da agenda desta pessoa (.ics); path nulo = desligada. */
+  calendarLink(): Observable<{ path: string | null }> {
+    return this.http.get<{ path: string | null }>(`${this.baseUrl}/calendar`);
+  }
+
+  /** Cria o endereço; chamado de novo, troca (o anterior para de funcionar). */
+  createCalendarLink(): Observable<{ path: string | null }> {
+    return this.http.post<{ path: string | null }>(`${this.baseUrl}/calendar`, {});
+  }
+
+  removeCalendarLink(): Observable<{ path: string | null }> {
+    return this.http.delete<{ path: string | null }>(`${this.baseUrl}/calendar`);
+  }
+
   saveBirthdayMessage(message: string | null): Observable<void> {
     return this.http.put<void>(`${this.baseUrl}/whatsapp/message`, { message });
   }

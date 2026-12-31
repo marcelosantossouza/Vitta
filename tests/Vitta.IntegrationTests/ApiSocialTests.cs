@@ -578,6 +578,55 @@ public sealed class ApiSocialTests : IClassFixture<ApiSocialTests.Api>
     }
 
     [Fact]
+    public async Task CalendarFeed_IsSecretPerUser_RespectsOptOut_AndCanBeRevoked()
+    {
+        var (_, http) = await NewTenantAsync();
+        var (_, other) = await NewTenantAsync();
+        async Task<Guid> Add(HttpClient c, string name, string cpf, string birth) =>
+            (await (await c.PostAsJsonAsync("/api/clients", new { fullName = name, cpf, birthDate = birth })).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var ana = await Add(http, "ANA Souza Sigilosa", "529.982.247-25", "1984-02-29");
+        var bia = await Add(http, "Beatriz Lima", "111.444.777-35", "1990-06-10");
+        await Add(other, "Carlos Outro", "529.982.247-25", "1970-06-10");
+        await http.PutAsJsonAsync($"/api/social/whatsapp/clients/{bia}/messages", new { accepts = false });
+
+        Assert.Equal(JsonValueKind.Null, (await http.GetFromJsonAsync<JsonElement>("/api/social/calendar")).GetProperty("path").ValueKind);
+        async Task<string> Create() =>
+            (await (await http.PostAsync("/api/social/calendar", null)).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("path").GetString()!;
+        var path = await Create();
+        Assert.Equal(path, (await http.GetFromJsonAsync<JsonElement>("/api/social/calendar")).GetProperty("path").GetString());
+
+        var res = await Client().GetAsync(path); // sem login
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.Equal("text/calendar", res.Content.Headers.ContentType!.MediaType);
+        var ics = (await res.Content.ReadAsStringAsync()).Replace("\r\n ", string.Empty);
+        Assert.Contains("Ana faz", ics);
+        Assert.Contains($"https://vitta.test/clientes/{ana}", ics);
+        Assert.Contains("SUMMARY:Natal", ics);
+        Assert.DoesNotContain("Sigilosa", ics); // so o primeiro nome
+        Assert.DoesNotContain("Beatriz", ics); // pediu para nao receber mensagens
+        Assert.DoesNotContain("Carlos", ics); // outra corretora
+
+        var renewed = await Create();
+        Assert.NotEqual(path, renewed);
+        Assert.Equal(HttpStatusCode.NotFound, (await Client().GetAsync(path)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Client().GetAsync(renewed)).StatusCode);
+
+        // Usuario desativado: o endereco dele para junto com o acesso.
+        var mail = $"corretor-{Guid.NewGuid():N}@x.test";
+        var created = await http.PostAsJsonAsync("/api/users", new { name = "Corretor", email = mail, role = "Broker", temporaryPassword = Password });
+        var userId = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var brokerPath = (await (await Client(await LoginAsync(mail)).PostAsync("/api/social/calendar", null)).Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("path").GetString()!;
+        Assert.Equal(HttpStatusCode.OK, (await Client().GetAsync(brokerPath)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsync($"/api/users/{userId}/deactivate", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Client().GetAsync(brokerPath)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK, (await http.DeleteAsync("/api/social/calendar")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Client().GetAsync(renewed)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Client().GetAsync("/api/public/calendar/qualquer.ics")).StatusCode);
+    }
+
+    [Fact]
     public async Task WhatsApp_Birthday_AiText_AndChosenPhoto()
     {
         var (_, http) = await NewTenantAsync();
