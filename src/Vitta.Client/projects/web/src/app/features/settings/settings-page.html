@@ -32,6 +32,11 @@
       }
     </div>
   }
+  @if (opened().has('mensagens')) {
+    <div role="tabpanel" id="aba-mensagens" [hidden]="tab() !== 'mensagens'">
+      <vt-client-mail-settings />
+    </div>
+  }
   @if (opened().has('emails')) {
     <div role="tabpanel" id="aba-emails" [hidden]="tab() !== 'emails'">
       <vt-notification-settings />

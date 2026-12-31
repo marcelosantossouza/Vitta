@@ -104,6 +104,10 @@ namespace Vitta.Persistence.Migrations.Postgres
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Error")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
                     b.Property<string>("Occasion")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -111,6 +115,13 @@ namespace Vitta.Persistence.Migrations.Postgres
 
                     b.Property<DateTimeOffset>("SentAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Sent");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
@@ -1508,6 +1519,49 @@ namespace Vitta.Persistence.Migrations.Postgres
                     b.ToTable("broker_site", "vitta");
                 });
 
+            modelBuilder.Entity("Vitta.Domain.Settings.ClientMailSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("BirthdayEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("ChristmasEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ChristmasMessage")
+                        .HasMaxLength(700)
+                        .HasColumnType("character varying(700)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("NewYearEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("NewYearMessage")
+                        .HasMaxLength(700)
+                        .HasColumnType("character varying(700)");
+
+                    b.Property<TimeOnly>("SendAt")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique();
+
+                    b.ToTable("client_mail_settings", "vitta");
+                });
+
             modelBuilder.Entity("Vitta.Domain.Settings.LeadCaptureSettings", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2696,6 +2750,15 @@ namespace Vitta.Persistence.Migrations.Postgres
                 });
 
             modelBuilder.Entity("Vitta.Domain.Settings.BrokerSite", b =>
+                {
+                    b.HasOne("Vitta.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Vitta.Domain.Settings.ClientMailSettings", b =>
                 {
                     b.HasOne("Vitta.Domain.Tenants.Tenant", null)
                         .WithMany()

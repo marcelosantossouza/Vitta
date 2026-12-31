@@ -20,7 +20,10 @@ public interface IEmailSender
 }
 
 /// <param name="ReplyTo">Resposta vai para a corretora (nulo = remetente da Vitta).</param>
-public sealed record EmailMessage(IReadOnlyList<string> To, string Subject, string Html, string Text, string? ReplyTo = null);
+/// <param name="FromName">Nome de quem manda (ex.: a corretora); nulo = o da Vitta. O endereco e sempre o da Vitta.</param>
+/// <param name="UnsubscribeUrl">Descadastro com um clique, para e-mails a clientes; nulo = por e-mail.</param>
+public sealed record EmailMessage(IReadOnlyList<string> To, string Subject, string Html, string Text, string? ReplyTo = null,
+    string? FromName = null, string? UnsubscribeUrl = null);
 
 /// <param name="FromName">Nome de exibicao efetivo (o da area da Vitta, ou o do .env).</param>
 public sealed record EmailServerInfo(string? Host, int Port, string? Username, string? From, string FromName, bool Ssl);
@@ -31,4 +34,8 @@ public sealed class PlatformRuntime
     public string? EmailFromName { get; set; }
 }
 
-public sealed class EmailSendException(string message, Exception? inner = null) : Exception(message, inner);
+public sealed class EmailSendException(string message, Exception? inner = null) : Exception(message, inner)
+{
+    /// <summary>O servidor recusou o endereco do destinatario para sempre (nao existe): tentar de novo nao adianta.</summary>
+    public bool RecipientRejected { get; init; }
+}

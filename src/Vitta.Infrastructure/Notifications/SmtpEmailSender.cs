@@ -63,6 +63,7 @@ internal sealed class SmtpEmailSender(IOptions<EmailOptions> options, PlatformRu
         {
             // Um e-mail por destinatario (ele no "Para"): copia oculta em massa pesa contra no filtro de spam.
             var failures = new List<string>();
+            var rejected = true;
             foreach (var to in message.To.Select(t => t.Trim()).Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase))
             {
                 using var mail = Build(message, to);
@@ -73,6 +74,8 @@ internal sealed class SmtpEmailSender(IOptions<EmailOptions> options, PlatformRu
                 catch (SmtpFailedRecipientException ex)
                 {
                     failures.Add($"{to}: {ex.Message}");
+                    rejected &= ex.StatusCode is SmtpStatusCode.MailboxUnavailable or SmtpStatusCode.MailboxNameNotAllowed
+                        or SmtpStatusCode.UserNotLocalTryAlternatePath;
                 }
             }
 
@@ -84,7 +87,7 @@ internal sealed class SmtpEmailSender(IOptions<EmailOptions> options, PlatformRu
 
             if (failures.Count > 0)
             {
-                throw new EmailSendException($"Não foi possível enviar para {string.Join("; ", failures)}");
+                throw new EmailSendException($"Não foi possível enviar para {string.Join("; ", failures)}") { RecipientRejected = rejected };
             }
         }
         catch (SmtpException ex)
@@ -100,7 +103,7 @@ internal sealed class SmtpEmailSender(IOptions<EmailOptions> options, PlatformRu
     /// <summary>Mensagem para um destinatario: texto + HTML, resposta para o remetente e cabecalho de descadastro.</summary>
     internal MailMessage Build(EmailMessage message, string to)
     {
-        var from = new MailAddress(_o.From!, FromName);
+        var from = new MailAddress(_o.From!, string.IsNullOrWhiteSpace(message.FromName) ? FromName : message.FromName);
         var mail = new MailMessage
         {
             From = from,
@@ -111,7 +114,18 @@ internal sealed class SmtpEmailSender(IOptions<EmailOptions> options, PlatformRu
         mail.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(message.Html, null, MediaTypeNames.Text.Html));
         mail.To.Add(new MailAddress(to));
         mail.ReplyToList.Add(string.IsNullOrWhiteSpace(message.ReplyTo) ? from : new MailAddress(message.ReplyTo));
-        mail.Headers.Add("List-Unsubscribe", $"<mailto:{_o.From}?subject=Descadastrar>");
+        var byMail = $"<mailto:{_o.From}?subject=Descadastrar>";
+        if (message.UnsubscribeUrl is { } url)
+        {
+            // Gmail e Outlook mostram "Cancelar inscricao" ao lado do remetente (RFC 8058).
+            mail.Headers.Add("List-Unsubscribe", $"<{url}>, {byMail}");
+            mail.Headers.Add("List-Unsubscribe-Post", "List-Unsubscribe=One-Click");
+        }
+        else
+        {
+            mail.Headers.Add("List-Unsubscribe", byMail);
+        }
+
         return mail;
     }
 }

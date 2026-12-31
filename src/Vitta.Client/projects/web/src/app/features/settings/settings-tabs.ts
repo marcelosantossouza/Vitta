@@ -1,11 +1,12 @@
 import { ParamMap } from '@angular/router';
 import { IconName } from '../../shared/icon';
 
-export type SettingsTab = 'site' | 'captacao' | 'emails' | 'redes' | 'ia';
+export type SettingsTab = 'site' | 'captacao' | 'mensagens' | 'emails' | 'redes' | 'ia';
 
 export const SETTINGS_TABS: { key: SettingsTab; label: string; icon: IconName }[] = [
   { key: 'site', label: 'Site', icon: 'building' },
   { key: 'captacao', label: 'Captação', icon: 'link' },
+  { key: 'mensagens', label: 'Mensagens aos clientes', icon: 'cake' },
   { key: 'emails', label: 'E-mails da equipe', icon: 'mail' },
   { key: 'redes', label: 'Redes sociais', icon: 'megaphone' },
   { key: 'ia', label: 'Inteligência artificial', icon: 'sparkles' },

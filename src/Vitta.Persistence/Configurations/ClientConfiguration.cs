@@ -36,6 +36,10 @@ internal sealed class ClientMessageConfiguration : IEntityTypeConfiguration<Vitt
         b.HasKey(x => x.Id);
         b.Property(x => x.Occasion).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.Channel).HasConversion<string>().HasMaxLength(20);
+        // As mensagens que ja existiam (WhatsApp) foram todas enviadas.
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20).HasDefaultValue(Vitta.Domain.Clients.MessageStatus.Sent)
+            .HasSentinel((Vitta.Domain.Clients.MessageStatus)0);
+        b.Property(x => x.Error).HasMaxLength(Vitta.Domain.Clients.ClientMessage.ErrorMax);
         b.HasIndex(x => new { x.TenantId, x.ClientId, x.Occasion, x.Year, x.Channel }).IsUnique();
         b.HasOne<Vitta.Domain.Clients.Client>().WithMany().HasForeignKey(x => x.ClientId).OnDelete(DeleteBehavior.Cascade);
     }

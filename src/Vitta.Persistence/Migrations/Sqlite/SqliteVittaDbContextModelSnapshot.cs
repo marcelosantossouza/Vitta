@@ -98,6 +98,10 @@ namespace Vitta.Persistence.Migrations.Sqlite
                     b.Property<long>("CreatedAt")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Error")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Occasion")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -105,6 +109,13 @@ namespace Vitta.Persistence.Migrations.Sqlite
 
                     b.Property<long>("SentAt")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("Sent");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("TEXT");
@@ -1502,6 +1513,49 @@ namespace Vitta.Persistence.Migrations.Sqlite
                     b.ToTable("broker_site", (string)null);
                 });
 
+            modelBuilder.Entity("Vitta.Domain.Settings.ClientMailSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("BirthdayEnabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("ChristmasEnabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ChristmasMessage")
+                        .HasMaxLength(700)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("NewYearEnabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("NewYearMessage")
+                        .HasMaxLength(700)
+                        .HasColumnType("TEXT");
+
+                    b.Property<TimeOnly>("SendAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("UpdatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique();
+
+                    b.ToTable("client_mail_settings", (string)null);
+                });
+
             modelBuilder.Entity("Vitta.Domain.Settings.LeadCaptureSettings", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2690,6 +2744,15 @@ namespace Vitta.Persistence.Migrations.Sqlite
                 });
 
             modelBuilder.Entity("Vitta.Domain.Settings.BrokerSite", b =>
+                {
+                    b.HasOne("Vitta.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Vitta.Domain.Settings.ClientMailSettings", b =>
                 {
                     b.HasOne("Vitta.Domain.Tenants.Tenant", null)
                         .WithMany()

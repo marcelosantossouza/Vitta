@@ -148,6 +148,7 @@ public sealed class GetPlatformHealthHandler(
     public static string JobLabel(string job) => job switch
     {
         "digest" => "Tarefa: resumo diário",
+        "client-mail" => "Tarefa: e-mails aos clientes",
         "analysis" => "Tarefa: análise da carteira",
         "social" => "Tarefa: postador das redes",
         "plans" => "Tarefa: porte das corretoras",

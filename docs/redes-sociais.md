@@ -236,3 +236,25 @@ O WhatsApp entra como um canal **manual** dos posts ("WhatsApp (você envia)"): 
 - **LGPD:** "não quer receber mensagens" por cliente bloqueia o envio.
 - **Ninguém vê ninguém:** a tela explica como montar uma **lista de transmissão** (Android e iPhone) ou um **canal**. Grupo comum mostra todos para todos.
 - O Vitta não automatiza o WhatsApp (robôs e WhatsApp Web automatizado levam a bloqueio do número): o envio é sempre um toque do corretor.
+- **Falecimento:** cliente com ocorrência de falecimento não aparece nos aniversários e não recebe nada.
+
+## Mensagens automáticas por e-mail (#17)
+
+Em *Configurações → Mensagens aos clientes* (só administradores), **desligado por padrão**: aniversário, Natal (24 e 25/12) e Ano Novo (31/12 e 01/01).
+
+- **Quem recebe:** cliente com e-mail válido, que aceita mensagens e sem ocorrência de falecimento. Uma mensagem por cliente, ocasião e ano,
+  **somando os canais**: quem já foi parabenizado pelo WhatsApp não recebe o e-mail.
+- **Remetente:** o servidor de e-mail da Vitta (`Email__*`), com o nome da corretora; a resposta vai para o "Responder para" dela.
+- **Ritmo:** começa no horário escolhido e para às 21h; até 10 por corretora por minuto e 400 por dia somando todas (`ClientMail.DailyLimit`).
+  Confira o limite diário do seu provedor. O que não couber no dia de um aniversário não sai depois.
+- **Falhas:** endereço recusado aparece na tela e não é tentado de novo; servidor com problema espera 30 minutos.
+- **Descadastro (LGPD):** link no rodapé e botão "Cancelar inscrição" do Gmail/Outlook. Vale também para o WhatsApp.
+- Precisa de `Email__*` e do endereço público (`Social__PublicBaseUrl` ou `Email__AppUrl`).
+- **SMS ficou de fora:** é pago por mensagem e o WhatsApp já cobre quem não tem e-mail.
+
+## Agenda no Google ou no iPhone (#26)
+
+Em *Redes sociais e WhatsApp → Ver no Google Agenda*, cada pessoa cria um endereço `.ics` secreto (`/api/public/calendar/{código}.ics`) com
+aniversários (só primeiro nome e idade), datas especiais e posts com WhatsApp aprovados. É só leitura e o Google leva horas para atualizar.
+Trocar ou desligar o endereço derruba o anterior; usuário desativado ou corretora suspensa também. Quem não quer mensagens não aparece.
+A ligação direta com a conta Google (gravar eventos na hora) exigiria a verificação do aplicativo pelo Google e ficou para depois.

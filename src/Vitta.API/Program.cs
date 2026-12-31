@@ -84,6 +84,7 @@ builder.Services.AddSingleton(sp =>
 builder.Services.AddScoped<AdminUserSeeder>();
 builder.Services.AddHostedService<Vitta.API.Infrastructure.DailyDigestScheduler>();
 builder.Services.AddHostedService<Vitta.API.Infrastructure.SocialPublishScheduler>();
+builder.Services.AddHostedService<Vitta.API.Infrastructure.ClientMailScheduler>();
 builder.Services.AddHostedService<Vitta.API.Infrastructure.PortfolioAnalysisScheduler>();
 builder.Services.AddHostedService<Vitta.API.Infrastructure.PlanUsageScheduler>();
 builder.Services.AddHostedService<Vitta.API.Infrastructure.BillingScheduler>();

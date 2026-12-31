@@ -158,6 +158,16 @@ internal static class SocialEndpoints
             return Results.Redirect(outcome.RedirectUrl);
         }).WithTags("Redes sociais").AllowAnonymous();
 
+        // Descadastro dos e-mails aos clientes (#17). O POST tambem atende o "Cancelar inscricao" do Gmail/Outlook.
+        app.MapGet("/public/mensagens/{code}/sair", (string code, ISender s, CancellationToken ct) => Unsubscribe(code, false, s, ct))
+            .WithTags("Publico").AllowAnonymous();
+        app.MapPost("/public/mensagens/{code}/sair", (string code, ISender s, CancellationToken ct) => Unsubscribe(code, true, s, ct))
+            .WithTags("Publico").AllowAnonymous();
+        static async Task<IResult> Unsubscribe(string code, bool confirm, ISender s, CancellationToken ct) =>
+            await s.Send(new Vitta.Application.Features.Notifications.UnsubscribeClientCommand(code, confirm), ct) is { } d
+                ? Results.Content(UnsubscribePage.Render(d), "text/html; charset=utf-8")
+                : Results.NotFound();
+
         // Agenda do Vitta no Google Agenda/iPhone (#26): sem login, o codigo secreto do endereco e a chave.
         app.MapGet("/public/calendar/{file}", async (string file, HttpContext http, ISender s, CancellationToken ct) =>
         {

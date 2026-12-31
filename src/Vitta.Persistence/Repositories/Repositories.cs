@@ -391,17 +391,74 @@ internal sealed class SocialDeliveryRepository(VittaDbContext db) : Application.
         db.SocialPostDeliveries.RemoveRange(await db.SocialPostDeliveries.Where(d => d.PostId == postId).ToListAsync(ct));
 }
 
+/// <summary>Clientes com ocorrencia de falecimento (pelo cadastro ou pelo CPF): nunca recebem parabens.</summary>
+internal sealed record DeceasedClients(HashSet<Guid> Ids, HashSet<string> Cpfs)
+{
+    public static async Task<DeceasedClients> LoadAsync(VittaDbContext db, CancellationToken ct)
+    {
+        var rows = await db.PortfolioOccurrences.AsNoTracking().Where(o => o.Category == Domain.Portfolio.OccurrenceCategory.Death)
+            .Select(o => new { o.ClientId, o.HolderCpf }).ToListAsync(ct);
+        return new DeceasedClients(rows.Where(r => r.ClientId != null).Select(r => r.ClientId!.Value).ToHashSet(),
+            rows.Where(r => r.HolderCpf != null).Select(r => r.HolderCpf!).ToHashSet());
+    }
+
+    public bool Contains(Guid id, Domain.Common.Cpf cpf) => Ids.Contains(id) || Cpfs.Contains(cpf.Value);
+}
+
+internal sealed class ClientMailRepository(VittaDbContext db) : Application.Features.Notifications.IClientMailRepository
+{
+    public Task<Domain.Settings.ClientMailSettings?> GetSettingsAsync(CancellationToken ct = default) => db.ClientMailSettings.FirstOrDefaultAsync(ct);
+    public void Add(Domain.Settings.ClientMailSettings settings) => db.ClientMailSettings.Add(settings);
+
+    public async Task<IReadOnlyList<Application.Features.Notifications.MailClient>> ReachableAsync(CancellationToken ct = default)
+    {
+        var rows = await db.Clients.AsNoTracking().Where(c => c.AcceptsMessages && c.Email != null)
+            .Select(c => new { c.Id, c.FullName, c.Email, c.BirthDate, c.Cpf }).ToListAsync(ct);
+        var dead = await DeceasedClients.LoadAsync(db, ct);
+        return rows.Where(c => !dead.Contains(c.Id, c.Cpf))
+            .Select(c => new Application.Features.Notifications.MailClient(c.Id, c.FullName, c.Email!, c.BirthDate)).ToList();
+    }
+
+    public async Task<IReadOnlySet<Guid>> HandledAsync(Domain.Clients.MessageOccasion occasion, int year, CancellationToken ct = default) =>
+        (await db.ClientMessages.AsNoTracking().Where(m => m.Occasion == occasion && m.Year == year).Select(m => m.ClientId).ToListAsync(ct)).ToHashSet();
+
+    public Task<int> CountAllTenantsSinceAsync(DateTimeOffset since, CancellationToken ct = default) =>
+        db.ClientMessages.IgnoreQueryFilters().CountAsync(m => m.Channel == Domain.Clients.MessageChannel.Email && m.SentAt >= since, ct);
+
+    public Task<int> CountSentSinceAsync(DateTimeOffset since, CancellationToken ct = default) =>
+        db.ClientMessages.CountAsync(m => m.Channel == Domain.Clients.MessageChannel.Email && m.Status == Domain.Clients.MessageStatus.Sent && m.SentAt >= since, ct);
+
+    public Task<int> CountClientsAsync(CancellationToken ct = default) => db.Clients.CountAsync(ct);
+
+    public async Task<IReadOnlyList<Application.Features.Notifications.MailFailureDto>> FailuresSinceAsync(DateTimeOffset since, CancellationToken ct = default) =>
+        (await (from m in db.ClientMessages.AsNoTracking()
+                join c in db.Clients on m.ClientId equals c.Id
+                where m.Status == Domain.Clients.MessageStatus.Failed && m.SentAt >= since
+                select new Application.Features.Notifications.MailFailureDto(c.Id, c.FullName, c.Email, m.SentAt)).ToListAsync(ct))
+        .OrderByDescending(f => f.At).Take(20).ToList();
+
+    public Task<Domain.Clients.ClientMessage?> FindInAnyTenantAsync(Guid id, CancellationToken ct = default) =>
+        db.ClientMessages.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(m => m.Id == id && m.Channel == Domain.Clients.MessageChannel.Email, ct);
+
+    public void Add(Domain.Clients.ClientMessage message) => db.ClientMessages.Add(message);
+    public void Remove(Domain.Clients.ClientMessage message) => db.ClientMessages.Remove(message);
+}
+
 internal sealed class ClientMessageRepository(VittaDbContext db) : Application.Features.Social.IClientMessageRepository
 {
-    public async Task<IReadOnlyList<Application.Features.Social.BirthdayClient>> BirthdayClientsAsync(CancellationToken ct = default) =>
-        await db.Clients.AsNoTracking().Where(c => c.BirthDate != null)
-            .Select(c => new Application.Features.Social.BirthdayClient(c.Id, c.FullName, c.Phone, c.BirthDate!.Value, c.AcceptsMessages))
-            .ToListAsync(ct);
+    public async Task<IReadOnlyList<Application.Features.Social.BirthdayClient>> BirthdayClientsAsync(CancellationToken ct = default)
+    {
+        var rows = await db.Clients.AsNoTracking().Where(c => c.BirthDate != null)
+            .Select(c => new { c.Id, c.FullName, c.Phone, BirthDate = c.BirthDate!.Value, c.AcceptsMessages, c.Cpf }).ToListAsync(ct);
+        var dead = await DeceasedClients.LoadAsync(db, ct);
+        return rows.Where(c => !dead.Contains(c.Id, c.Cpf))
+            .Select(c => new Application.Features.Social.BirthdayClient(c.Id, c.FullName, c.Phone, c.BirthDate, c.AcceptsMessages)).ToList();
+    }
 
     public async Task<IReadOnlyList<Application.Features.Social.SentMessage>> SentAsync(
         Domain.Clients.MessageOccasion occasion, IReadOnlyCollection<int> years, CancellationToken ct = default) =>
-        await db.ClientMessages.AsNoTracking().Where(m => m.Occasion == occasion && years.Contains(m.Year))
-            .Select(m => new Application.Features.Social.SentMessage(m.ClientId, m.Year, m.SentAt)).ToListAsync(ct);
+        await db.ClientMessages.AsNoTracking().Where(m => m.Occasion == occasion && years.Contains(m.Year) && m.Status == Domain.Clients.MessageStatus.Sent)
+            .Select(m => new Application.Features.Social.SentMessage(m.ClientId, m.Year, m.SentAt, m.Channel)).ToListAsync(ct);
 
     public Task<bool> ExistsAsync(Guid clientId, Domain.Clients.MessageOccasion occasion, int year, Domain.Clients.MessageChannel channel,
         CancellationToken ct = default) =>

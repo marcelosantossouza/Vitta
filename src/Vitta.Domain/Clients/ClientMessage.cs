@@ -18,6 +18,13 @@ public enum MessageChannel
     Sms = 3,
 }
 
+public enum MessageStatus
+{
+    Sent = 1,
+    /// <summary>O endereco do cliente foi recusado (nao tenta de novo no mesmo ano).</summary>
+    Failed = 2,
+}
+
 /// <summary>
 /// Mensagem enviada a um cliente numa ocasiao (#25, base da #17): uma por cliente, ocasiao, ano e canal, para nunca repetir.
 /// </summary>
@@ -32,7 +39,17 @@ public sealed class ClientMessage : Entity, ITenantOwned
     public int Year { get; private set; }
     public MessageChannel Channel { get; private set; }
     public DateTimeOffset SentAt { get; private set; }
+    /// <summary>Nulo = automatico (#17).</summary>
     public Guid? UserId { get; private set; }
+    public MessageStatus Status { get; private set; } = MessageStatus.Sent;
+    public string? Error { get; private set; }
+    public const int ErrorMax = 300;
+
+    public void MarkFailed(string error)
+    {
+        Status = MessageStatus.Failed;
+        Error = error.Length > ErrorMax ? error[..ErrorMax] : error;
+    }
 
     public static ClientMessage Create(Guid clientId, MessageOccasion occasion, int year, MessageChannel channel, DateTimeOffset now, Guid? userId) =>
         new() { ClientId = clientId, Occasion = occasion, Year = year, Channel = channel, SentAt = now, UserId = userId };

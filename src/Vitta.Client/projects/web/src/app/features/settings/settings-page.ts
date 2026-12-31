@@ -6,6 +6,7 @@ import { Icon } from '../../shared/icon';
 import { LeadPageSettings } from './lead-page-settings';
 import { SiteSettings } from './site-settings';
 import { NotificationSettings } from './notification-settings';
+import { ClientMailSettings } from './client-mail-settings';
 import { SocialSettings } from './social-settings';
 import { SETTINGS_TABS, SettingsTab, tabFromUrl } from './settings-tabs';
 import { ToastService } from '../../shared/toast.service';
@@ -13,7 +14,7 @@ import { ToastService } from '../../shared/toast.service';
 /** Configuracoes da corretora, em abas. IA, e-mail e apps das redes sao fornecidos pela Vitta (area da Vitta). */
 @Component({
   selector: 'vt-settings-page',
-  imports: [DatePipe, RouterLink, Icon, NotificationSettings, LeadPageSettings, SiteSettings, SocialSettings],
+  imports: [DatePipe, RouterLink, Icon, NotificationSettings, LeadPageSettings, SiteSettings, SocialSettings, ClientMailSettings],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './settings-page.html',
   styleUrl: './settings-page.scss',

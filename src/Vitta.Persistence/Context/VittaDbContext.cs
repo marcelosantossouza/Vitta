@@ -50,6 +50,7 @@ public abstract class VittaDbContext(DbContextOptions options, ITenantContext te
     public DbSet<ImportTemplate> ImportTemplates => Set<ImportTemplate>();
     public DbSet<AiSettings> AiSettings => Set<AiSettings>();
     public DbSet<NotificationSettings> NotificationSettings => Set<NotificationSettings>();
+    public DbSet<ClientMailSettings> ClientMailSettings => Set<ClientMailSettings>();
     public DbSet<LeadCaptureSettings> LeadCaptureSettings => Set<LeadCaptureSettings>();
     public DbSet<SocialSettings> SocialSettings => Set<SocialSettings>();
     public DbSet<SocialAccount> SocialAccounts => Set<SocialAccount>();

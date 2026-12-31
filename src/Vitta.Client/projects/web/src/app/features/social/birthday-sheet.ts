@@ -42,8 +42,10 @@ import { PhotoPicker } from './photo-picker';
           @if (b().phone) { <p class="small muted">Celular: +{{ b().phone }}</p> }
           @else { <p class="small warn"><vt-icon name="alert" [size]="12" /> Sem celular no cadastro: você escolhe a conversa no WhatsApp.</p> }
           @if (sentAt(); as at) {
-            <span class="badge badge--success"><vt-icon name="check" [size]="12" /> Enviado em {{ at | date: 'dd/MM HH:mm' }}</span>
-            <button class="link-btn" type="button" (click)="undoSent()" title="Use se foi um teste: o aniversário volta a ficar pendente">Desfazer envio</button>
+            <span class="badge badge--success"><vt-icon name="check" [size]="12" /> {{ byEmail() ? 'E-mail automático enviado em' : 'Enviado em' }} {{ at | date: 'dd/MM HH:mm' }}</span>
+            @if (!byEmail()) {
+              <button class="link-btn" type="button" (click)="undoSent()" title="Use se foi um teste: o aniversário volta a ficar pendente">Desfazer envio</button>
+            }
           }
         </div>
 
@@ -137,6 +139,8 @@ export class BirthdaySheet implements OnInit {
   protected readonly busy = signal(false);
   protected readonly accepts = signal(true);
   protected readonly sentAt = signal<string | null>(null);
+  /** Saiu sozinho por e-mail: não dá para desfazer, e o corretor ainda pode mandar pelo WhatsApp. */
+  protected readonly byEmail = signal(false);
   protected readonly loadingCard = signal(false);
   protected readonly aiEnabled = inject(AuthService).hasModule('SocialAi');
   protected readonly askingAi = signal(false);
@@ -161,6 +165,7 @@ export class BirthdaySheet implements OnInit {
     this.text.set(b.text);
     this.accepts.set(b.acceptsMessages);
     this.sentAt.set(b.sentAt);
+    this.byEmail.set(b.sentChannel === 'Email');
     this.loadCard();
   }
 
@@ -244,9 +249,9 @@ export class BirthdaySheet implements OnInit {
   }
 
   private markSent(): void {
-    if (this.sentAt()) return;
+    if (this.sentAt() && !this.byEmail()) return;
     this.api.markBirthdaySent(this.b().clientId, Number(this.b().date.slice(0, 4))).subscribe({
-      next: () => { this.sentAt.set(new Date().toISOString()); this.changed.emit(); },
+      next: () => { this.sentAt.set(new Date().toISOString()); this.byEmail.set(false); this.changed.emit(); },
       error: err => this.toast.error(problemMessage(err)),
     });
   }

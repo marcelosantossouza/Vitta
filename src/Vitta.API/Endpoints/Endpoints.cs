@@ -343,6 +343,9 @@ internal static class SettingsEndpoints
     public sealed record NotificationsInput(bool DailyEmailEnabled, IReadOnlyList<string>? Recipients, string SendAt, bool? AnalysisEmailEnabled = null, string? ReplyTo = null);
     /// <summary>Anulavel de proposito: pedido sem o campo e recusado, em vez de desligar a IA.</summary>
     public sealed record AiInput(bool? Enabled);
+    public sealed record ClientMailInput(
+        bool BirthdayEnabled, bool ChristmasEnabled, bool NewYearEnabled, string? ChristmasMessage, string? NewYearMessage, string SendAt);
+    public sealed record ClientMailTestInput(Vitta.Domain.Clients.MessageOccasion Occasion);
     public sealed record BrandInput(string? Color, bool? Keep);
     public sealed record LeadPageInput(bool Enabled, string? BrokerName, string? Headline, string? WhatsApp);
     public sealed record SiteInput(
@@ -386,6 +389,13 @@ internal static class SettingsEndpoints
         g.MapGet("/notifications", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetNotificationSettingsQuery(), ct)));
         g.MapPut("/notifications", async (NotificationsInput i, ISender s, CancellationToken ct) =>
             (await s.Send(new UpdateNotificationSettingsCommand(i.DailyEmailEnabled, i.Recipients ?? [], i.SendAt, i.AnalysisEmailEnabled, i.ReplyTo), ct)).ToNoContent());
+        // E-mails automaticos aos clientes (#17).
+        g.MapGet("/client-mails", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetClientMailSettingsQuery(), ct)));
+        g.MapPut("/client-mails", async (ClientMailInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new UpdateClientMailSettingsCommand(i.BirthdayEnabled, i.ChristmasEnabled, i.NewYearEnabled, i.ChristmasMessage, i.NewYearMessage,
+                i.SendAt), ct)).ToNoContent());
+        g.MapPost("/client-mails/test", async (ClientMailTestInput i, ISender s, CancellationToken ct) =>
+            (await s.Send(new SendClientMailTestCommand(i.Occasion), ct)).ToOk());
         g.MapPost("/notifications/send-now", async (ISender s, CancellationToken ct) =>
             (await s.Send(new SendDailyDigestCommand(Scheduled: false), ct)).ToOk());
     }

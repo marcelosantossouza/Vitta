@@ -99,3 +99,27 @@ export interface LeadRequest {
   /** Campo invisível anti-robô: sempre vazio. */
   website: string | null;
 }
+
+export type MessageOccasion = 'Birthday' | 'Christmas' | 'NewYear';
+
+/** E-mails automáticos para os clientes: aniversário, Natal e Ano Novo. */
+export interface ClientMailSettingsDto {
+  birthdayEnabled: boolean;
+  christmasEnabled: boolean;
+  newYearEnabled: boolean;
+  christmasMessage: string;
+  newYearMessage: string;
+  /** O mesmo texto do WhatsApp; nulo = os textos do Vitta, que variam. */
+  birthdayMessage: string | null;
+  /** "HH:mm", horário de Brasília. */
+  sendAt: string;
+  /** Servidor de e-mail pronto; sem ele nada sai. */
+  ready: boolean;
+  clients: number;
+  clientsWithEmail: number;
+  sentLast30Days: number;
+  failures: { clientId: string; name: string; email: string | null; at: string }[];
+}
+
+export type ClientMailSettingsInput = Pick<ClientMailSettingsDto,
+  'birthdayEnabled' | 'christmasEnabled' | 'newYearEnabled' | 'christmasMessage' | 'newYearMessage' | 'sendAt'>;

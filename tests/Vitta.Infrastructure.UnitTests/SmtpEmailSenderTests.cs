@@ -39,6 +39,22 @@ public class SmtpEmailSenderTests
         Assert.Equal("Equipe Vitta", mail.From!.DisplayName);
     }
 
+    [Fact]
+    public void Build_ClientMail_ComesFromTheBroker_WithOneClickUnsubscribe()
+    {
+        var sender = new SmtpEmailSender(Options.Create(new EmailOptions
+        {
+            Host = "smtp.gmail.com", Username = "vitta@example.com", Password = "x", From = "vitta@example.com", FromName = "Vitta",
+        }), new PlatformRuntime(), new NoUsage());
+
+        using var mail = sender.Build(new EmailMessage(["a@x.com"], "Assunto", "<p>Oi</p>", "Oi", FromName: "Corretora X", UnsubscribeUrl: "https://v.test/sair"), "a@x.com");
+
+        Assert.Equal("Corretora X", mail.From!.DisplayName);
+        Assert.Equal("vitta@example.com", mail.From.Address);
+        Assert.StartsWith("<https://v.test/sair>, <mailto:", mail.Headers["List-Unsubscribe"]);
+        Assert.Equal("List-Unsubscribe=One-Click", mail.Headers["List-Unsubscribe-Post"]);
+    }
+
     private sealed class NoUsage : Vitta.Application.Abstractions.Platform.IUsageRecorder
     {
         public Task RecordAsync(string metric, long count = 1, long inputTokens = 0, long outputTokens = 0, CancellationToken ct = default) => Task.CompletedTask;

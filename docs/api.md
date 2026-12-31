@@ -280,3 +280,14 @@ Públicas (sem login):
 Publicação: um serviço em segundo plano roda a cada minuto, publica os posts aprovados que venceram, tenta de novo em
 5 min / 30 min / 2 h quando a falha é temporária e expira os rascunhos vencidos.
 
+## Configurações da corretora (administrador)
+
+| Método | Rota | O que faz |
+|---|---|---|
+| `GET` `PUT` | `/settings/site` | Home da corretora; `homeTitle` e `homeSubtitle` vazios usam o título da captação e o texto padrão |
+| `GET` `PUT` | `/settings/ai` | Consulta e liga/desliga a IA para a corretora (`{ "enabled": false }`). Desligada, os recursos de IA respondem 403 `Module.AiTurnedOff` |
+| `GET` `PUT` | `/settings/client-mails` | E-mails automáticos de aniversário, Natal e Ano Novo |
+| `POST` | `/settings/client-mails/test` | Manda um exemplo só para quem pediu (`{ "occasion": "Christmas" }`) |
+| `GET` `POST` `DELETE` | `/social/calendar` | Endereço `.ics` da própria pessoa: consulta, cria/troca, desliga (qualquer perfil) |
+| `GET` | `/public/calendar/{código}.ics` | A agenda, sem login |
+| `GET` `POST` | `/public/mensagens/{código}/sair` | Página de descadastro; só o `POST` descadastra |

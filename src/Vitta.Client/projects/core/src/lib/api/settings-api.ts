@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../config/api-config';
-import { LeadCaptureSettings, LeadPageDto, LeadRequest } from '../models/settings';
+import { ClientMailSettingsDto, ClientMailSettingsInput, MessageOccasion, LeadCaptureSettings, LeadPageDto, LeadRequest } from '../models/settings';
 import { SiteDto, SiteImageKind, SiteInput } from '../models/site';
 import { NotificationSettingsDto, NotificationSettingsInput, TenantAiInfoDto } from '../models/settings';
 
@@ -19,6 +19,19 @@ export class SettingsApi {
   /** Liga ou desliga a IA para a corretora inteira (só o administrador). */
   setAiEnabled(enabled: boolean): Observable<void> {
     return this.http.put<void>(`${this.baseUrl}/ai`, { enabled });
+  }
+
+  getClientMails(): Observable<ClientMailSettingsDto> {
+    return this.http.get<ClientMailSettingsDto>(`${this.baseUrl}/client-mails`);
+  }
+
+  saveClientMails(input: ClientMailSettingsInput): Observable<void> {
+    return this.http.put<void>(`${this.baseUrl}/client-mails`, input);
+  }
+
+  /** Manda um exemplo só para quem está logado; devolve o endereço. */
+  testClientMail(occasion: MessageOccasion): Observable<string> {
+    return this.http.post<string>(`${this.baseUrl}/client-mails/test`, { occasion });
   }
 
   getNotifications(): Observable<NotificationSettingsDto> {

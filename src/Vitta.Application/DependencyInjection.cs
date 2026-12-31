@@ -16,6 +16,7 @@ public static class DependencyInjection
         services.AddValidatorsFromAssembly(AssemblyReference.Assembly, includeInternalTypes: true);
         services.AddScoped<Features.Tenancy.TenantResolver>();
         services.AddScoped<Features.Social.SocialBrandService>();
+        services.AddScoped<Features.Notifications.ClientMailComposer>();
         services.AddScoped<Features.Social.SocialGenerator>();
         services.AddScoped<Features.Social.SocialArtService>();
         services.AddScoped<Features.Social.SocialPhotoService>();

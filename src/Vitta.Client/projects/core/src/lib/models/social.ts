@@ -209,6 +209,8 @@ export interface BirthdayDto {
   age: number;
   acceptsMessages: boolean;
   sentAt: string | null;
+  /** WhatsApp = o corretor mandou; Email = automático. */
+  sentChannel?: 'WhatsApp' | 'Email' | 'Sms' | null;
   text: string;
   /** Variações da mensagem, a escolhida primeiro ("Outra mensagem"). */
   texts: string[];

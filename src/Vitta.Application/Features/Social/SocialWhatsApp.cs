@@ -17,12 +17,13 @@ namespace Vitta.Application.Features.Social;
 
 public sealed record BirthdayClient(Guid Id, string FullName, string? Phone, DateOnly BirthDate, bool AcceptsMessages);
 
-public sealed record SentMessage(Guid ClientId, int Year, DateTimeOffset SentAt);
+public sealed record SentMessage(Guid ClientId, int Year, DateTimeOffset SentAt, MessageChannel Channel);
 
 public interface IClientMessageRepository
 {
-    /// <summary>Clientes com data de nascimento (projecao leve, filtrada em memoria pelo periodo).</summary>
+    /// <summary>Clientes com data de nascimento, sem os falecidos (projecao leve, filtrada em memoria pelo periodo).</summary>
     Task<IReadOnlyList<BirthdayClient>> BirthdayClientsAsync(CancellationToken ct = default);
+    /// <summary>So as que sairam (as recusadas ficam de fora).</summary>
     Task<IReadOnlyList<SentMessage>> SentAsync(MessageOccasion occasion, IReadOnlyCollection<int> years, CancellationToken ct = default);
     Task<bool> ExistsAsync(Guid clientId, MessageOccasion occasion, int year, MessageChannel channel, CancellationToken ct = default);
     void Add(ClientMessage message);
@@ -47,10 +48,11 @@ public static class WhatsAppPhone
 
 /// <param name="Phone">Para wa.me (55 + DDD + numero); nulo = sem celular.</param>
 /// <param name="Text">Mensagem pronta, com o nome do cliente (a variacao escolhida para ele).</param>
+/// <param name="SentChannel">Por onde saiu: WhatsApp (o corretor) ou Email (automatico).</param>
 /// <param name="Texts">Todas as variacoes, a escolhida primeiro (botao "Outra mensagem").</param>
 public sealed record BirthdayDto(
     Guid ClientId, string Name, string FirstName, string? Phone, DateOnly Date, int Age, bool AcceptsMessages, DateTimeOffset? SentAt, string Text,
-    IReadOnlyList<string> Texts);
+    IReadOnlyList<string> Texts, MessageChannel? SentChannel = null);
 
 /// <param name="Message">Modelo atual (com {nome}, {corretora}, {idade}).</param>
 /// <param name="PhotosEnabled">Cartao com foto do banco de imagens (chave no servidor e "Usar fotos" ligado).</param>
@@ -76,7 +78,7 @@ public sealed class GetWhatsAppAgendaHandler(
         var broker = (await brands.GetAsync(ct)).Brand.Name;
         var years = Enumerable.Range(q.From.Year, q.To.Year - q.From.Year + 1).ToList();
         var sent = (await messages.SentAsync(MessageOccasion.Birthday, years, ct))
-            .GroupBy(m => (m.ClientId, m.Year)).ToDictionary(g => g.Key, g => g.Max(m => m.SentAt));
+            .GroupBy(m => (m.ClientId, m.Year)).ToDictionary(g => g.Key, g => g.OrderBy(m => m.Channel).First()); // WhatsApp do corretor vale mais que o e-mail
 
         var list = new List<BirthdayDto>();
         foreach (var c in await messages.BirthdayClientsAsync(ct))
@@ -88,8 +90,9 @@ public sealed class GetWhatsAppAgendaHandler(
                 var templates = s.BirthdayMessages;
                 var pick = Birthdays.Pick(c.Id, date.Year, templates.Count);
                 var texts = templates.Skip(pick).Concat(templates.Take(pick)).Select(t => Birthdays.Fill(t, first, broker, age)).ToList();
+                var done = sent.GetValueOrDefault((c.Id, date.Year));
                 list.Add(new BirthdayDto(c.Id, c.FullName, first, WhatsAppPhone.ForLink(c.Phone), date, age, c.AcceptsMessages,
-                    sent.TryGetValue((c.Id, date.Year), out var at) ? at : null, texts[0], texts));
+                    done?.SentAt, texts[0], texts, done?.Channel));
             }
         }
 
