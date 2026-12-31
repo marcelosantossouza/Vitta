@@ -41,7 +41,8 @@ const money = (v: number | null | undefined) =>
       </div>
       @if (!aiEnabled) {
         <div class="alert alert--warning" style="margin-bottom: 1rem"><vt-icon name="key" [size]="18" />
-          <span>A análise da carteira com IA não está no plano da sua corretora. Fale com a Vitta para liberar.</span></div>
+          <span>{{ aiTurnedOff() ? 'A IA está desligada pela sua corretora. Para religar: Configurações → Inteligência artificial.'
+            : 'A análise da carteira com IA não está no plano da sua corretora. Fale com a Vitta para liberar.' }}</span></div>
       }
 
       @if (loading()) {
@@ -230,6 +231,7 @@ const money = (v: number | null | undefined) =>
 export class AnalysesPage implements OnInit {
   /** Modulo do plano (a API tambem recusa sem ele). */
   protected readonly aiEnabled = inject(AuthService).hasModule('PortfolioAi');
+  protected readonly aiTurnedOff = inject(AuthService).aiTurnedOff;
   private readonly api = inject(PortfolioAnalysesApi);
   private readonly users = inject(UsersApi);
   private readonly toast = inject(ToastService);

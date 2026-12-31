@@ -7,7 +7,7 @@
     <div class="toolbar">
       <button class="btn" type="button" (click)="newPost()"><vt-icon name="plus" [size]="16" /> Novo post</button>
       <button class="btn btn--primary" type="button" (click)="generateOpen.set(true)" [disabled]="!aiEnabled"
-        [title]="aiEnabled ? '' : 'Recurso do plano: fale com a Vitta'"><vt-icon name="sparkles" [size]="16" /> Gerar posts</button>
+        [title]="aiEnabled ? '' : aiTurnedOff() ? 'IA desligada pela corretora' : 'Recurso do plano: fale com a Vitta'"><vt-icon name="sparkles" [size]="16" /> Gerar posts</button>
     </div>
   </div>
   @if (toSendCount() > 0) {
@@ -37,7 +37,12 @@
 
   @if (!aiEnabled) {
     <div class="alert alert--warning" style="margin-bottom: 1rem"><vt-icon name="key" [size]="18" />
-      <span>Escrever posts com IA não está no plano da sua corretora. Você pode criar posts à mão; para liberar a IA, fale com a Vitta.</span></div>
+      @if (aiTurnedOff()) {
+        <span>A IA está desligada pela sua corretora. Você pode criar posts à mão.
+          @if (isAdmin()) { Para religar: <a routerLink="/configuracoes" [queryParams]="{ aba: 'ia' }">Configurações → Inteligência artificial</a>. }</span>
+      } @else {
+        <span>Escrever posts com IA não está no plano da sua corretora. Você pode criar posts à mão; para liberar a IA, fale com a Vitta.</span>
+      }</div>
   }
 
   @if (accounts(); as a) {

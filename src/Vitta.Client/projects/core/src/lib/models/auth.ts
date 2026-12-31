@@ -34,6 +34,8 @@ export interface UserDto {
   support?: boolean;
   tenantSlug?: string | null;
   tenantStatus?: import('./platform').TenantStatus | null;
+  /** A corretora desligou a IA em Configurações: os módulos de IA do plano ficam parados. */
+  aiTurnedOff?: boolean;
 }
 
 export interface LoginRequest {

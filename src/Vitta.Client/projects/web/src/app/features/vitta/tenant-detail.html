@@ -7,7 +7,8 @@
       <div>
         <a class="back-link" routerLink="/vitta/corretoras"><vt-icon name="chevron-left" [size]="16" /> Corretoras</a>
         <h1>{{ d.tenant.name }} <span [class]="'badge ' + statusBadge(d.tenant.status)">{{ statusLabels[d.tenant.status] }}</span>
-          @if (d.tenant.canceledAt) { <span class="badge badge--danger">Conta cancelada</span> }</h1>
+          @if (d.tenant.canceledAt) { <span class="badge badge--danger">Conta cancelada</span> }
+          @if (d.tenant.aiTurnedOffAt; as off) { <span class="badge badge--warning" [title]="'Desde ' + dateTime(off)">IA desligada pela corretora</span> }</h1>
         <p class="subtitle">
           @if (d.defaultHost) { <a class="mono" [href]="'https://' + d.defaultHost" target="_blank" rel="noopener">{{ d.defaultHost }}</a> }
           @if (d.tenant.domain) { · <a class="mono" [href]="'https://' + d.tenant.domain" target="_blank" rel="noopener">{{ d.tenant.domain }}</a> }

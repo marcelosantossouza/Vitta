@@ -11,17 +11,18 @@ namespace Vitta.Application.Features.Auth;
 /// <param name="MustChangePassword">Senha provisoria: o front leva para a troca antes de liberar o sistema.</param>
 /// <param name="TenantName">Corretora do usuario (nulo para o superadmin).</param>
 /// <param name="Modules">Recursos pagos liberados para a corretora (em teste gratis, todos).</param>
+/// <param name="AiTurnedOff">A corretora desligou a IA (#24): os modulos de IA do plano ficam parados.</param>
 /// <param name="Support">Superadmin dentro da corretora ("entrar como"): o front mostra o aviso e o botao de sair.</param>
 public sealed record UserDto(
     Guid Id, string Name, string Email, UserRole Role, bool MustChangePassword, string? TenantName,
-    IReadOnlyList<TenantModule>? Modules = null, bool Support = false, string? TenantSlug = null, TenantStatus? TenantStatus = null)
+    IReadOnlyList<TenantModule>? Modules = null, bool Support = false, string? TenantSlug = null, TenantStatus? TenantStatus = null, bool AiTurnedOff = false)
 {
     public static UserDto From(User u, Tenant? tenant) => new(u.Id, u.Name, u.Email, u.Role, u.MustChangePassword, tenant?.Name,
-        tenant is null ? [] : Platform.ModuleGate.Enabled(tenant, DateTimeOffset.UtcNow), false, tenant?.Slug, tenant?.Status);
+        tenant is null ? [] : Platform.ModuleGate.Enabled(tenant, DateTimeOffset.UtcNow), false, tenant?.Slug, tenant?.Status, tenant?.AiTurnedOff ?? false);
 
     /// <summary>Superadmin agindo como administrador da corretora.</summary>
     public static UserDto ForSupport(User superAdmin, Tenant tenant) => new(superAdmin.Id, superAdmin.Name, superAdmin.Email, UserRole.Admin, false,
-        tenant.Name, Platform.ModuleGate.Enabled(tenant, DateTimeOffset.UtcNow), true, tenant.Slug, tenant.Status);
+        tenant.Name, Platform.ModuleGate.Enabled(tenant, DateTimeOffset.UtcNow), true, tenant.Slug, tenant.Status, tenant.AiTurnedOff);
 }
 
 public sealed record LoginResponse(string AccessToken, DateTimeOffset ExpiresAt, UserDto User);

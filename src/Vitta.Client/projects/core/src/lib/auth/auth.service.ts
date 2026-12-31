@@ -66,8 +66,12 @@ export class AuthService {
   /** Equipe da Vitta dentro de uma corretora (modo suporte, sessao curta e auditada). */
   readonly isSupport = computed(() => !!this.currentUser()?.support);
 
+  /** A corretora desligou a IA em Configurações. */
+  readonly aiTurnedOff = computed(() => !!this.currentUser()?.aiTurnedOff);
+
   /** Modulo de IA no plano da corretora (a API e quem decide; aqui so troca o botao por "fale com a Vitta"). */
   hasModule(module: TenantModule): boolean {
+    if (module !== 'Growth' && this.aiTurnedOff()) return false;
     const modules = this.currentUser()?.modules;
     return modules == null || modules.includes(module);
   }

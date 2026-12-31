@@ -18,6 +18,7 @@ using Vitta.Application.Features.Referrals;
 using Vitta.Application.Features.Settings;
 using Vitta.Application.Features.Site;
 using Vitta.Application.Features.Users;
+using Vitta.Domain.Common;
 using Vitta.Domain.Contacts;
 using Vitta.Domain.Imports;
 using Vitta.Domain.Policies;
@@ -340,6 +341,8 @@ internal static class ImportTemplateEndpoints
 internal static class SettingsEndpoints
 {
     public sealed record NotificationsInput(bool DailyEmailEnabled, IReadOnlyList<string>? Recipients, string SendAt, bool? AnalysisEmailEnabled = null, string? ReplyTo = null);
+    /// <summary>Anulavel de proposito: pedido sem o campo e recusado, em vez de desligar a IA.</summary>
+    public sealed record AiInput(bool? Enabled);
     public sealed record BrandInput(string? Color, bool? Keep);
     public sealed record LeadPageInput(bool Enabled, string? BrokerName, string? Headline, string? WhatsApp);
     public sealed record SiteInput(
@@ -351,6 +354,9 @@ internal static class SettingsEndpoints
     {
         var g = app.MapGroup("/settings").WithTags("Configuracoes").RequireAuthorization(AuthPolicies.Admin);
         g.MapGet("/ai", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetAiSettingsQuery(), ct)));
+        g.MapPut("/ai", async (AiInput i, ISender s, CancellationToken ct) => i.Enabled is { } on
+            ? (await s.Send(new SetTenantAiEnabledCommand(on), ct)).ToNoContent()
+            : Result.Failure(Error.Validation("Ai.Enabled", "Informe se a IA fica ligada ou desligada.")).ToNoContent());
 
         g.MapGet("/lead-page", async (ISender s, CancellationToken ct) => Results.Ok(await s.Send(new GetLeadCaptureSettingsQuery(), ct)));
         g.MapPut("/lead-page", async (LeadPageInput i, ISender s, CancellationToken ct) =>

@@ -94,10 +94,45 @@ public sealed class ApiPlatformTests(ApiTenancyTests.Api api) : IClassFixture<Ap
     }
 
     [Fact]
+    public async Task TenantTurnsAiOff_ApiRefusesOnlyAi_VittaSeesIt_AndTurnsBackOn()
+    {
+        var t = await NewTenantAsync();
+        var other = await NewTenantAsync();
+        var admin = Client(t.Token);
+        async Task<JsonElement> Me() => await admin.GetFromJsonAsync<JsonElement>("/api/auth/me");
+        async Task<JsonElement> Listed(Guid id) => (await t.Super.GetFromJsonAsync<JsonElement>("/api/platform/tenants"))
+            .EnumerateArray().Single(x => x.GetProperty("id").GetGuid() == id);
+        Assert.False((await Me()).GetProperty("aiTurnedOff").GetBoolean());
+
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync("/api/settings/ai", new { enabled = false })).StatusCode);
+
+        var generate = await admin.PostAsJsonAsync("/api/social/posts/generate", new { days = 7 });
+        Assert.Equal(HttpStatusCode.Forbidden, generate.StatusCode);
+        Assert.Contains("desligada pela sua corretora", (await generate.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("detail").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync("/api/prospects")).StatusCode); // o resto do plano continua
+        var me = await Me();
+        Assert.True(me.GetProperty("aiTurnedOff").GetBoolean());
+        Assert.Contains("SocialAi", me.GetProperty("modules").EnumerateArray().Select(m => m.GetString())); // o plano nao muda
+        Assert.Equal(JsonValueKind.String, (await Listed(t.Id)).GetProperty("aiTurnedOffAt").ValueKind);
+        Assert.Equal(JsonValueKind.Null, (await Listed(other.Id)).GetProperty("aiTurnedOffAt").ValueKind);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync("/api/settings/ai", new { enabled = true })).StatusCode);
+        Assert.False((await Me()).GetProperty("aiTurnedOff").GetBoolean());
+        Assert.NotEqual(HttpStatusCode.Forbidden, (await admin.PostAsJsonAsync("/api/social/posts/generate", new { days = 7 })).StatusCode);
+
+        var actions = (await t.Super.GetFromJsonAsync<JsonElement>($"/api/platform/audit?tenantId={t.Id}"))
+            .EnumerateArray().Select(a => a.GetProperty("action").GetString()).ToList();
+        Assert.Contains("ai.off", actions);
+        Assert.Contains("ai.on", actions);
+    }
+
+    [Fact]
     public async Task TenantCannotChangeAi_OnlyVitta()
     {
         var t = await NewTenantAsync();
-        Assert.Equal(HttpStatusCode.MethodNotAllowed, (await Client(t.Token).PutAsJsonAsync("/api/settings/ai", new { provider = "Groq", model = "x", effort = "low" })).StatusCode);
+        // A corretora so liga e desliga (#24): escolher provedor/modelo e recusado e nao desliga nada.
+        Assert.Equal(HttpStatusCode.BadRequest, (await Client(t.Token).PutAsJsonAsync("/api/settings/ai", new { provider = "Groq", model = "x", effort = "low" })).StatusCode);
+        Assert.True((await Client(t.Token).GetFromJsonAsync<JsonElement>("/api/settings/ai")).GetProperty("enabled").GetBoolean());
         Assert.Equal(HttpStatusCode.Forbidden, (await Client(t.Token).PutAsJsonAsync("/api/platform/ai", new { provider = "Groq", model = "x", effort = "low" })).StatusCode);
 
         Assert.Equal(HttpStatusCode.NoContent,

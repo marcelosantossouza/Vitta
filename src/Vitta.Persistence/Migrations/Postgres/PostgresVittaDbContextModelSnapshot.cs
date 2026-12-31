@@ -2053,6 +2053,9 @@ namespace Vitta.Persistence.Migrations.Postgres
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("AiTurnedOffAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("BillingCycle")
                         .IsRequired()
                         .ValueGeneratedOnAdd()

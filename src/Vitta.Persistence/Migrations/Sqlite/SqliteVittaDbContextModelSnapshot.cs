@@ -2047,6 +2047,9 @@ namespace Vitta.Persistence.Migrations.Sqlite
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<long?>("AiTurnedOffAt")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("BillingCycle")
                         .IsRequired()
                         .ValueGeneratedOnAdd()

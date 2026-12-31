@@ -174,13 +174,13 @@ public sealed class AnalyzeSpreadsheetHandler(
 
         var fields = ImportFields.For(c.Kind);
         SpreadsheetSuggestion suggestion;
-        if (!c.Platform && !await modules.HasAsync(Domain.Tenants.TenantModule.SpreadsheetAi, ct))
+        if (!c.Platform && await modules.EnsureAsync(Domain.Tenants.TenantModule.SpreadsheetAi, ct) is { IsFailure: true } noAi)
         {
-            // Sem o modulo: so a leitura pelos nomes das colunas, avisando que a IA e do plano.
+            // Sem o modulo (ou IA desligada pela corretora): so a leitura pelos nomes das colunas, com o motivo.
             var basic = Heuristic(c.Kind, preview);
             suggestion = basic with
             {
-                Notes = $"{Domain.Tenants.TenantModules.NotEnabled(Domain.Tenants.TenantModule.SpreadsheetAi).Message} Colunas reconhecidas pelos nomes. {basic.Notes}".Trim(),
+                Notes = $"{noAi.Error.Message} Colunas reconhecidas pelos nomes. {basic.Notes}".Trim(),
             };
         }
         else

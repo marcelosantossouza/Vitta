@@ -47,6 +47,8 @@ export interface TenantListItemDto {
   /** Conta cancelada pela própria corretora (#20): só leitura, nada apagado. */
   canceledAt?: string | null;
   cancelReason?: string | null;
+  /** A corretora desligou a IA do Vitta. */
+  aiTurnedOffAt?: string | null;
 }
 
 /** Nova corretora + primeiro administrador (senha provisória). */

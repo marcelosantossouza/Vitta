@@ -57,7 +57,18 @@
         @if (loading()) {
           @for (i of [1, 2]; track i) { <div class="skeleton" style="height: 2.4rem"></div> }
         } @else if (data(); as d) {
-          @if (!d.serviceOnline) {
+          <label class="switch">
+            <input #ai type="checkbox" [checked]="d.enabled" [disabled]="savingAi()" (change)="setAi(ai.checked, ai)" />
+            <span>Usar a IA do Vitta</span>
+          </label>
+          @if (d.enabled) {
+            <p class="hint">Desligue se a corretora não quiser nenhum dado passando por um provedor de IA. Vale para todos os usuários.</p>
+          } @else {
+            <div class="alert alert--warning"><vt-icon name="info" [size]="18" />
+              <span><strong>IA desligada desde {{ d.turnedOffAt | date: 'dd/MM/yyyy' }}.</strong> Nada foi apagado e o seu plano não mudou. Você continua
+                criando posts à mão e importando planilhas pelos nomes das colunas.</span></div>
+          }
+          @if (d.enabled && !d.serviceOnline) {
             <div class="alert alert--warning">
               <vt-icon name="alert" [size]="18" />
               <span>A IA está temporariamente indisponível. Enquanto isso, os modelos de planilha são sugeridos pelos nomes das colunas.</span>
@@ -65,10 +76,12 @@
           }
           <ul class="modules">
             @for (m of d.modules; track m.module) {
-              <li [class.off]="!m.enabled">
+              <li [class.off]="!m.enabled || (!d.enabled && m.module !== 'Growth')">
                 <vt-icon [name]="m.enabled ? 'check' : 'key'" [size]="16" />
                 <span>{{ m.label }}</span>
-                @if (m.enabled) {
+                @if (m.enabled && !d.enabled && m.module !== 'Growth') {
+                  <span class="badge">Desligado</span>
+                } @else if (m.enabled) {
                   <span class="badge badge--success">No seu plano</span>
                 } @else {
                   <span class="badge">Fale com a Vitta para liberar</span>

@@ -16,6 +16,11 @@ export class SettingsApi {
     return this.http.get<TenantAiInfoDto>(`${this.baseUrl}/ai`);
   }
 
+  /** Liga ou desliga a IA para a corretora inteira (só o administrador). */
+  setAiEnabled(enabled: boolean): Observable<void> {
+    return this.http.put<void>(`${this.baseUrl}/ai`, { enabled });
+  }
+
   getNotifications(): Observable<NotificationSettingsDto> {
     return this.http.get<NotificationSettingsDto>(`${this.baseUrl}/notifications`);
   }

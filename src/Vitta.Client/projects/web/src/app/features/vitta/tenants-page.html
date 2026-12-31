@@ -68,6 +68,7 @@
           </div>
 
           <div class="modules">
+            @if (t.aiTurnedOffAt) { <span class="badge badge--warning">IA desligada pela corretora</span> }
             @for (m of t.modules; track m) { <span class="badge badge--primary">{{ moduleLabels[m] }}</span> }
             @if (t.status === 'Trial' && t.trialDaysLeft !== 0) { <span class="muted small">Teste grátis: tudo liberado</span> }
             @else if (t.modules.length === 0) { <span class="muted small">Sem módulos</span> }

@@ -38,13 +38,20 @@ public sealed class AiChoiceResolver(IAiSettingsRepository tenantOverride, IPlat
 /// <summary>Recursos pagos: a API confere aqui antes de usar (nao basta esconder o botao).</summary>
 public sealed class ModuleGate(ITenantContext tenant, ITenantRepository tenants, TimeProvider time)
 {
-    public async Task<bool> HasAsync(TenantModule module, CancellationToken ct = default) =>
-        tenant.TenantId is { } id && await tenants.GetByIdAsync(id, ct) is { } t && Allows(t, module, time.GetUtcNow());
+    public async Task<bool> HasAsync(TenantModule module, CancellationToken ct = default) => (await EnsureAsync(module, ct)).IsSuccess;
 
-    public async Task<Result> EnsureAsync(TenantModule module, CancellationToken ct = default) =>
-        await HasAsync(module, ct) ? Result.Success() : TenantModules.NotEnabled(module);
+    /// <summary>No plano e, nos modulos de IA, sem a corretora ter desligado a IA (#24). Cada caso tem a sua mensagem.</summary>
+    public async Task<Result> EnsureAsync(TenantModule module, CancellationToken ct = default)
+    {
+        if (tenant.TenantId is not { } id || await tenants.GetByIdAsync(id, ct) is not { } t || !Allows(t, module, time.GetUtcNow()))
+        {
+            return TenantModules.NotEnabled(module);
+        }
 
-    /// <summary>Em teste gratis (dentro do prazo) tudo fica liberado; depois valem os modulos do plano.</summary>
+        return t.AiTurnedOff && TenantModules.UsesAi(module) ? TenantModules.AiTurnedOff : Result.Success();
+    }
+
+    /// <summary>O que o plano libera. Em teste gratis (dentro do prazo) tudo fica liberado; depois valem os modulos do plano.</summary>
     public static bool Allows(Tenant tenant, TenantModule module, DateTimeOffset now) => tenant.InTrial(now) || tenant.HasModule(module);
 
     public static IReadOnlyList<TenantModule> Enabled(Tenant tenant, DateTimeOffset now) => TenantModules.All.Where(m => Allows(tenant, m, now)).ToList();

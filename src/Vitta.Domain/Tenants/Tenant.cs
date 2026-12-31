@@ -189,6 +189,27 @@ public sealed partial class Tenant : AggregateRoot
         Touch();
     }
 
+    /// <summary>
+    /// Quando a propria corretora desligou a IA do Vitta (#24); nulo = ligada, o padrao. O plano e os modulos nao mudam e
+    /// nada e apagado: a API so recusa os recursos de IA ate ela religar.
+    /// </summary>
+    public DateTimeOffset? AiTurnedOffAt { get; private set; }
+
+    public bool AiTurnedOff => AiTurnedOffAt is not null;
+
+    /// <summary>Liga ou desliga a IA. Falso = ja estava assim.</summary>
+    public bool SetAi(bool enabled, DateTimeOffset now)
+    {
+        if (enabled != AiTurnedOff)
+        {
+            return false;
+        }
+
+        AiTurnedOffAt = enabled ? null : now;
+        Touch();
+        return true;
+    }
+
     public bool HasModule(TenantModule module) => _modules.Contains(module);
 
     public void SetModules(IEnumerable<TenantModule> modules)
@@ -249,6 +270,12 @@ public static class TenantModules
         TenantModule.Growth => "Prospecção, indicações e captação",
         _ => module.ToString(),
     };
+
+    /// <summary>Modulos que mandam dados para a IA (os que a corretora desliga no interruptor).</summary>
+    public static bool UsesAi(TenantModule module) => module is TenantModule.PortfolioAi or TenantModule.SocialAi or TenantModule.SpreadsheetAi;
+
+    public static readonly Error AiTurnedOff = Error.Forbidden("Module.AiTurnedOff",
+        "A IA está desligada pela sua corretora. O administrador pode religar em Configurações → Inteligência artificial.");
 
     public static Error NotEnabled(TenantModule module) => Error.Forbidden("Module.NotEnabled",
         $"{Label(module)} não está no plano da sua corretora. Fale com a Vitta para liberar.");

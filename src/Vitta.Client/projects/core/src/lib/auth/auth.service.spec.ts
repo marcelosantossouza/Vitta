@@ -70,6 +70,16 @@ describe('AuthService', () => {
     const { service } = setup();
     expect(service.hasModule('PortfolioAi')).toBe(true);
     expect(service.hasModule('SocialAi')).toBe(false);
+    expect(service.aiTurnedOff()).toBe(false);
+  });
+
+  it('IA desligada pela corretora: para os modulos de IA e mantem a prospeccao', () => {
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ accessToken: 'a', expiresAt: inFuture(),
+      user: { ...user, role: 'Admin', modules: ['SocialAi', 'Growth'], aiTurnedOff: true } }));
+    const { service } = setup();
+    expect(service.aiTurnedOff()).toBe(true);
+    expect(service.hasModule('SocialAi')).toBe(false);
+    expect(service.hasModule('Growth')).toBe(true);
   });
 
   it('restaura sessao valida do localStorage', () => {

@@ -19,6 +19,9 @@ export interface AiProviderInfo {
 
 /** O que a corretora vê da IA: fornecida pela Vitta, com os módulos do plano. */
 export interface TenantAiInfoDto {
+  /** Interruptor da corretora (ligado por padrão). */
+  enabled: boolean;
+  turnedOffAt: string | null;
   serviceOnline: boolean;
   modules: { module: import('./platform').TenantModule; label: string; enabled: boolean }[];
 }

@@ -44,6 +44,7 @@ export class SocialPage implements OnInit {
   private readonly auth = inject(AuthService);
   /** Modulo do plano (a API tambem recusa sem ele). */
   protected readonly aiEnabled = this.auth.hasModule('SocialAi');
+  protected readonly aiTurnedOff = this.auth.aiTurnedOff;
   private readonly toast = inject(ToastService);
 
   protected readonly statusLabels = SOCIAL_STATUS_LABELS;
